@@ -145,6 +145,8 @@ export function currentMessages(session: Session, chat: LoadedChat | null): Chat
                 swipeId: 0,
                 reasoning: '',
                 swipeReasoning: [''],
+                reasoningDisplayText: '',
+                swipeReasoningDuration: [null],
                 depth,
             },
         ];

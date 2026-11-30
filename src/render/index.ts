@@ -22,6 +22,7 @@ export {
     applyThemeToDocument,
     buildFrameDocument,
     chatWidthPx,
+    reasoningTitle,
     renderMessage,
     WIDTH_PRESETS,
     type FrameMessage,

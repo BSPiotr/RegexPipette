@@ -47,6 +47,38 @@ export interface FrameMessage {
     html: string;
     /** HTML for .mes_reasoning. Leave out when the message has no reasoning. */
     reasoningHtml?: string;
+    /** `extra.reasoning_duration` in ms, for the reasoning header. */
+    reasoningDurationMs?: number | null;
+}
+
+/**
+ * The reasoning header text, from #updateReasoningTimeUI (public/scripts/reasoning.js:640-660):
+ * moment's English `humanize({ s: 50, ss: 3 })` of the duration, or `Thought for some time`.
+ */
+export function reasoningTitle(durationMs: number | null | undefined): { text: string; seconds: string } {
+    if (!durationMs) return { text: 'Thought for some time', seconds: '' };
+    const seconds = Math.round(durationMs / 1000);
+    const minutes = Math.round(durationMs / 60_000);
+    const hours = Math.round(durationMs / 3_600_000);
+    const days = Math.round(durationMs / 86_400_000);
+    // moment's relativeTime thresholds: ss 3, s 50 (as passed), m 45, h 22, d 26.
+    const text =
+        seconds <= 3
+            ? 'a few seconds'
+            : seconds < 50
+              ? `${seconds} seconds`
+              : minutes <= 1
+                ? 'a minute'
+                : minutes < 45
+                  ? `${minutes} minutes`
+                  : hours <= 1
+                    ? 'an hour'
+                    : hours < 22
+                      ? `${hours} hours`
+                      : days <= 1
+                        ? 'a day'
+                        : `${days} days`;
+    return { text: `Thought for ${text}`, seconds: String(durationMs / 1000) };
 }
 
 /** The frame's document shell. Stylesheets go in order: SillyTavern, fonts, frame overrides. */
@@ -92,9 +124,12 @@ function messageMarkup(message: FrameMessage): string {
     const classes = ['mes', message.isLast ? 'last_mes' : '', message.reasoningHtml ? 'reasoning' : '', lastSwipe ? 'last_swipe' : '']
         .filter(Boolean)
         .join(' ');
+    const title = reasoningTitle(message.reasoningDurationMs);
+    const duration = title.seconds ? ` data-duration="${attr(title.seconds)}"` : '';
+    // Collapsed: power_user.reasoning.auto_expand is off by default (reasoning.js:102, :387).
     const reasoning = message.reasoningHtml
-        ? `<details class="mes_reasoning_details" data-state="done" data-type="model" data-has-content="true">
-<summary class="mes_reasoning_summary flex-container"><div class="mes_reasoning_header_block flex-container"><div class="mes_reasoning_header flex-container"><span class="mes_reasoning_header_title">Thought for some time</span><div class="mes_reasoning_arrow fa-solid fa-chevron-up"></div></div></div></summary>
+        ? `<details class="mes_reasoning_details" data-state="done" data-type="model" data-has-content="true"${duration}>
+<summary class="mes_reasoning_summary flex-container"><div class="mes_reasoning_header_block flex-container"><div class="mes_reasoning_header flex-container"><span class="mes_reasoning_header_title"${title.seconds ? ` title="${attr(title.seconds)} seconds"` : ''}${duration}>${escapeHtml(title.text)}</span><div class="mes_reasoning_arrow fa-solid fa-chevron-up"></div></div></div></summary>
 <div class="mes_reasoning"></div>
 </details>`
         : `<details class="mes_reasoning_details"><summary class="mes_reasoning_summary flex-container"></summary><div class="mes_reasoning"></div></details>`;

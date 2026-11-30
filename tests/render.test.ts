@@ -8,6 +8,7 @@ import {
     createSanitizer,
     DEFAULT_BASE_URL,
     fixMarkdown,
+    reasoningTitle,
     sanitizeSelector,
     type FormatMessageInfo,
 } from '../src/render/index.ts';
@@ -135,5 +136,16 @@ describe('sanitizing', () => {
         // A name with a hyphen is a custom element, not HTMLUnknownElement, so it keeps its newline.
         expect(render('<ffl>a\nb</ffl>')).toContain('a<br>b');
         expect(render('<ffl-row>a\nb</ffl-row>')).toContain('a\nb');
+    });
+});
+
+describe('reasoning header', () => {
+    it('words the duration the way moment.humanize({ s: 50, ss: 3 }) does', () => {
+        expect(reasoningTitle(null).text).toBe('Thought for some time');
+        expect(reasoningTitle(2000).text).toBe('Thought for a few seconds');
+        expect(reasoningTitle(9430)).toEqual({ text: 'Thought for 9 seconds', seconds: '9.43' });
+        expect(reasoningTitle(34964).text).toBe('Thought for 35 seconds');
+        expect(reasoningTitle(55000).text).toBe('Thought for a minute');
+        expect(reasoningTitle(150000).text).toBe('Thought for 3 minutes');
     });
 });

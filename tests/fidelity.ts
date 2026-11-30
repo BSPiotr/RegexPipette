@@ -4,7 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { JSDOM } from 'jsdom';
-import { runPipeline, st, type ChatMessage } from '../src/core/index.ts';
+import { Placement, runPipeline, st, type ChatMessage } from '../src/core/index.ts';
 import {
     applyTheme,
     applyThemeToDocument,
@@ -93,7 +93,7 @@ export function readCaptureSettings(captureFile: string): ResolvedSettings | str
  * A full preview page for a capture, with its theme and chat width, as the app's frame shows
  * it. Open it in a browser window next to SillyTavern to compare the look.
  */
-export function previewPage(html: string, message: ChatMessage, settings: ResolvedSettings): string {
+export function previewPage(html: string, message: ChatMessage, settings: ResolvedSettings, reasoningHtml = ''): string {
     const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
     const dom = new JSDOM(
         buildFrameDocument({
@@ -112,6 +112,7 @@ export function previewPage(html: string, message: ChatMessage, settings: Resolv
         swipeCount: message.swipes.length,
         isLast: true,
         html,
+        ...(reasoningHtml ? { reasoningHtml, reasoningDurationMs: st.reasoningForDisplay(message).durationMs } : {}),
     });
     return dom.serialize();
 }
@@ -122,6 +123,8 @@ export interface LoadedCapture {
     problem?: string;
     /** Inner HTML of the captured `.mes_text`. */
     html?: string;
+    /** Inner HTML of the captured `.mes_reasoning`, when the capture has reasoning. */
+    reasoningHtml?: string;
     /** `mesid` of a captured `.mes` element. */
     mesId?: number;
 }
@@ -135,9 +138,12 @@ export function loadCapture(file: string): LoadedCapture {
     const mesText = body.querySelector('.mes_text');
     if (mes && !mesText) return { file, problem: 'The .mes element has no .mes_text element.' };
     const mesIdAttr = mes?.getAttribute('mesid');
+    // SillyTavern keeps an empty .mes_reasoning in every message, so only one with content counts.
+    const reasoning = body.querySelector('.mes_reasoning_details[data-has-content="true"] .mes_reasoning');
     return {
         file,
         html: mesText ? mesText.innerHTML : body.innerHTML,
+        ...(reasoning ? { reasoningHtml: reasoning.innerHTML } : {}),
         ...(mesIdAttr ? { mesId: Number(mesIdAttr) } : {}),
     };
 }
@@ -294,6 +300,8 @@ export interface RenderedCapture {
     chatFile: string;
     message: ChatMessage;
     html: string;
+    /** The formatted reasoning, or '' when the message has none. */
+    reasoningHtml: string;
     unknownMacros: string[];
     unsetGlobalVariables: string[];
 }
@@ -319,40 +327,48 @@ export function renderForCapture(settings: ResolvedSettings, seed: number | stri
     const chat = st.parseChat(readFileSync(chatFile, 'utf8'));
     const message = chat.messages.find((m) => m.index === messageIndex);
     if (!message) throw new Error(`${basename(chatFile)} has no message ${messageIndex}.`);
-    const result = runPipeline(
-        preset.scripts,
-        message.displayText || message.text,
-        {
-            user: chat.userName,
-            char: chat.charName,
-            characterOverride: message.name,
-            localVariables: { ...chat.variables, ...settings.local },
-            globalVariables: captureGlobals(preset, settings),
-        },
-        {
-            target: 'display',
-            placement: st.displayPlacement(message),
-            depth: message.depth,
-            inputIsSaved: true,
-            isFirstMessage: message.index === 0,
-            seed,
-        },
-    );
+    const context = {
+        user: chat.userName,
+        char: chat.charName,
+        characterOverride: message.name,
+        localVariables: { ...chat.variables, ...settings.local },
+        globalVariables: captureGlobals(preset, settings),
+    };
+    const options = { target: 'display' as const, depth: message.depth, inputIsSaved: true, seed };
+    const result = runPipeline(preset.scripts, message.displayText || message.text, context, {
+        ...options,
+        placement: st.displayPlacement(message),
+        isFirstMessage: message.index === 0,
+    });
     const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://localhost/' });
     const sanitizer = createSanitizer(dom.window as unknown as Window & typeof globalThis, {
         mediaAllowed: settings.allowExternalMedia ?? false,
         baseUrl: DEFAULT_BASE_URL,
     });
-    const html = createFormatter(sanitizer).afterRegex(result.output, {
+    const formatter = createFormatter(sanitizer);
+    const html = formatter.afterRegex(result.output, {
         name: message.name,
         isUser: message.isUser,
         isSystem: message.isSystem,
     });
+    // Reasoning: messageFormatting(reasoning, '', false, false, mesId, {}, true), reasoning.js:585.
+    const reasoning = st.reasoningForDisplay(message);
+    let reasoningHtml = '';
+    if (reasoning.text) {
+        const reasoningRun = runPipeline(
+            preset.scripts,
+            reasoning.text,
+            { ...context, characterOverride: '' },
+            { ...options, placement: Placement.REASONING },
+        );
+        reasoningHtml = formatter.afterRegex(reasoningRun.output, { name: '', isUser: false, isSystem: false, isReasoning: true });
+    }
     return {
         presetFile,
         chatFile,
         message,
         html,
+        reasoningHtml,
         unknownMacros: result.unknownMacros,
         unsetGlobalVariables: result.unsetGlobalVariables,
     };

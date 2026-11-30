@@ -40,12 +40,26 @@ describe.skipIf(captures.length === 0)('fidelity with SillyTavern captures', () 
             }
             const rendered = renderForCapture(resolved, 0);
             const reseeded = renderForCapture(resolved, 1);
-            const actual = normalizeHtml(rendered.html);
-            const random = seedDependentLines(actual, normalizeHtml(reseeded.html));
-            const result = compareHtml(normalizeHtml(capture.html!), actual, random);
+            // The message text, then the reasoning block when the capture has one.
+            const parts = [{ label: 'Message text (.mes_text)', expected: capture.html!, actual: rendered.html, other: reseeded.html }];
+            if (capture.reasoningHtml !== undefined) {
+                parts.push({
+                    label: 'Reasoning (.mes_reasoning)',
+                    expected: capture.reasoningHtml,
+                    actual: rendered.reasoningHtml,
+                    other: reseeded.reasoningHtml,
+                });
+            }
+            const results = parts.map((part) => {
+                const actual = normalizeHtml(part.actual);
+                const random = seedDependentLines(actual, normalizeHtml(part.other));
+                return { label: part.label, ...compareHtml(normalizeHtml(part.expected), actual, random) };
+            });
+            const randomHunks = results.reduce((n, r) => n + r.randomHunks, 0);
+            const otherHunks = results.reduce((n, r) => n + r.otherHunks, 0);
             const diffFile = `${file}.diff.txt`;
             const previewFile = file.replace(/\.html?$/i, '.preview.html');
-            if (result.randomHunks === 0 && result.otherHunks === 0) {
+            if (randomHunks === 0 && otherHunks === 0) {
                 rmSync(diffFile, { force: true });
                 rmSync(previewFile, { force: true });
                 return;
@@ -54,14 +68,16 @@ describe.skipIf(captures.length === 0)('fidelity with SillyTavern captures', () 
                 `Preset: ${basename(resolved.presetFile)}`,
                 `Chat: ${basename(resolved.chatFile)}`,
                 `Message: ${resolved.messageIndex}`,
-                `Changed blocks: ${result.otherHunks} other, ${result.randomHunks} from {{random}}`,
+                `Changed blocks: ${otherHunks} other, ${randomHunks} from {{random}}`,
                 `Unknown macros: ${rendered.unknownMacros.join(', ') || 'none'}`,
                 `Unset global variables: ${rendered.unsetGlobalVariables.join(', ') || 'none'}`,
                 '',
             ].join('\n');
-            writeFileSync(diffFile, header + result.diff);
-            writeFileSync(previewFile, previewPage(rendered.html, rendered.message, resolved));
-            if (!result.matches) expect.fail(`The rendering differs from the capture. See ${diffFile}`);
+            const body = results.map((r) => `== ${r.label}: ${r.otherHunks} other, ${r.randomHunks} from {{random}}\n${r.diff}`).join('\n');
+            writeFileSync(diffFile, header + body);
+            writeFileSync(previewFile, previewPage(rendered.html, rendered.message, resolved, rendered.reasoningHtml));
+            const failed = results.filter((r) => !r.matches).map((r) => r.label);
+            if (failed.length) expect.fail(`${failed.join(' and ')} differ from the capture. See ${diffFile}`);
         });
     }
 });

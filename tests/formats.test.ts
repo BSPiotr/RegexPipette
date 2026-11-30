@@ -143,6 +143,13 @@ describe('chat parser', () => {
         expect(chat.messages[3]!.isNarrator).toBe(true);
     });
 
+    it('picks the reasoning SillyTavern shows for a swipe, trimmed', () => {
+        const m = { ...chat.messages[2]!, reasoning: '  Plan.\n', swipeReasoningDuration: [9430, null] };
+        expect(st.reasoningForDisplay(m)).toEqual({ text: 'Plan.', durationMs: 9430 });
+        expect(st.reasoningForDisplay({ ...m, reasoningDisplayText: 'Shown' })).toEqual({ text: 'Shown', durationMs: 9430 });
+        expect(st.reasoningForDisplay(m, 1)).toEqual({ text: '', durationMs: null });
+    });
+
     it('falls back to header names', () => {
         const only = st.parseChat('{"user_name":"U","character_name":"C","chat_metadata":{}}');
         expect([only.userName, only.charName]).toEqual(['U', 'C']);

@@ -68,8 +68,13 @@ export function parseChat(text: string): StChatFile {
         const extra = (m.extra ?? {}) as Record<string, unknown>;
         const swipes = Array.isArray(m.swipes) ? m.swipes.map(str) : [str(m.mes)];
         const swipeInfo = Array.isArray(m.swipe_info) ? (m.swipe_info as Record<string, unknown>[]) : [];
-        const swipeReasoning = swipes.map((_, i) =>
-            str(((swipeInfo[i]?.extra ?? {}) as Record<string, unknown>).reasoning),
+        const swipeExtra = (i: number) => (swipeInfo[i]?.extra ?? {}) as Record<string, unknown>;
+        const swipeReasoning = swipes.map((_, i) => str(swipeExtra(i).reasoning));
+        const swipeId = typeof m.swipe_id === 'number' ? m.swipe_id : 0;
+        const duration = (value: unknown) => (typeof value === 'number' && value > 0 ? value : null);
+        // The active swipe's reasoning lives in extra; the others in swipe_info (reasoning.js:1534-1553).
+        const swipeReasoningDuration = swipes.map((_, i) =>
+            i === swipeId ? duration(extra.reasoning_duration) : duration(swipeExtra(i).reasoning_duration),
         );
         const isSystem = !!m.is_system;
         let depth: number | null = null;
@@ -86,9 +91,11 @@ export function parseChat(text: string): StChatFile {
             text: str(m.mes),
             displayText: str(extra.display_text),
             swipes,
-            swipeId: typeof m.swipe_id === 'number' ? m.swipe_id : 0,
+            swipeId,
             reasoning: str(extra.reasoning),
             swipeReasoning,
+            reasoningDisplayText: str(extra.reasoning_display_text),
+            swipeReasoningDuration,
             depth,
         };
     });
@@ -118,6 +125,21 @@ export function displayPlacement(message: Pick<ChatMessage, 'isUser' | 'isNarrat
     if (message.isUser) return Placement.USER_INPUT;
     if (message.isNarrator) return Placement.SLASH_COMMAND;
     return Placement.AI_OUTPUT;
+}
+
+/**
+ * The reasoning SillyTavern shows above a message, before the regex scripts: the active
+ * swipe's `reasoning_display_text` or reasoning, trimmed because `trim_spaces` is on by default
+ * (ReasoningHandler.updateDom, public/scripts/reasoning.js:577-585; power-user.js:209).
+ * Empty when the swipe has no reasoning.
+ */
+export function reasoningForDisplay(
+    message: Pick<ChatMessage, 'swipeId' | 'reasoning' | 'reasoningDisplayText' | 'swipeReasoning' | 'swipeReasoningDuration'>,
+    swipe = message.swipeId,
+): { text: string; durationMs: number | null } {
+    const active = swipe === message.swipeId;
+    const raw = active ? message.reasoningDisplayText || message.reasoning : (message.swipeReasoning[swipe] ?? '');
+    return { text: raw.trim(), durationMs: message.swipeReasoningDuration[swipe] ?? null };
 }
 
 /** The placement SillyTavern uses when it builds the prompt, script.js:4528-4531. */

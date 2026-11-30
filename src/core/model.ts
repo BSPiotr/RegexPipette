@@ -59,6 +59,10 @@ export interface ChatMessage {
     reasoning: string;
     /** Reasoning for each swipe, from swipe_info[i].extra.reasoning */
     swipeReasoning: string[];
+    /** `extra.reasoning_display_text`, shown in place of the reasoning when set, or '' */
+    reasoningDisplayText: string;
+    /** `extra.reasoning_duration` in ms for each swipe, or null */
+    swipeReasoningDuration: (number | null)[];
     /**
      * Depth counted the way SillyTavern counts it: system messages are left out,
      * and the last non-system message is depth 0. null for system messages.
