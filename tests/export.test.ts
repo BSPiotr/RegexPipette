@@ -130,6 +130,11 @@ describe('reviewChanges', () => {
         expect(review.scriptCount).toBe(1);
     });
 
+    it('reports the script moved down past its neighbor as the move', () => {
+        const before = list(['A', 'B']);
+        expect(reviewChanges(before, [before[1]!, before[0]!]).changes).toEqual([{ kind: 'moved', key: 'A', name: 'A', oldIndex: 0, newIndex: 1 }]);
+    });
+
     it('lists added and removed scripts and each changed field', () => {
         const before = list(['A', 'B', 'C']);
         const after: ReviewScript[] = [

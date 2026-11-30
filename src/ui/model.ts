@@ -15,6 +15,7 @@ import {
 } from '../core/index.ts';
 import { parseThemeFile, type StTheme, type WidthPreset } from '../render/index.ts';
 import { entriesFromScripts, sortBySource, type Entry, type Source } from './suite.ts';
+import type { CleanState } from './unsaved.ts';
 
 export type PasteRole = 'ai' | 'user';
 
@@ -29,6 +30,8 @@ export interface ScriptsFile {
 export type StatusFilter = 'matched' | 'no-matches' | 'skipped' | 'errors' | 'off';
 
 export type EditorTab = 'settings' | 'matches' | 'input';
+
+export type LeftTab = 'messages' | 'variables' | 'library';
 
 export interface Session {
     version: 2;
@@ -71,6 +74,13 @@ export interface Session {
     /** The script open in the editor. */
     selectedUid: string | null;
     editorTab: EditorTab;
+    /** The suite as of the last open or export. null uses the loaded files. */
+    clean: CleanState | null;
+    leftTab: LeftTab;
+    librarySearch: string;
+    libraryTag: string | null;
+    /** The library entry shown in the Library tab. */
+    libraryEntryId: string | null;
 }
 
 export function newSeed(): string {
@@ -108,6 +118,11 @@ export const EMPTY_SESSION: Session = {
     statusFilters: [],
     selectedUid: null,
     editorTab: 'settings',
+    clean: null,
+    leftTab: 'messages',
+    librarySearch: '',
+    libraryTag: null,
+    libraryEntryId: null,
 };
 
 /** Reads a saved session, including one saved by phase 2 with a single scripts file. */

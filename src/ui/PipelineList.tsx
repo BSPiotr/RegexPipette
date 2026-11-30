@@ -57,6 +57,12 @@ export interface PipelineListProps {
     moveNotice: MoveNotice | null;
     onUndoMove: () => void;
     onCloseNotice: () => void;
+    /** Adds rows to the library. A group's rows go in as one bundle named `title`. */
+    onAddToLibrary: (uids: string[], title?: string) => void;
+    /** An id for the drag from the library in progress, or null. */
+    externalDrag: string | null;
+    /** Called when the drop position of a library drag changes, and with null off the list. */
+    onExternalTarget: (target: DropTarget | null) => void;
 }
 
 export function PipelineList(props: PipelineListProps) {
@@ -247,6 +253,21 @@ export function PipelineList(props: PipelineListProps) {
 
     const dragUids = useMemo(() => new Set(drag?.uids ?? []), [drag]);
 
+    // ---- A drag from the library ----
+    const [externalGap, setExternalGap] = useState<number | null>(null);
+    const lastExternal = useRef('');
+    const setExternal = (gap: number | null) => {
+        const target = gap === null || filtering ? null : targetForGap(gap);
+        setExternalGap(target ? gap : null);
+        if (gap !== null && filtering) setDragBlocked(true);
+        const key = `${props.externalDrag}|${target ? `${target.index}:${target.source}` : ''}`;
+        if (key !== lastExternal.current) {
+            lastExternal.current = key;
+            props.onExternalTarget(target);
+        }
+    };
+    if (!props.externalDrag && externalGap !== null) setExternalGap(null);
+
     const dragUidsFor = (entry: Entry): string[] => {
         if (selection.has(entry.uid) && selection.size > 1) return entries.filter((e) => selection.has(e.uid)).map((e) => e.uid);
         return [entry.uid];
@@ -325,7 +346,8 @@ export function PipelineList(props: PipelineListProps) {
                 data-testid="pipeline-list"
                 onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
                 onKeyDown={onKeyDown}
-                onPointerMove={(e) => moveDrag(e.clientX, e.clientY)}
+                onPointerMove={(e) => (props.externalDrag ? setExternal(gapAt(e.clientY)) : moveDrag(e.clientX, e.clientY))}
+                onPointerLeave={() => props.externalDrag && setExternal(null)}
                 onPointerUp={() => endDrag(true)}
                 onPointerCancel={() => endDrag(false)}
             >
@@ -376,6 +398,15 @@ export function PipelineList(props: PipelineListProps) {
                                         {row.collapsed ? '▸' : '▾'} {row.group.title}
                                     </button>
                                     <span className="hint">{row.uids.length}</span>
+                                    <button
+                                        type="button"
+                                        className="row-lib"
+                                        title="Add to library"
+                                        aria-label={`Add group ${row.group.title} to library`}
+                                        onClick={() => props.onAddToLibrary(row.uids, row.group.title)}
+                                    >
+                                        +
+                                    </button>
                                     <span className="badge" data-testid="group-matches" title="Matches in this group">
                                         {row.matches}
                                     </span>
@@ -440,6 +471,18 @@ export function PipelineList(props: PipelineListProps) {
                                     </span>
                                 )}
                                 {change && <span className="changed-dot" role="img" aria-label={`Changed: ${change}`} title={`Changed: ${change}`} />}
+                                <button
+                                    type="button"
+                                    className="row-lib"
+                                    title="Add to library"
+                                    aria-label={`Add ${s.scriptName} to library`}
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        props.onAddToLibrary([entry.uid]);
+                                    }}
+                                >
+                                    +
+                                </button>
                                 <span className="chips">
                                     {s.markdownOnly && <span className="chip">Display</span>}
                                     {s.promptOnly && <span className="chip">Prompt</span>}
@@ -457,6 +500,7 @@ export function PipelineList(props: PipelineListProps) {
                         );
                     })}
                     {drag && drag.gap !== null && <div className="drop-line" style={{ top: drag.gap * ROW_HEIGHT - 1 }} />}
+                    {externalGap !== null && <div className="drop-line" data-testid="library-drop-line" style={{ top: externalGap * ROW_HEIGHT - 1 }} />}
                 </div>
             </div>
             {drag && (

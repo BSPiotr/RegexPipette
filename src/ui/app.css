@@ -735,3 +735,293 @@ fieldset {
     margin-bottom: 8px;
     color: var(--muted);
 }
+
+/* ---- Phase 4: library, export, and prompts ---- */
+
+.left-tabs {
+    display: flex;
+    gap: 4px;
+    margin: 0 0 8px;
+}
+
+.left-tabs button[aria-selected='true'] {
+    background: var(--accent);
+    color: #111;
+    border-color: var(--accent);
+}
+
+.notice-banner {
+    margin: 0;
+    padding: 6px 12px;
+    background: #1f2a1f;
+    color: #b9d8b0;
+    border-bottom: 1px solid var(--line);
+}
+
+.library-offer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    background: #2a2416;
+    border-bottom: 1px solid var(--accent);
+}
+
+.library {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.library-actions,
+.library-search,
+.library .row,
+.modal .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+}
+
+.library-search input {
+    flex: 1;
+    min-width: 0;
+}
+
+.library-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 38vh;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+}
+
+.library-list li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 6px;
+    border-bottom: 1px solid #262626;
+}
+
+.library-list li.selected {
+    background: #2a2216;
+}
+
+.library-name {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    background: transparent;
+    border: 0;
+    padding: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.library-detail h3 {
+    margin: 6px 0 4px;
+}
+
+.library-description {
+    margin: 0 0 6px;
+}
+
+.library-edit {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.library-edit label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.library-preview {
+    margin: 8px 0 0;
+}
+
+.library-text {
+    white-space: pre-wrap;
+    font-size: 12px;
+    background: #141414;
+    padding: 6px;
+    border-radius: 4px;
+    max-height: 240px;
+    overflow: auto;
+}
+
+.confirm {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    margin: 6px 0;
+    padding: 6px;
+    border: 1px solid var(--error);
+    border-radius: 4px;
+}
+
+.row-lib {
+    padding: 0 5px;
+    line-height: 1.2;
+    opacity: 0;
+}
+
+.script-row:hover .row-lib,
+.script-row.selected .row-lib,
+.group-row:hover .row-lib,
+.row-lib:focus-visible {
+    opacity: 1;
+}
+
+.menu-root {
+    position: relative;
+}
+
+.menu {
+    position: fixed;
+    /* Above CodeMirror's gutters, which use z-index 200. */
+    z-index: 300;
+    display: flex;
+    flex-direction: column;
+    padding: 4px;
+    background: #262626;
+    border: 1px solid #444;
+    border-radius: 4px;
+    box-shadow: 0 4px 12px #0008;
+}
+
+.menu button {
+    text-align: left;
+    border: 0;
+    background: transparent;
+}
+
+.menu button:not(:disabled):hover {
+    background: #333;
+}
+
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #000a;
+}
+
+.modal {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-width: min(900px, 92vw);
+    max-height: 88vh;
+    padding: 16px;
+    background: var(--panel);
+    border: 1px solid #444;
+    border-radius: 6px;
+}
+
+.modal h2 {
+    margin: 0;
+}
+
+.review-dialog {
+    width: 900px;
+}
+
+.review-summary {
+    margin: 0;
+    font-weight: 600;
+}
+
+.review-list,
+.choose-list {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    margin: 0;
+    padding: 0 0 0 4px;
+    list-style: none;
+}
+
+.review-list > li {
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.review-list ul,
+.choose-list ul {
+    margin: 4px 0 0;
+    padding-left: 18px;
+}
+
+.review-added {
+    color: #9ed99e;
+}
+
+.review-removed {
+    color: var(--error);
+}
+
+.review-moved {
+    color: #e5c07b;
+}
+
+.diff {
+    margin: 4px 0 0;
+    max-height: 260px;
+    overflow: auto;
+    font-size: 12px;
+    background: #141414;
+    border-radius: 4px;
+    padding: 4px 0;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+.diff > div {
+    padding: 0 8px;
+}
+
+.diff-added {
+    background: #1e3a1e;
+}
+
+.diff-removed {
+    background: #3e1e1e;
+}
+
+.diff-fold {
+    color: var(--muted);
+    font-style: italic;
+}
+
+.diff-mark {
+    display: inline-block;
+    width: 1.2em;
+    color: var(--muted);
+}
+
+.file-name input {
+    width: 420px;
+}
+
+.choose-dialog {
+    width: 640px;
+}
+
+.choose-group {
+    margin: 4px 0;
+}
+
+.choose-group > label {
+    margin-right: 12px;
+}

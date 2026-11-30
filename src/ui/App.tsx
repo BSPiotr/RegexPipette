@@ -3,7 +3,16 @@
 // after a short pause, from the first changed script onward.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { scanVariableReads, type RegexScript, type ScannedVariable, type ScriptResult, type VariableRead } from '../core/index.ts';
+import {
+    entryPreviewSettings,
+    scanVariableReads,
+    serializeLibraryPack,
+    type LibraryEntry,
+    type RegexScript,
+    type ScannedVariable,
+    type ScriptResult,
+    type VariableRead,
+} from '../core/index.ts';
 import { applyTheme, createFormatter, createSanitizer, DARK_LITE, DEFAULT_BASE_URL, type FrameMessage } from '../render/index.ts';
 import { createBrowserWorker } from '../worker/browser.ts';
 import { PipelineWorkerPool, RunCancelledError, TaskTimeoutError } from '../worker/pool.ts';
@@ -20,8 +29,14 @@ import {
     variableText,
     type RunInput,
     type ScriptsFile,
+    type LeftTab,
     type Session,
 } from './model.ts';
+import { ExportMenu, ReviewDialog, UnsavedDialog, type ExportOption } from './ExportDialogs.tsx';
+import { canExport, downloadText, planExport, type ExportScope } from './export.ts';
+import { findGroups } from './groups.ts';
+import { chooseAll, entriesForChoice, groupsOf, insertAfterRow, insertAt, librarySource, makeLibraryEntry, suiteEntriesFor, type Choice } from './library.ts';
+import { ChooseDialog, LIBRARY_COLUMN, LibraryOffer, LibraryPanel, type LibraryPreview } from './LibraryPanel.tsx';
 import { MessagesPanel, PasteDialog, SourceDialog, TopBar, VariablesPanel } from './panels.tsx';
 import { PipelineList, type DropTarget, type MoveNotice } from './PipelineList.tsx';
 import { PreviewPane } from './PreviewPane.tsx';
@@ -46,15 +61,19 @@ import {
     setDisabled,
     sortBySource,
     sourceEnd,
+    SOURCES,
     summarizeChanges,
     undo,
     uniqueName,
     updateScript,
+    uuid,
     type Entry,
     type History,
     type Source,
 } from './suite.ts';
 import { timed } from './timing.ts';
+import { cleanStateOf, markExported, unexportedUids, unsavedText } from './unsaved.ts';
+import { useLibrary } from './useLibrary.ts';
 import { scalingWarning, scriptWarnings, type ScalingCheck, type ScriptWarning } from './warnings.ts';
 import './app.css';
 
@@ -193,6 +212,21 @@ export function App() {
     const checkPoolRef = useRef<PipelineWorkerPool | null>(null);
     /** Timing check results per script, with the input they were measured on. */
     const scalingChecks = useRef(new WeakMap<RegexScript, { input: string; check: ScalingCheck }>());
+    const [notice, setNotice] = useState('');
+    const lib = useLibrary(setError);
+    /** The question after opening a file: add its scripts to the library. */
+    const [offer, setOffer] = useState<{ fileId: string; fileName: string; isPreset: boolean; count: number } | null>(null);
+    /** The file whose scripts the Choose dialog lists. */
+    const [choosing, setChoosing] = useState<string | null>(null);
+    const [exportScope, setExportScope] = useState<ExportScope | null>(null);
+    const [confirm, setConfirm] = useState<{ action: 'Open' | 'Clear'; proceed: () => void } | null>(null);
+    /** What to do after an export started from `Export first`. */
+    const afterExport = useRef<(() => void) | null>(null);
+    const [libraryChecked, setLibraryChecked] = useState<ReadonlySet<string>>(new Set());
+    const [libraryDrag, setLibraryDrag] = useState<{ id: string; entry: LibraryEntry; x: number; y: number } | null>(null);
+    const libraryTarget = useRef<DropTarget | null>(null);
+    const [libraryPreview, setLibraryPreview] = useState<LibraryPreview>({ state: 'idle' });
+    const libraryPoolRef = useRef<PipelineWorkerPool | null>(null);
     /** Warnings from the timing check, by script. */
     const [slowScripts, setSlowScripts] = useState<ReadonlyMap<RegexScript, ScriptWarning>>(new Map());
     const messageCache = useRef<CachedRun | null>(null);
@@ -230,6 +264,8 @@ export function App() {
         const dragPool = new PipelineWorkerPool(createBrowserWorker);
         const checkPool = new PipelineWorkerPool(createBrowserWorker);
         checkPoolRef.current = checkPool;
+        const libraryPool = new PipelineWorkerPool(createBrowserWorker);
+        libraryPoolRef.current = libraryPool;
         poolRef.current = pool;
         editorPoolRef.current = editorPool;
         dragPoolRef.current = dragPool;
@@ -239,6 +275,7 @@ export function App() {
             editorPool.dispose();
             dragPool.dispose();
             checkPool.dispose();
+            libraryPool.dispose();
         };
     }, []);
 
@@ -246,6 +283,20 @@ export function App() {
     const baselineEntries = useMemo(() => scripts.value?.baseline ?? [], [scripts.value]);
     const baseline = useMemo(() => buildBaseline(baselineEntries), [baselineEntries]);
     const changes = useMemo(() => summarizeChanges(entries, baselineEntries, baseline), [entries, baselineEntries, baseline]);
+    // Changes since the last open or export, for the prompt before opening another file.
+    const clean = useMemo(() => session.clean ?? cleanStateOf(baselineEntries), [session.clean, baselineEntries]);
+    const unexported = useMemo(() => unexportedUids(entries, clean), [entries, clean]);
+    const hasUnexported = unexported.size > 0;
+    useEffect(() => {
+        if (!hasUnexported) return;
+        const warn = (e: BeforeUnloadEvent) => {
+            e.preventDefault();
+            // Older browsers show the prompt only when returnValue is set.
+            e.returnValue = '';
+        };
+        window.addEventListener('beforeunload', warn);
+        return () => window.removeEventListener('beforeunload', warn);
+    }, [hasUnexported]);
     const chat = useMemo(() => safe(() => loadChat(session.chatFile)), [session.chatFile]);
     const messages = useMemo(() => currentMessages(session, chat.value), [session, chat.value]);
     const selected = messages.find((m) => m.index === session.messageIndex) ?? messages.at(-1) ?? null;
@@ -689,7 +740,7 @@ export function App() {
     // ---- Opening files ----
     const resetSuite = (files: ScriptsFile[], next: Entry[]) => {
         if (window.__pipette) window.__pipette.listStartAt = performance.now();
-        update({ files, entries: null, selectedUid: null });
+        update({ files, entries: null, selectedUid: null, clean: cleanStateOf(next) });
         setHistory(createHistory(next));
         setSelection(new Set());
         setMoveNotice(null);
@@ -706,6 +757,14 @@ export function App() {
         const at = sourceEnd(kept, source);
         const added = entriesFromScripts(file.id, source, loaded.scripts);
         resetSuite([...session.files.filter((f) => !gone.has(f.id)), file], sortBySource([...kept.slice(0, at), ...added, ...kept.slice(at)]));
+        setOffer(loaded.scripts.length ? { fileId: file.id, fileName, isPreset: loaded.kind === 'preset', count: loaded.scripts.length } : null);
+        setChoosing(null);
+    };
+
+    /** Asks before an action that clears the edits, when some aren't exported. */
+    const guard = (action: 'Open' | 'Clear', proceed: () => void) => {
+        if (unexported.size === 0) proceed();
+        else setConfirm({ action, proceed });
     };
 
     async function open(file: File) {
@@ -729,10 +788,10 @@ export function App() {
                     });
                     break;
                 case 'preset':
-                    addScriptsFile(dropped.fileName, dropped.text, 'preset');
+                    guard('Open', () => addScriptsFile(dropped.fileName, dropped.text, 'preset'));
                     break;
                 default:
-                    setPendingRegex({ fileName: dropped.fileName, text: dropped.text });
+                    guard('Open', () => setPendingRegex({ fileName: dropped.fileName, text: dropped.text }));
             }
             setError('');
         } catch (e) {
@@ -755,6 +814,196 @@ export function App() {
         };
     });
 
+    // ---- Library ----
+    useEffect(() => {
+        if (!notice) return;
+        const timer = setTimeout(() => setNotice(''), 8000);
+        return () => clearTimeout(timer);
+    }, [notice]);
+
+    /** Adds rows to the library: one row as a script, several as a bundle in list order. */
+    const addRowsToLibrary = (uids: string[], title?: string) => {
+        const rows = entries.filter((e) => uids.includes(e.uid));
+        if (rows.length === 0) return;
+        const fileIds = new Set(rows.map((e) => e.origin?.fileId ?? null));
+        const file = fileIds.size === 1 ? scripts.value?.files.find((f) => f.file.id === [...fileIds][0]) : undefined;
+        const source = file ? librarySource(file.file.fileName, file.kind === 'preset') : null;
+        // The text the first script got in this run shows the entry's effect, when it matched.
+        const matched = rows.some((e) => (resultsByUid.get(e.uid)?.matchCount ?? 0) > 0);
+        const sample = matched ? (resultsByUid.get(rows[0]!.uid)?.input ?? '') : '';
+        const name = title ?? (rows.length > 1 ? `${rows[0]!.script.scriptName} and ${rows.length - 1} more` : undefined);
+        void lib.add([makeLibraryEntry(rows.map((e) => e.script), { source, name, sample })]).then((r) => setNotice(r.message));
+    };
+
+    /** Adds the chosen scripts of a file opened in this session. */
+    const addFileToLibrary = (fileId: string, pick: (rows: Entry[]) => Choice) => {
+        const file = scripts.value?.files.find((f) => f.file.id === fileId);
+        const rows = entries.filter((e) => e.origin?.fileId === fileId);
+        setOffer(null);
+        setChoosing(null);
+        if (!file || rows.length === 0) return;
+        const t0 = performance.now();
+        const add = entriesForChoice(rows, pick(rows), librarySource(file.file.fileName, file.kind === 'preset'));
+        void lib.add(add).then((r) => {
+            if (window.__pipette) window.__pipette.libraryAddMs = performance.now() - t0;
+            setNotice(r.message);
+        });
+    };
+
+    const insertLibraryEntry = (entry: LibraryEntry, at: DropTarget | null) => {
+        const rows = suiteEntriesFor(entry, at?.source ?? selectedEntry?.source ?? entries.at(-1)?.source ?? 'global');
+        commitEntries(at ? insertAt(entries, rows, at.index, at.source) : insertAfterRow(entries, rows, selectedEntry?.uid ?? null));
+        setSelection(new Set(rows.map((r) => r.uid)));
+        anchor.current = rows[0]!.uid;
+        update({ selectedUid: rows[0]!.uid });
+        setNotice(`Inserted ${rows.length} ${rows.length === 1 ? 'script' : 'scripts'} from ${entry.name}.`);
+    };
+
+    // A drag from the library: the pointer is tracked on the window, and the list reports the
+    // drop position under it. The list's pointerup runs first, so the target is set by then.
+    const endLibraryDrag = useRef<(drop: boolean) => void>(() => {});
+    useEffect(() => {
+        endLibraryDrag.current = (drop: boolean) => {
+            if (!libraryDrag) return;
+            const target = libraryTarget.current;
+            libraryTarget.current = null;
+            setLibraryDrag(null);
+            setDragTarget(`library:${libraryDrag.id}`, [], [], null);
+            if (drop && target) insertLibraryEntry(libraryDrag.entry, target);
+        };
+    });
+    const libraryDragId = libraryDrag?.id ?? null;
+    useEffect(() => {
+        if (!libraryDragId) return;
+        const move = (e: PointerEvent) => setLibraryDrag((d) => (d ? { ...d, x: e.clientX, y: e.clientY } : d));
+        const up = () => endLibraryDrag.current(true);
+        const key = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') endLibraryDrag.current(false);
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+        window.addEventListener('keydown', key);
+        return () => {
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+            window.removeEventListener('keydown', key);
+        };
+    }, [libraryDragId]);
+
+    const onLibraryTarget = (target: DropTarget | null) => {
+        libraryTarget.current = target;
+        if (libraryDrag) setDragTarget(`library:${libraryDrag.id}`, [], libraryDrag.entry.scripts, target);
+    };
+
+    // The library preview: the selected entry's scripts alone, on its sample text.
+    const libraryEntry = lib.library.find((e) => e.id === session.libraryEntryId) ?? null;
+    const previewUser = session.userName ?? chat.value?.userName ?? 'User';
+    const previewChar = session.charName ?? chat.value?.charName ?? 'Character';
+    const showLibraryPreview = !!libraryEntry && !!libraryEntry.sample && session.leftTab === 'library';
+    useEffect(() => {
+        const pool = libraryPoolRef.current;
+        if (!showLibraryPreview || !libraryEntry || !pool) return;
+        let cancelled = false;
+        const { target, placement, depth } = entryPreviewSettings(libraryEntry);
+        const context = { user: previewUser, char: previewChar, characterOverride: previewChar };
+        const timer = setTimeout(() => {
+            setLibraryPreview({ state: 'running' });
+            void pool
+                .run(libraryEntry.scripts, libraryEntry.sample, context, { target, placement, depth, inputIsSaved: false, seed: session.seed })
+                .then((result) => {
+                    if (cancelled) return;
+                    const matches = result.results.reduce((n, r) => n + r.matchCount, 0);
+                    const label = target === 'display' ? 'Display' : target === 'prompt' ? `Prompt at depth ${depth}` : 'Saved';
+                    const html = target === 'display' ? formatter.afterRegex(result.output, { name: previewChar, isUser: false, isSystem: false }) : '';
+                    const message: FrameMessage | null = html
+                        ? { index: 0, name: previewChar, isUser: false, isSystem: false, swipeId: 0, swipeCount: 1, isLast: true, html }
+                        : null;
+                    setLibraryPreview({ state: 'done', message, text: result.output, target: label, matches });
+                })
+                .catch((e: unknown) => {
+                    if (!cancelled && !(e instanceof RunCancelledError)) setLibraryPreview({ state: 'failed', error: errorText(e) });
+                });
+        }, 0);
+        return () => {
+            cancelled = true;
+            clearTimeout(timer);
+        };
+    }, [showLibraryPreview, libraryEntry, previewUser, previewChar, session.seed, formatter]);
+
+    // ---- Export ----
+    const hasPreset = !!scripts.value?.files.some((f) => f.kind === 'preset');
+    const openGroup = useMemo(() => {
+        if (!selectedEntry) return null;
+        const i = entries.indexOf(selectedEntry);
+        const group = findGroups(entries).find((g) => g.start <= i && i <= g.end);
+        return group ? { uids: entries.slice(group.start, group.end + 1).map((e) => e.uid), title: group.title } : null;
+    }, [entries, selectedEntry]);
+    const suiteSources = SOURCES.filter((s) => canExport({ kind: 'suite', source: s }, entries, scripts.value));
+
+    const scopeFor = (kind: ExportScope['kind']): ExportScope | null => {
+        switch (kind) {
+            case 'script':
+                return selectedEntry ? { kind, uid: selectedEntry.uid } : null;
+            case 'selection':
+                return { kind, uids: entries.filter((e) => selection.has(e.uid)).map((e) => e.uid) };
+            case 'group':
+                return openGroup ? { kind, ...openGroup } : null;
+            case 'suite': {
+                const source = selectedEntry?.source ?? entries.find((e) => unexported.has(e.uid))?.source ?? suiteSources[0] ?? 'global';
+                return { kind, source };
+            }
+            case 'preset':
+                return hasPreset ? { kind } : null;
+        }
+    };
+
+    const exportOptions: ExportOption[] = [
+        { kind: 'script', enabled: !!selectedEntry, reason: 'Open a script first.' },
+        { kind: 'selection', enabled: selection.size > 0, reason: 'Select scripts first.' },
+        { kind: 'group', enabled: !!openGroup, reason: 'The open script is not in a group.' },
+        { kind: 'suite', enabled: suiteSources.length > 0, reason: 'There are no scripts.' },
+        { kind: 'preset', enabled: hasPreset, reason: 'Open a preset first.' },
+    ];
+
+    const exportPlan = useMemo(() => (exportScope ? safe(() => planExport(exportScope, entries, scripts.value)) : null), [exportScope, entries, scripts.value]);
+
+    const finishExport = (fileName: string) => {
+        const plan = exportPlan?.value;
+        if (!plan) return;
+        downloadText(plan.text, fileName);
+        update({ clean: markExported(clean, plan.scope, entries, plan.uids) });
+        setExportScope(null);
+        setNotice(`Exported ${fileName}.`);
+        const next = afterExport.current;
+        afterExport.current = null;
+        next?.();
+    };
+
+    const exportFirst = () => {
+        if (!confirm) return;
+        afterExport.current = confirm.proceed;
+        setConfirm(null);
+        setExportScope(scopeFor(hasPreset ? 'preset' : 'suite'));
+    };
+
+    const clearAll = () => {
+        void clearSession();
+        setSession(EMPTY_SESSION);
+        setHistory(createHistory([]));
+        setSelection(new Set());
+        setRun(null);
+        setOffer(null);
+        messageCache.current = null;
+        reasoningCache.current = null;
+    };
+
+    const leftTabs: { id: LeftTab; label: string }[] = [
+        { id: 'messages', label: 'Messages' },
+        { id: 'variables', label: 'Variables' },
+        { id: 'library', label: 'Library' },
+    ];
+    const choosingRows = choosing ? entries.filter((e) => e.origin?.fileId === choosing) : [];
+
     const loadError = scripts.error || chat.error;
     const defaults = {
         user: chat.value?.userName ?? 'User',
@@ -771,16 +1020,69 @@ export function App() {
                 update={update}
                 onOpen={(file) => void open(file)}
                 onPaste={() => setPasting(true)}
-                onClear={() => {
-                    void clearSession();
-                    setSession(EMPTY_SESSION);
-                    setHistory(createHistory([]));
-                    setSelection(new Set());
-                    setRun(null);
-                    messageCache.current = null;
-                    reasoningCache.current = null;
-                }}
+                onClear={() => guard('Clear', clearAll)}
             />
+            {notice && (
+                <p className="notice-banner" role="status">
+                    {notice}
+                </p>
+            )}
+            {offer && (
+                <LibraryOffer
+                    count={offer.count}
+                    name={offer.fileName.replace(/\.json$/i, '')}
+                    onAddAll={() => addFileToLibrary(offer.fileId, chooseAll)}
+                    onChoose={() => {
+                        setChoosing(offer.fileId);
+                        setOffer(null);
+                    }}
+                    onDismiss={() => setOffer(null)}
+                />
+            )}
+            {choosing && choosingRows.length > 0 && (
+                <ChooseDialog
+                    rows={choosingRows}
+                    groups={groupsOf(choosingRows)}
+                    onCancel={() => setChoosing(null)}
+                    onAdd={(choice) => addFileToLibrary(choosing, () => choice)}
+                />
+            )}
+            {confirm && (
+                <UnsavedDialog
+                    text={unsavedText(unexported.size)}
+                    action={confirm.action}
+                    onExportFirst={exportFirst}
+                    onProceed={() => {
+                        const { proceed } = confirm;
+                        setConfirm(null);
+                        proceed();
+                    }}
+                    onCancel={() => setConfirm(null)}
+                />
+            )}
+            {exportScope && exportPlan?.value && (
+                <ReviewDialog
+                    plan={exportPlan.value}
+                    sources={suiteSources}
+                    onSource={(source) => setExportScope({ kind: 'suite', source })}
+                    onExport={finishExport}
+                    onCancel={() => {
+                        setExportScope(null);
+                        afterExport.current = null;
+                    }}
+                />
+            )}
+            {exportScope && exportPlan?.error && (
+                <p className="error-banner" role="alert">
+                    {exportPlan.error}
+                </p>
+            )}
+            {libraryDrag && (
+                <div className="drag-preview" data-testid="drag-preview" style={{ left: libraryDrag.x + 14, top: libraryDrag.y + 10 }}>
+                    <div>{libraryDrag.entry.name}</div>
+                    {dragProbe && <div className="probe">{dragProbe}</div>}
+                </div>
+            )}
             {(error || loadError) && (
                 <p className="error-banner" role="alert">
                     {error || loadError}
@@ -809,10 +1111,61 @@ export function App() {
                     }}
                 />
             )}
-            <div className="columns">
+            <div className="columns" style={{ gridTemplateColumns: `${session.leftTab === 'library' ? LIBRARY_COLUMN : 280}px minmax(0, 1fr) 560px` }}>
                 <aside className="left">
-                    <MessagesPanel messages={messages} selected={selected} session={session} update={update} />
-                    <VariablesPanel session={session} update={update} scripts={scripts.value} scanned={scanned} defaults={defaults} />
+                    <div className="left-tabs" role="tablist" aria-label="Left column">
+                        {leftTabs.map((t) => (
+                            <button key={t.id} type="button" role="tab" aria-selected={session.leftTab === t.id} onClick={() => update({ leftTab: t.id })}>
+                                {t.label}
+                            </button>
+                        ))}
+                    </div>
+                    {session.leftTab === 'messages' && <MessagesPanel messages={messages} selected={selected} session={session} update={update} />}
+                    {session.leftTab === 'variables' && (
+                        <VariablesPanel session={session} update={update} scripts={scripts.value} scanned={scanned} defaults={defaults} />
+                    )}
+                    {session.leftTab === 'library' && (
+                        <LibraryPanel
+                            library={lib.library}
+                            search={session.librarySearch}
+                            tag={session.libraryTag}
+                            onSearch={(librarySearch, libraryTag) => update({ librarySearch, libraryTag })}
+                            selectedId={session.libraryEntryId}
+                            onSelect={(libraryEntryId) => update({ libraryEntryId })}
+                            checked={libraryChecked}
+                            onCheck={(id, on) =>
+                                setLibraryChecked((current) => {
+                                    const next = new Set(current);
+                                    if (on) next.add(id);
+                                    else next.delete(id);
+                                    return next;
+                                })
+                            }
+                            preview={libraryPreview}
+                            theme={theme}
+                            notice=""
+                            onAddToPipeline={(entry) => insertLibraryEntry(entry, null)}
+                            onDragStart={(entry, e) => {
+                                if (e.button !== 0) return;
+                                e.preventDefault();
+                                libraryTarget.current = null;
+                                setLibraryDrag({ id: uuid(), entry, x: e.clientX, y: e.clientY });
+                            }}
+                            onSave={(entry) => void lib.save(entry)}
+                            onDelete={(id) => {
+                                void lib.remove(id);
+                                update({ libraryEntryId: null });
+                            }}
+                            onImport={(file) => void lib.importFile(file).then(setNotice, (e: unknown) => setError(errorText(e)))}
+                            onExport={() => {
+                                const picked = lib.library.filter((e) => libraryChecked.has(e.id));
+                                const list = picked.length ? picked : lib.library;
+                                downloadText(serializeLibraryPack(list), picked.length ? 'regex-pipette-library (selection).json' : 'regex-pipette-library.json');
+                                setNotice(`Exported ${list.length} ${list.length === 1 ? 'entry' : 'entries'}.`);
+                            }}
+                            onRestore={() => void lib.restore().then(setNotice)}
+                        />
+                    )}
                 </aside>
                 <main className="center">
                     {selected ? (
@@ -858,6 +1211,7 @@ export function App() {
                             >
                                 Revert all
                             </button>
+                            <ExportMenu options={exportOptions} onPick={(kind) => setExportScope(scopeFor(kind))} />
                         </div>
                         <div className="list-actions">
                             <button type="button" onClick={addScript}>
@@ -869,6 +1223,19 @@ export function App() {
                             <button type="button" disabled={selectionUids().length === 0} onClick={remove}>
                                 Delete
                             </button>
+                            <button
+                                type="button"
+                                disabled={selectionUids().length === 0}
+                                title="Several scripts go in as one bundle, in list order"
+                                onClick={() => addRowsToLibrary(selectionUids())}
+                            >
+                                Add to library
+                            </button>
+                            {hasUnexported && (
+                                <span className="hint" data-testid="unexported">
+                                    {unexported.size} not exported
+                                </span>
+                            )}
                         </div>
                         <PipelineList
                             entries={entries}
@@ -888,6 +1255,9 @@ export function App() {
                             moveNotice={moveNotice}
                             onUndoMove={doUndo}
                             onCloseNotice={() => setMoveNotice(null)}
+                            onAddToLibrary={addRowsToLibrary}
+                            externalDrag={libraryDrag?.id ?? null}
+                            onExternalTarget={onLibraryTarget}
                         />
                     </section>
                     {selectedEntry && (

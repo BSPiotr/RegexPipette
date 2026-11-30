@@ -26,9 +26,12 @@ export interface PreviewFrameProps {
     width: WidthPreset;
     /** Called after each render with the frame's document. */
     onRendered?: (doc: Document) => void;
+    /** Shows the frame smaller, such as 0.6 for the library preview. */
+    scale?: number;
+    title?: string;
 }
 
-export function PreviewFrame({ message, theme, width, onRendered }: PreviewFrameProps) {
+export function PreviewFrame({ message, theme, width, onRendered, scale = 1, title = 'Display preview' }: PreviewFrameProps) {
     const frameRef = useRef<HTMLIFrameElement>(null);
     const [loaded, setLoaded] = useState(false);
     const [height, setHeight] = useState(200);
@@ -91,14 +94,24 @@ export function PreviewFrame({ message, theme, width, onRendered }: PreviewFrame
     const { viewport } = WIDTH_PRESETS[width];
     const visible = chatWidthPx(width, theme.chatWidth);
     return (
-        <div className="preview-frame" style={{ width: visible, overflow: 'hidden' }} data-width={width}>
+        <div
+            className="preview-frame"
+            style={{ width: visible * scale, overflow: 'hidden', ...(scale !== 1 ? { height: height * scale } : {}) }}
+            data-width={width}
+        >
             <iframe
                 ref={frameRef}
-                title="Display preview"
+                title={title}
                 sandbox="allow-same-origin"
                 srcDoc={srcDoc}
                 onLoad={() => setLoaded(true)}
-                style={{ width: viewport, height, border: 0, display: 'block' }}
+                style={{
+                    width: viewport,
+                    height,
+                    border: 0,
+                    display: 'block',
+                    ...(scale !== 1 ? { transform: `scale(${scale})`, transformOrigin: '0 0' } : {}),
+                }}
             />
         </div>
     );

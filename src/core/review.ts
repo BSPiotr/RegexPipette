@@ -104,10 +104,16 @@ export function diffLines(before: string, after: string): DiffLine[] {
     return out;
 }
 
-/** Positions in `order` of the longest run of keys that keeps its order in `other`. */
+/**
+ * The longest run of keys in `order` that keeps its order in `other`. The rest count as moved.
+ * When two runs are as long, the one with keys earlier in `order` wins, so a script moved down
+ * past its neighbor is the one reported as moved.
+ */
 function keptInOrder(order: string[], other: Map<string, number>): Set<string> {
-    // Longest increasing subsequence of the other list's positions, O(n log n).
-    const positions = order.map((k) => other.get(k)!);
+    // Longest increasing subsequence, O(n log n), run from the end with positions negated so
+    // ties go to earlier keys.
+    order = [...order].reverse();
+    const positions = order.map((k) => -other.get(k)!);
     const tails: number[] = [];
     const tailIndex: number[] = [];
     const previous = new Array<number>(positions.length).fill(-1);

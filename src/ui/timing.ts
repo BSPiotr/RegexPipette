@@ -17,6 +17,8 @@ export interface PipetteTimings {
     listStartAt?: number;
     /** From opening the file to the pipeline list's first render with its scripts, in ms. */
     listRenderMs?: number;
+    /** From `Add all` or `Add` in Choose to the library showing the new entries, in ms. */
+    libraryAddMs?: number;
 }
 
 declare global {
