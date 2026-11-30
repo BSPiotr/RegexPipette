@@ -1,0 +1,206 @@
+// Phase 6: the Animations panel, Pause animations, Find the costly animation, the fixes,
+// Styled by with longhands, and the step view.
+
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+import { PRIVATE_DIR } from '../tests/helpers.ts';
+import { frame, freshApp, openFile, pasteText, publicFile, solaChat, solaPreset, waitForRender } from './helpers.ts';
+
+const hasSola = !!solaPreset && !!solaChat;
+const panel = (page: Page) => page.getByRole('region', { name: 'Animations' });
+const elementPanel = (page: Page) => page.getByRole('region', { name: 'Element' });
+const row = (page: Page, name: string) => panel(page).locator(`[data-testid="animation-row"][data-name="${name}"]`);
+
+async function openDemo(page: Page): Promise<void> {
+    await freshApp(page);
+    await openFile(page, 'Open regex file', publicFile('demo-animation-regex.json'));
+    await pasteText(page, 'Vale checks the board. [status: busy]');
+    await waitForRender(page);
+}
+
+async function openSola(page: Page): Promise<void> {
+    await freshApp(page);
+    await openFile(page, 'Open preset', solaPreset!);
+    await openFile(page, 'Open chat', solaChat!);
+    await waitForRender(page);
+}
+
+async function openPanel(page: Page): Promise<void> {
+    await panel(page).getByRole('button', { name: /Animations/ }).click();
+    await expect(panel(page).getByTestId('animation-row').first()).toBeVisible();
+}
+
+/** Each animation in the frame: its name and play state. */
+async function frameAnimations(page: Page): Promise<{ name: string; state: string; endless: boolean }[]> {
+    const handle = await page.locator('iframe[title="Display preview"]').elementHandle();
+    const f = await handle!.contentFrame();
+    return f!.evaluate(() =>
+        document.getAnimations().map((a) => ({
+            name: (a as CSSAnimation).animationName,
+            state: a.playState,
+            endless: (a.effect as KeyframeEffect).getComputedTiming().iterations === Infinity,
+        })),
+    );
+}
+
+test.describe('the demo animations', () => {
+    test('the panel lists each animation with the scripts that wrote its keyframes and its rule', async ({ page }) => {
+        await openDemo(page);
+        await expect(panel(page).getByTestId('animation-count')).toHaveText('3 running, 2 endless');
+        await openPanel(page);
+        const dot = row(page, 'stDotBlink');
+        await expect(dot).toContainText('1.2 s');
+        await expect(dot).toContainText('endless');
+        await expect(dot).toContainText('opacity');
+        await expect(dot.getByTestId('animation-element')).toHaveText('span.st-dot');
+        await expect(dot.getByTestId('animation-script')).toHaveText(['Status: Card', 'Status: Card']);
+        await expect(row(page, 'stGlow').getByTestId('animation-script')).toHaveText(['Status: Glow', 'Status: Card']);
+        await expect(row(page, 'stGlow')).toContainText('letter-spacing');
+
+        // A row's switch pauses only that animation, in the preview.
+        await dot.getByRole('switch').uncheck();
+        await expect.poll(async () => (await frameAnimations(page)).find((a) => a.name === 'stDotBlink')?.state).toBe('paused');
+        expect((await frameAnimations(page)).find((a) => a.name === 'stGlow')?.state).toBe('running');
+        await dot.getByRole('switch').check();
+        await expect.poll(async () => (await frameAnimations(page)).find((a) => a.name === 'stDotBlink')?.state).toBe('running');
+    });
+
+    test('2. Pause animations stops endless animations and finishes one-time ones', async ({ page }) => {
+        await openDemo(page);
+        // The card fades in after 1.5 s, so right after the render it's still at opacity 0.
+        await page.getByRole('switch', { name: 'Pause animations' }).check();
+        await expect.poll(async () => (await frameAnimations(page)).map((a) => `${a.name} ${a.state}`).sort()).toEqual([
+            'stCardIn finished',
+            'stDotBlink paused',
+            'stGlow paused',
+        ]);
+        const zero = await frame(page)
+            .locator('.mes_text *')
+            .evaluateAll((els) => els.filter((el) => getComputedStyle(el).opacity === '0').map((el) => el.className));
+        expect(zero).toEqual([]);
+        // A new render gets the same treatment.
+        await pasteText(page, 'Vale checks the board again. [status: free]');
+        await expect.poll(async () => (await frameAnimations(page)).map((a) => `${a.name} ${a.state}`).sort()).toEqual([
+            'stCardIn finished',
+            'stDotBlink paused',
+            'stGlow paused',
+        ]);
+        await page.getByRole('switch', { name: 'Pause animations' }).uncheck();
+        await expect.poll(async () => (await frameAnimations(page)).filter((a) => a.endless).map((a) => a.state)).toEqual(['running', 'running']);
+    });
+
+    test('Find the costly animation needs at most 4 answers for 13 animations, and Not sure repeats the step', async ({ page }) => {
+        await openDemo(page);
+        const n = 13;
+        const css = Array.from({ length: n }, (_, i) => `.b${i}{display:inline-block;animation:spin${i} ${1 + i / 10}s linear infinite}@keyframes spin${i}{to{transform:rotate(1turn)}}`).join('');
+        const spans = Array.from({ length: n }, (_, i) => `<span class="b${i}">${i}</span>`).join(' ');
+        await pasteText(page, `<style>${css}</style>${spans}`);
+        await expect(panel(page).getByTestId('animation-count')).toHaveText(`${n} running, ${n} endless`);
+        await openPanel(page);
+        for (const target of ['spin0', 'spin8', 'spin12']) {
+            await panel(page).getByRole('button', { name: 'Find the costly animation' }).click();
+            const search = panel(page).getByTestId('costly-search');
+            await expect(search.getByTestId('costly-step')).toContainText('7 of the 13');
+            await search.getByRole('button', { name: 'Not sure' }).click();
+            await expect(search.getByTestId('costly-step')).toContainText('7 of the 13');
+            let answers = 0;
+            while (await search.isVisible()) {
+                const testing = await row(page, target).getAttribute('data-testing');
+                await search.getByRole('button', { name: testing === null ? 'No' : 'Yes', exact: true }).click();
+                answers++;
+            }
+            expect(answers).toBeLessThanOrEqual(4);
+            await expect(row(page, target)).toHaveAttribute('aria-selected', 'true');
+            await expect(elementPanel(page).getByTestId('element-tag')).toContainText(`class="b${target.slice(4)}"`);
+        }
+        // The search pauses nothing once it ends.
+        await expect.poll(async () => (await frameAnimations(page)).filter((a) => a.state !== 'running').length).toBe(0);
+    });
+
+    test('10. Styled by marks border-color overridden by a later border', async ({ page }) => {
+        await openDemo(page);
+        await page.getByRole('button', { name: 'Pipette' }).click();
+        await expect(frame(page).locator('.mes_text [data-rp-src]').first()).toBeAttached();
+        await frame(page).locator('.custom-st-card').click({ position: { x: 2, y: 2 } });
+        await expect(elementPanel(page).getByTestId('element-tag')).toContainText('class="st-card"');
+        const rules = elementPanel(page).locator('[data-testid="styled-rule"]');
+        const first = rules.filter({ has: page.locator('.knob-property', { hasText: /^border-color$/ }) });
+        const later = rules.filter({ has: page.locator('.knob-property', { hasText: /^border$/ }) });
+        await expect(first.locator('.knob-row', { hasText: 'border-color' })).toHaveClass(/overridden/);
+        await expect(later.locator('.knob-row', { hasText: /^border/ })).not.toHaveClass(/overridden/);
+        // SillyTavern's own rules sit in a closed group.
+        const st = elementPanel(page).getByTestId('sillytavern-styles');
+        await expect(st).toBeVisible();
+        await expect(st).not.toHaveAttribute('open', '');
+    });
+});
+
+test.describe('Sola on its capture chat', () => {
+    test.skip(!hasSola, 'examples/private has no Sola preset or Sola chat');
+
+    test('1. the Animations panel lists solaMonRec and links it to the Monitor card', async ({ page }) => {
+        await openSola(page);
+        await openPanel(page);
+        const rec = row(page, 'solaMonRec');
+        await expect(rec).toContainText('endless');
+        await expect(rec.getByTestId('animation-element')).toHaveText('span.sola-mon-rec');
+        await expect(rec.getByTestId('animation-script').first()).toHaveText("04.01 Card: Sola's Monitor");
+        await expect(rec.getByTestId('animation-script').last()).toHaveText("04.01 Card: Sola's Monitor");
+        if (existsPrivate()) {
+            mkdirSync(join(PRIVATE_DIR, 'screenshots'), { recursive: true });
+            await page.screenshot({ path: join(PRIVATE_DIR, 'screenshots', 'phase6-animations-sola.png') });
+        }
+    });
+
+    test('3. Find the costly animation ends on the REC dot within 4 answers', async ({ page }) => {
+        await openSola(page);
+        await openPanel(page);
+        await panel(page).getByRole('button', { name: 'Find the costly animation' }).click();
+        let answers = 0;
+        while (await panel(page).getByTestId('costly-search').isVisible()) {
+            const testing = await row(page, 'solaMonRec').getAttribute('data-testing');
+            await panel(page).getByRole('button', { name: testing === null ? 'No' : 'Yes', exact: true }).click();
+            answers++;
+            expect(answers).toBeLessThanOrEqual(4);
+        }
+        await expect(row(page, 'solaMonRec')).toHaveAttribute('aria-selected', 'true');
+        await expect(elementPanel(page).getByTestId('element-tag')).toContainText('sola-mon-rec');
+        await expect(page.getByTestId('pipette-picked')).toBeVisible();
+    });
+
+    test('4 and 5. Limit loops changes only the REC declaration, and Copy Custom CSS gives the override', async ({ page, context }) => {
+        await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+        await openSola(page);
+        await openPanel(page);
+        await row(page, 'solaMonRec').click();
+        const fixes = panel(page).getByTestId('animation-fixes');
+        await expect(fixes.getByTestId('custom-css')).toHaveText('.mes_text .custom-sola-mon-rec { animation: none !important; }');
+        await fixes.getByRole('button', { name: 'Copy Custom CSS' }).click();
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('.mes_text .custom-sola-mon-rec { animation: none !important; }');
+
+        const before = await page.evaluate(() => window.__pipette?.runs ?? 0);
+        await fixes.getByRole('button', { name: 'Limit loops' }).click();
+        await expect.poll(() => page.evaluate(() => window.__pipette?.runs ?? 0)).toBeGreaterThan(before);
+        await page.getByRole('button', { name: 'Export' }).click();
+        await page.getByRole('menuitem', { name: /Full preset/ }).click();
+        const dialog = page.getByRole('dialog', { name: 'Review changes' });
+        await expect(dialog.getByTestId('review-script')).toHaveCount(1);
+        const script = dialog.getByTestId('review-script');
+        await expect(script).toHaveAttribute('data-name', "04.01 Card: Sola's Monitor");
+        await expect(script.locator('.review-field')).toHaveCount(1);
+        await expect(script.locator('.review-field strong')).toHaveText('Replace With');
+        const removed = (await script.locator('.diff-removed').allTextContents()).map((t) => t.slice(1));
+        const added = (await script.locator('.diff-added').allTextContents()).map((t) => t.slice(1));
+        expect(removed.length).toBe(added.length);
+        // The only difference between the old and new text is the one count.
+        const old = removed.join('\n');
+        const now = added.join('\n');
+        expect(now).toBe(old.replace('animation:solaMonRec 1.3s ease-in-out infinite', 'animation:solaMonRec 1.3s ease-in-out 3'));
+        expect(now).not.toBe(old);
+    });
+});
+
+function existsPrivate(): boolean {
+    return hasSola;
+}

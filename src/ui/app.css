@@ -1361,3 +1361,91 @@ button.link {
     color: var(--muted);
     margin: 4px 0;
 }
+
+/* ---- Animations panel, below the preview ---- */
+
+.center {
+    display: flex;
+    flex-direction: column;
+}
+
+.center > .preview {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
+}
+
+.animations-panel {
+    flex: 0 0 auto;
+    max-height: 45%;
+    overflow: auto;
+    border-top: 1px solid var(--line);
+    background: var(--panel);
+    padding: 4px 8px;
+    font-size: 13px;
+}
+
+.animations-head {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.animations-head > button.link {
+    color: var(--text);
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.animations-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 4px;
+}
+
+.animations-table th,
+.animations-table td {
+    text-align: left;
+    padding: 2px 6px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+}
+
+.animations-table th {
+    color: var(--muted);
+    font-weight: normal;
+}
+
+.animations-table tr[aria-selected='true'] td {
+    background: #2b3340;
+}
+
+.animations-table tr[data-testing] td {
+    color: var(--muted);
+}
+
+.animations-table tbody tr {
+    cursor: pointer;
+}
+
+.animation-props,
+.animation-rule {
+    word-break: break-word;
+}
+
+.costly-search,
+.animation-fixes {
+    margin: 6px 0;
+    padding: 4px 8px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+}
+
+.costly-search p,
+.animation-fixes p {
+    margin: 4px 0;
+}
+
+.animation-fixes input[type='number'] {
+    width: 4em;
+}

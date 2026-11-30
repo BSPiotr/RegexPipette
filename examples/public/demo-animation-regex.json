@@ -1,0 +1,36 @@
+[
+    {
+        "id": "0b6c1e8a-0601-4c3e-9a51-000000000601",
+        "scriptName": "Status: Card",
+        "findRegex": "/\\[status:\\s*(\\w+)\\]/gi",
+        "replaceString": "<style>.st-card{border-color:#4a6;padding:6px;animation:stCardIn .6s ease-out 1.5s both}.st-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#c0564a;animation:stDotBlink 1.2s ease-in-out infinite}.st-name{animation:stGlow 3s linear infinite alternate}@keyframes stCardIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}@keyframes stDotBlink{0%,100%{opacity:1}50%{opacity:.2}}.st-card{border:1px solid #a64}</style><div class=\"st-card\"><span class=\"st-dot\"></span> <span class=\"st-name\">$1</span></div>",
+        "trimStrings": [],
+        "placement": [
+            2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": true,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+    },
+    {
+        "id": "0b6c1e8a-0602-4c3e-9a51-000000000602",
+        "scriptName": "Status: Glow",
+        "findRegex": "/<\\/div>$/",
+        "replaceString": "</div><style>@keyframes stGlow{from{letter-spacing:0}to{letter-spacing:.08em}}</style>",
+        "trimStrings": [],
+        "placement": [
+            2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": true,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+    }
+]

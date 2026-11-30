@@ -5,11 +5,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     entryPreviewSettings,
+    limitLoops,
     lookbehindRewrites,
     scanVariableReads,
     serializeLibraryPack,
     replaceColor,
     setKnobValue,
+    type AnimationOwner,
     type LibraryEntry,
     type Rgba,
     type RegexScript,
@@ -49,6 +51,8 @@ import { PipelineList, type DropTarget, type MoveNotice } from './PipelineList.t
 import { PreviewPane } from './PreviewPane.tsx';
 import { ScriptEditor, type AsyncValue } from './ScriptEditor.tsx';
 import { ElementPanel } from './ElementPanel.tsx';
+import { AnimationsPanel } from './AnimationsPanel.tsx';
+import { applyPause } from './animations.ts';
 import { colorsOf, knobsOf, type ColorScope, type EditPhase } from './knob-list.ts';
 import { ColorsPanel } from './ColorsPanel.tsx';
 import { elementPath, resolvePath, sourceOf } from './pipette.ts';
@@ -255,6 +259,16 @@ export function App() {
     const [pickPath, setPickPath] = useState<number[] | null>(null);
     const [pickedEl, setPickedEl] = useState<Element | null>(null);
     const frameDoc = useRef<Document | null>(null);
+    /** Counts renders of the preview frame, so panels that read it know when to read again. */
+    const [frameRender, setFrameRender] = useState(0);
+    const [frameDocument, setFrameDocument] = useState<Document | null>(null);
+    // ---- Animations ----
+    const [animationsOpen, setAnimationsOpen] = useState(false);
+    const [pauseAll, setPauseAll] = useState(false);
+    const [pausedKeys, setPausedKeys] = useState<ReadonlySet<string>>(new Set());
+    const [searchKeys, setSearchKeys] = useState<ReadonlySet<string> | null>(null);
+    /** The run tracks sources for the pipette, and for the Animations panel's script names. */
+    const tracking = pipette || animationsOpen;
     /** A knob drag is in progress: runs start on the next frame, one at a time. */
     const dragging = useRef(false);
     const runInFlight = useRef(false);
@@ -388,13 +402,13 @@ export function App() {
             runInFlight.current = true;
             void (async () => {
                 try {
-                    const result = await runCached(pool, messageCache, runScripts, { ...runInput, trackSources: pipette });
+                    const result = await runCached(pool, messageCache, runScripts, { ...runInput, trackSources: tracking });
                     let reasoningOutput: string | null = null;
                     let reasoningResults: ScriptResult[] | null = null;
                     let reasoningSourceMap: SourceSpan[] | null = null;
                     if (reasoningInput) {
                         const { durationMs: _durationMs, ...reasoningRun } = reasoningInput;
-                        const reasoning = await runCached(pool, reasoningCache, runScripts, { ...reasoningRun, trackSources: pipette });
+                        const reasoning = await runCached(pool, reasoningCache, runScripts, { ...reasoningRun, trackSources: tracking });
                         reasoningOutput = reasoning.output;
                         reasoningResults = reasoning.results;
                         reasoningSourceMap = reasoning.sourceMap ?? null;
@@ -439,7 +453,7 @@ export function App() {
         return () => clearTimeout(timer);
         // entries and runScripts change together.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [restored, runInput, reasoningInput, runScripts, pipette, runNonce]);
+    }, [restored, runInput, reasoningInput, runScripts, tracking, runNonce]);
 
     const resultsByUid = useMemo(() => {
         const map = new Map<string, ScriptResult>();
@@ -838,8 +852,9 @@ export function App() {
         () => createFormatter(createSanitizer(window, { mediaAllowed: session.allowExternalMedia, baseUrl: DEFAULT_BASE_URL })),
         [session.allowExternalMedia],
     );
-    // In pipette mode the frame shows the inspect render, once the run has its source map.
-    const inspecting = pipette && session.target === 'display' && !!run?.sourceMap;
+    // In pipette mode, and with the Animations panel open, the frame shows the inspect render,
+    // once the run has its source map. It looks the same as the normal render.
+    const inspecting = tracking && session.target === 'display' && !!run?.sourceMap;
     const frameMessage = useMemo<FrameMessage | null>(() => {
         if (!run || !selected || session.target !== 'display') return null;
         const sources = inspecting ? run.sourceMap! : undefined;
@@ -884,6 +899,8 @@ export function App() {
             }
             const pick = pickRef.current;
             setPickedEl(pick.path && pick.inspecting ? resolvePath(doc, pick.path) : null);
+            setFrameRender((n) => n + 1);
+            setFrameDocument(doc);
         },
         // Stable, so a new pick doesn't render the frame again and close what was opened in it.
         [],
@@ -893,6 +910,55 @@ export function App() {
         const doc = frameDoc.current;
         setPickedEl(doc && pickPath && inspecting ? resolvePath(doc, pickPath) : null);
     }, [pickPath, inspecting]);
+
+    // Pauses and plays the frame's animations after each render and each switch. Animations that
+    // start later, such as inside a <details> opened in the frame, get the same treatment.
+    useEffect(() => {
+        const doc = frameDoc.current;
+        if (!doc || session.target !== 'display') return;
+        const keys = searchKeys ? new Set([...pausedKeys, ...searchKeys]) : pausedKeys;
+        const state = { all: pauseAll, keys };
+        applyPause(doc, state);
+        if (!pauseAll && keys.size === 0) return;
+        let frame = 0;
+        const again = () => {
+            if (!frame) frame = requestAnimationFrame(() => ((frame = 0), applyPause(doc, state)));
+        };
+        doc.addEventListener('animationstart', again, true);
+        return () => {
+            cancelAnimationFrame(frame);
+            doc.removeEventListener('animationstart', again, true);
+        };
+    }, [frameRender, pauseAll, pausedKeys, searchKeys, session.target]);
+
+    const onPauseAnimation = useCallback((key: string, paused: boolean) => {
+        setPausedKeys((current) => {
+            const next = new Set(current);
+            if (paused) next.add(key);
+            else next.delete(key);
+            return next;
+        });
+    }, []);
+
+    /** Selects an element from a panel with the pipette, turning pipette mode on. */
+    const pickElement = useCallback((el: Element) => {
+        setPipette(true);
+        setPickPath(elementPath(el));
+    }, []);
+
+    /** `Limit loops`: replaces `infinite` with a count in the script, as a normal edit. */
+    const onLimitLoops = (uid: string, name: string, owner: AnimationOwner, selector: string | null, count: number) => {
+        const entry = entries.find((e) => e.uid === uid);
+        if (!entry || typeof entry.script.replaceString !== 'string') return;
+        const text = entry.script.replaceString;
+        const next = limitLoops(text, name, { owner }, count) ?? limitLoops(text, name, { selector }, count);
+        if (next === null) {
+            setNotice(`No endless ${name} declaration was found in ${entry.script.scriptName}.`);
+            return;
+        }
+        editEntries((current) => updateScript(current, uid, { replaceString: next }), null);
+        setNotice(`${name} in ${entry.script.scriptName} now runs ${count} ${count === 1 ? 'time' : 'times'}. Review changes shows the edit.`);
+    };
 
     /** Opens a script in the editor and shows its row, opening its group when it's closed. */
     const openScript = useCallback(
@@ -1428,9 +1494,26 @@ export function App() {
                             pipette={inspecting ? { describe: describePick, onPick, selectedPath: pickPath } : null}
                             pipetteOn={pipette}
                             onPipette={togglePipette}
+                            pauseAnimations={pauseAll}
+                            onPauseAnimations={setPauseAll}
                         />
                     ) : (
                         <p className="empty">Open a chat or paste text to see a message. Open a preset or regex file to run its scripts.</p>
+                    )}
+                    {selected && session.target === 'display' && (
+                        <AnimationsPanel
+                            doc={frameDocument}
+                            renderToken={frameRender}
+                            open={animationsOpen}
+                            onToggle={() => setAnimationsOpen((o) => !o)}
+                            runEntries={run?.entries ?? []}
+                            paused={pausedKeys}
+                            onPause={onPauseAnimation}
+                            onSearchPause={setSearchKeys}
+                            onPickElement={pickElement}
+                            onOpenScript={openScript}
+                            onLimitLoops={onLimitLoops}
+                        />
                     )}
                 </main>
                 {showElement && pickedEl && run && (

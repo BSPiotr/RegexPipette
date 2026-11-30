@@ -40,6 +40,8 @@ export function PreviewPane({
     pipette,
     pipetteOn,
     onPipette,
+    pauseAnimations,
+    onPauseAnimations,
 }: {
     session: Session;
     update: (patch: Partial<Session>) => void;
@@ -58,6 +60,9 @@ export function PreviewPane({
     pipette: PipetteProps | null;
     pipetteOn: boolean;
     onPipette: () => void;
+    /** `Pause animations`: pauses endless animations and finishes one-time ones, in the preview only. */
+    pauseAnimations: boolean;
+    onPauseAnimations: (on: boolean) => void;
 }) {
     const left = useRef<HTMLDivElement>(null);
     const right = useRef<HTMLDivElement>(null);
@@ -158,6 +163,9 @@ export function PreviewPane({
                             ]}
                             onChange={(width) => update({ width })}
                         />
+                        <label title="Pause every endless animation in the preview, and finish every one-time animation so nothing stays half faded in. The scripts stay as they are.">
+                            <input type="checkbox" role="switch" checked={pauseAnimations} onChange={(e) => onPauseAnimations(e.target.checked)} /> Pause animations
+                        </label>
                         <FileButton label="Import theme" onFile={onImportTheme} accept=".json" />
                         <span className="theme-name">{session.theme?.name ?? 'Dark Lite'}</span>
                         <label>
