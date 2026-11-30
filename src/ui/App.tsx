@@ -7,8 +7,10 @@ import {
     entryPreviewSettings,
     scanVariableReads,
     serializeLibraryPack,
+    replaceColor,
     setKnobValue,
     type LibraryEntry,
+    type Rgba,
     type RegexScript,
     type SourceSpan,
     type ScannedVariable,
@@ -44,7 +46,8 @@ import { PipelineList, type DropTarget, type MoveNotice } from './PipelineList.t
 import { PreviewPane } from './PreviewPane.tsx';
 import { ScriptEditor, type AsyncValue } from './ScriptEditor.tsx';
 import { ElementPanel } from './ElementPanel.tsx';
-import { knobsOf, type EditPhase } from './knob-list.ts';
+import { colorsOf, knobsOf, type ColorScope, type EditPhase } from './knob-list.ts';
+import { ColorsPanel } from './ColorsPanel.tsx';
 import { elementPath, resolvePath, sourceOf } from './pipette.ts';
 import { clearSession, loadSession, saveSession } from './session.ts';
 import {
@@ -240,6 +243,7 @@ export function App() {
     const libraryPoolRef = useRef<PipelineWorkerPool | null>(null);
     /** Warnings from the timing check, by script. */
     const [slowScripts, setSlowScripts] = useState<ReadonlyMap<RegexScript, ScriptWarning>>(new Map());
+    const [showColors, setShowColors] = useState(false);
     // ---- Pipette ----
     const [pipette, setPipette] = useState(false);
     /** The picked element's path from `#chat`, kept across renders. */
@@ -809,6 +813,10 @@ export function App() {
     /** `Copy HTML` always takes the normal render. */
     const copyHtml = () => (run && selected ? formatter.afterRegex(run.output, selected) : '');
 
+    const pickRef = useRef({ path: pickPath, inspecting });
+    useEffect(() => {
+        pickRef.current = { path: pickPath, inspecting };
+    });
     const onRendered = useCallback(
         (doc: Document) => {
             frameDoc.current = doc;
@@ -825,9 +833,11 @@ export function App() {
                 if (window.__pipette) (window.__pipette.knobMs ??= []).push(ms);
                 console.debug(`Knob change to updated preview: ${ms.toFixed(1)} ms`);
             }
-            setPickedEl(pickPath && inspecting ? resolvePath(doc, pickPath) : null);
+            const pick = pickRef.current;
+            setPickedEl(pick.path && pick.inspecting ? resolvePath(doc, pick.path) : null);
         },
-        [pickPath, inspecting],
+        // Stable, so a new pick doesn't render the frame again and close what was opened in it.
+        [],
     );
     // A new pick, or leaving pipette mode, without a new render.
     useEffect(() => {
@@ -871,6 +881,22 @@ export function App() {
     );
 
     /**
+     * Applies an edit by phase. Drag steps start from the entries before the drag and add no
+     * undo step. The drag's end adds one. A single change commits as usual.
+     */
+    const applyEdit = useCallback((apply: (current: Entry[]) => Entry[], phase: EditPhase, key: string | null) => {
+        if (phase === 'drag') {
+            dragging.current = true;
+            setHistory((h) => dragEdit(h, apply(h.dragBase ?? h.present)));
+        } else if (phase === 'end') {
+            dragging.current = false;
+            setHistory((h) => endDrag(dragEdit(h, apply(h.dragBase ?? h.present))));
+        } else {
+            setHistory((h) => commit(h, apply(h.present), key));
+        }
+    }, []);
+
+    /**
      * A knob edit. Drag steps change the entries without an undo step, and the drag's end adds
      * one. Each step starts from the entries before the drag, so knob positions stay valid.
      */
@@ -883,16 +909,22 @@ export function App() {
             const replaceString = setKnobValue(entry.script.replaceString, knob, text);
             return replaceString === entry.script.replaceString ? current : updateScript(current, uid, { replaceString });
         };
-        if (phase === 'drag') {
-            dragging.current = true;
-            setHistory((h) => dragEdit(h, apply(h.dragBase ?? h.present)));
-        } else if (phase === 'end') {
-            dragging.current = false;
-            setHistory((h) => endDrag(dragEdit(h, apply(h.dragBase ?? h.present))));
-        } else {
-            setHistory((h) => commit(h, apply(h.present), `${uid}:knob:${knobIndex}`));
-        }
+        applyEdit(apply, phase, `${uid}:knob:${knobIndex}`);
+        // applyEdit is stable.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    /** A Colors change: every use of the color `key` in scope, in one undo step. */
+    const onColorEdit = (key: string, color: Rgba, scope: ColorScope, phase: EditPhase) => {
+        knobChangeAt.current = performance.now();
+        const apply = (current: Entry[]) =>
+            current.map((e) =>
+                (scope.kind === 'everywhere' || e.uid === scope.uid) && colorsOf(e.script).some((u) => u.key === key)
+                    ? { ...e, script: { ...e.script, replaceString: replaceColor(e.script.replaceString, key, color) } }
+                    : e,
+            );
+        applyEdit(apply, phase, null);
+    };
 
     // ---- Opening files ----
     const resetSuite = (files: ScriptsFile[], next: Entry[]) => {
@@ -1394,8 +1426,20 @@ export function App() {
                             >
                                 Revert all
                             </button>
+                            <button type="button" aria-pressed={showColors} onClick={() => setShowColors(!showColors)}>
+                                Colors
+                            </button>
                             <ExportMenu options={exportOptions} onPick={(kind) => setExportScope(scopeFor(kind))} />
                         </div>
+                        {showColors && (
+                            <ColorsPanel
+                                entries={entries}
+                                openUid={session.selectedUid}
+                                onEdit={onColorEdit}
+                                onOpenScript={openScript}
+                                onClose={() => setShowColors(false)}
+                            />
+                        )}
                         <div className="list-actions">
                             <button type="button" onClick={addScript}>
                                 New script

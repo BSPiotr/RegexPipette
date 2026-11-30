@@ -97,7 +97,7 @@ export function PreviewPane({
                 <button
                     type="button"
                     aria-pressed={pipetteOn}
-                    title="Click an element in the preview to see the scripts that made and styled it (P). Esc leaves."
+                    title="Click an element in the preview to see the scripts that made and styled it (P). Alt+click opens details and tabs as usual. Esc leaves."
                     onClick={onPipette}
                 >
                     Pipette

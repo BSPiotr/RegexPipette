@@ -194,6 +194,25 @@ label input:not([type='checkbox'], [type='radio']) {
     margin-bottom: 6px;
 }
 
+.variable {
+    margin: 4px 0;
+    word-break: break-all;
+}
+
+.variable > input {
+    display: block;
+    width: 100%;
+}
+
+.variable .variable-color > input:not([type='color'], [type='range']) {
+    flex: 1;
+    min-width: 0;
+}
+
+.variable .variable-color input[type='range'] {
+    width: 60px;
+}
+
 .paste-dialog {
     padding: 12px;
     border-bottom: 1px solid var(--line);
@@ -1241,4 +1260,80 @@ button.link {
 
 .knob-locked code {
     font-size: 12px;
+}
+
+/* ---- Colors ---- */
+
+.colors-panel {
+    margin: 4px 0 8px;
+    padding: 6px 8px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    max-height: 45%;
+    overflow: auto;
+    flex: none;
+}
+
+.swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.swatch {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px 2px 2px;
+}
+
+.swatch[aria-pressed='true'] {
+    border-color: var(--accent);
+}
+
+.swatch-chip {
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    border-radius: 3px;
+    vertical-align: middle;
+    background: repeating-conic-gradient(#888 0% 25%, #ccc 0% 50%) 0 0 / 8px 8px;
+    overflow: hidden;
+}
+
+.swatch-chip > span {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.swatch-count {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.swatch-editor {
+    margin-top: 8px;
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
+}
+
+.swatch-editor .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0;
+}
+
+.swatch-scripts {
+    margin: 4px 0 0;
+    padding-left: 18px;
+    font-size: 13px;
+}
+
+.variable-color {
+    display: flex;
+    align-items: center;
+    gap: 4px;
 }

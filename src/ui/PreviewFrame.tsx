@@ -126,8 +126,8 @@ export function PreviewFrame({ message, theme, width, onRendered, scale = 1, tit
         };
     }, [loaded, width]);
 
-    // Pipette: outline the element under the pointer, and pick it on click. Clicks don't reach
-    // the message, so links, <details>, and tabs stay as they are while picking.
+    // Pipette: outline the element under the pointer, and pick it on click. Plain clicks don't
+    // reach the message, so links, <details>, and tabs stay as they are while picking.
     useEffect(() => {
         const doc = frameRef.current?.contentDocument;
         if (!loaded || !doc?.body || !pipetteOn) {
@@ -141,6 +141,8 @@ export function PreviewFrame({ message, theme, width, onRendered, scale = 1, tit
         };
         const leave = () => setHover(null);
         const click = (e: MouseEvent) => {
+            // Alt+click works the message as usual, such as opening <details> or switching tabs.
+            if (e.altKey) return;
             e.preventDefault();
             e.stopPropagation();
             const el = pickable(e.target);

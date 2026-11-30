@@ -1,7 +1,8 @@
 // The top bar, the messages column, the variables panel, and the source dialog.
 
 import { useRef, useState } from 'react';
-import type { ChatMessage, ScannedVariable } from '../core/index.ts';
+import { formatColor, parseColor, type ChatMessage, type ScannedVariable } from '../core/index.ts';
+import { ColorPicker } from './Knobs.tsx';
 import { effectiveDepth, newSeed, type LoadedScripts, type PasteRole, type Session } from './model.ts';
 import { SOURCE_LABELS, SOURCES, type Source } from './suite.ts';
 
@@ -176,6 +177,26 @@ export function MessagesPanel({
     );
 }
 
+/**
+ * A variable's value: a color picker next to the text when it parses as a color, a number field
+ * when it's a number, and a text field otherwise.
+ */
+function VariableField({ name, value, onChange }: { name: string; value: string; onChange: (value: string) => void }) {
+    const color = parseColor(value);
+    if (color) {
+        return (
+            <span className="variable-color">
+                <ColorPicker color={color} label={`${name} color`} onEdit={(c) => onChange(formatColor(c, value))} />
+                <input aria-label={name} value={value} onChange={(e) => onChange(e.target.value)} />
+            </span>
+        );
+    }
+    if (value.trim() !== '' && Number.isFinite(Number(value))) {
+        return <input type="number" step="any" aria-label={name} value={value} onChange={(e) => onChange(e.target.value)} />;
+    }
+    return <input aria-label={name} value={value} onChange={(e) => onChange(e.target.value)} />;
+}
+
 export function VariablesPanel({
     session,
     update,
@@ -205,9 +226,9 @@ export function VariablesPanel({
             <h3>Chat variables</h3>
             {Object.keys(chatVariables).length === 0 && <p className="hint">The chat has no variables.</p>}
             {Object.entries(chatVariables).map(([name, value]) => (
-                <label key={name}>
-                    {name} <input value={value} onChange={(e) => update({ chatVariables: { ...chatVariables, [name]: e.target.value } })} />
-                </label>
+                <div className="variable" key={name}>
+                    <span>{name}</span> <VariableField name={name} value={value} onChange={(next) => update({ chatVariables: { ...chatVariables, [name]: next } })} />
+                </div>
             ))}
             <h3>Global variables</h3>
             {globals.length === 0 && <p className="hint">The scripts read no global variables.</p>}
@@ -217,10 +238,10 @@ export function VariablesPanel({
                 const set = (next: string) => update({ globalVariables: { ...session.globalVariables, [v.name]: next } });
                 return (
                     <div className="global" key={v.name}>
-                        <label title={`Read by ${v.scripts.length} ${v.scripts.length === 1 ? 'script' : 'scripts'}`}>
-                            {v.name} {value === '' && <span className="not-set">not set</span>}
-                            <input value={value} onChange={(e) => set(e.target.value)} />
-                        </label>
+                        <div className="variable" title={`Read by ${v.scripts.length} ${v.scripts.length === 1 ? 'script' : 'scripts'}`}>
+                            <span>{v.name}</span> {value === '' && <span className="not-set">not set</span>}
+                            <VariableField name={v.name} value={value} onChange={set} />
+                        </div>
                         {suggestions.length > 0 && (
                             <select aria-label={`Values for ${v.name}`} value="" onChange={(e) => set(e.target.value)}>
                                 <option value="">Values from the preset</option>

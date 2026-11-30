@@ -206,16 +206,29 @@ export function styledBy(el: Element): StyledBy {
     return { inline, rules };
 }
 
-/** The longest stretch of the element's own text, for finding which script wrote it. */
+/**
+ * The longest stretch of the element's own text, for finding which script wrote it. An element
+ * with no text of its own uses its longest text inside.
+ */
 export function sampleText(el: Element): string {
-    let best = '';
-    for (const node of Array.from(el.childNodes)) {
-        if (node.nodeType !== 3) continue;
-        const text = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
-        if (text.length > best.length) best = text;
+    const longest = (nodes: Iterable<Node>) => {
+        let best = '';
+        for (const node of nodes) {
+            if (node.nodeType !== 3) continue;
+            const text = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
+            if (text.length > best.length) best = text;
+        }
+        return best;
+    };
+    let best = longest(Array.from(el.childNodes));
+    if (!best) {
+        const walker = el.ownerDocument.createTreeWalker(el, 4);
+        const all: Node[] = [];
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) all.push(n);
+        best = longest(all);
     }
-    if (!best) best = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
-    return best.slice(0, 60);
+    // Cut on whole characters, so an emoji isn't split.
+    return Array.from(best).slice(0, 60).join('');
 }
 
 /** The line of `text` that holds `needle`, for showing the markdown source of an element. */

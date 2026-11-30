@@ -5,38 +5,38 @@ import { formatColor, formatNumber, parseColor, sliderRange, toHex, type Knob, t
 import { byDeclaration, groupKey, groupLabel, knobsOf, type EditPhase, type KnobEdit } from './knob-list.ts';
 
 /** A color picker with an alpha slider. */
-function ColorKnob({ knob, onEdit }: { knob: Knob; onEdit: (text: string, phase: EditPhase) => void }) {
-    const color = knob.color ?? parseColor(knob.text) ?? { r: 0, g: 0, b: 0, a: 1 };
+/** A color picker with an alpha slider. Picks report as a drag, and closing the picker ends it. */
+export function ColorPicker({ color, onEdit, label = 'Color' }: { color: Rgba; onEdit: (c: Rgba, phase: EditPhase) => void; label?: string }) {
     const picker = useRef<HTMLInputElement>(null);
-    const write = (c: Rgba, phase: EditPhase) => onEdit(formatColor(c, knob.text), phase);
     const alpha = color.a;
     // React's onChange is the input event. The native change event marks the end of a pick.
     useEffect(() => {
         const el = picker.current;
         if (!el) return;
-        const end = () => onEdit(formatColor({ ...parseColor(el.value)!, a: alpha }, knob.text), 'end');
+        const end = () => onEdit({ ...parseColor(el.value)!, a: alpha }, 'end');
         el.addEventListener('change', end);
         return () => el.removeEventListener('change', end);
-    }, [onEdit, alpha, knob.text]);
-    const fromHex = (hex: string): Rgba => ({ ...parseColor(hex)!, a: color.a });
+    }, [onEdit, alpha]);
+    return (
+        <>
+            <input ref={picker} type="color" aria-label={label} value={toHex(color, false)} onChange={(e) => onEdit({ ...parseColor(e.target.value)!, a: alpha }, 'drag')} />
+            <Slider label={`${label} alpha`} value={Math.round(alpha * 100) / 100} min={0} max={1} step={0.01} onEdit={(a, phase) => onEdit({ ...color, a }, phase)} />
+        </>
+    );
+}
+
+function ColorKnob({ knob, onEdit }: { knob: Knob; onEdit: (text: string, phase: EditPhase) => void }) {
+    const color = knob.color ?? parseColor(knob.text) ?? { r: 0, g: 0, b: 0, a: 1 };
     return (
         <span className="knob-color">
-            <input ref={picker} type="color" aria-label="Color" value={toHex(color, false)} onChange={(e) => write(fromHex(e.target.value), 'drag')} />
-            <Slider
-                label="Alpha"
-                value={Math.round(color.a * 100) / 100}
-                min={0}
-                max={1}
-                step={0.01}
-                onEdit={(a, phase) => write({ ...color, a }, phase)}
-            />
+            <ColorPicker color={color} onEdit={(c, phase) => onEdit(formatColor(c, knob.text), phase)} />
             <TextValue knob={knob} onEdit={(text) => onEdit(text, 'commit')} />
         </span>
     );
 }
 
 /** A range slider that reports drags and their end. Keys and clicks without a drag are one step. */
-function Slider({ value, min, max, step, label, onEdit }: { value: number; min: number; max: number; step: number; label: string; onEdit: (v: number, phase: EditPhase) => void }) {
+export function Slider({ value, min, max, step, label, onEdit }: { value: number; min: number; max: number; step: number; label: string; onEdit: (v: number, phase: EditPhase) => void }) {
     const dragging = useRef(false);
     const [draft, setDraft] = useState<number | null>(null);
     const shown = draft ?? value;
