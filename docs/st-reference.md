@@ -1,0 +1,147 @@
+# SillyTavern reference notes
+
+Source: SillyTavern `staging`, version `1.19.1` (`package.json`), commit `c96a1d0c6a8fccf458591829146f9df4acea4d9f` (2026-11-22).
+
+All paths below are relative to `reference/sillytavern/`. Line numbers are for that commit. `engine.js` means `public/scripts/extensions/regex/engine.js` and `index.js` means `public/scripts/extensions/regex/index.js`.
+
+## 1. Placement values and how a message's placement is chosen
+
+The values are in `engine.js:281-292`:
+
+| Value | Name | Notes |
+|---|---|---|
+| `0` | `MD_DISPLAY` | Deprecated. `migrateSettings` (`index.js:1376-1400`) rewrites it for global scripts only: a script with only `0` gets every other placement, and the script gets `markdownOnly` and `promptOnly`. Preset and character scripts are not migrated. |
+| `1` | `USER_INPUT` | |
+| `2` | `AI_OUTPUT` | |
+| `3` | `SLASH_COMMAND` | |
+| `4` | none | Reserved, "sendAs (legacy)". |
+| `5` | `WORLD_INFO` | |
+| `6` | `REASONING` | |
+
+A script runs when `script.placement.includes(placement)` (`engine.js:374`). The caller picks the placement:
+
+- Display (`messageFormatting`, `public/script.js:1836-1851`): reasoning gets `6`, a user message gets `1`, a message with `extra.type === 'narrator'` gets `3`, and everything else gets `2`. Only messages from the system user skip regex (`script.js:1835`). Comment messages and hidden messages (`is_system` with any other name) count as non-system first (`script.js:1819-1827`).
+- Prompt building (`script.js:4528-4531`): `1` for user messages, `2` for the rest. Reasoning is a separate call with `6` (`script.js:4573-4578`).
+- A new message: `1` for the user's message (`script.js:5901`), `2` for the AI reply or `1` for an impersonation (`script.js:6507`). Reasoning parsed from a reply gets `6` (`script.js:5530`).
+- An edit (`script.js:8180-8196`): same rule as display, without reasoning, plus `isEdit: true`.
+- Slash commands: `3` (`public/scripts/slash-commands.js:4717`, `:5718`, `:5945`, `:6088`).
+- World info entries: `5` (`public/scripts/world-info.js:5206`).
+
+## 2. How `markdownOnly` and `promptOnly` decide where a script runs
+
+`getRegexedString` (`engine.js:347-355`) runs a script when one of these holds:
+
+- `markdownOnly` is set and the caller passed `isMarkdown`
+- `promptOnly` is set and the caller passed `isPrompt`
+- neither flag is set, and the caller passed neither `isMarkdown` nor `isPrompt`
+
+Display passes `isMarkdown: true` (`script.js:1863-1867`). Prompt building passes `isPrompt: true` (`script.js:4531`). A new message and an edit pass neither, so only scripts with neither flag run then, and their output is saved to the chat. A script with both flags runs in display and in the prompt, never on save.
+
+## 3. How depth is counted, and where it applies
+
+The check is in `engine.js:361-372`. It runs only when `depth` is a number:
+
+- skip when `minDepth` is a number, not null, `>= -1`, and `depth < minDepth`
+- skip when `maxDepth` is a number, not null, `>= 0`, and `depth > maxDepth`
+
+Depth applies in display and in prompt building. Nothing passes a depth when a message arrives (`script.js:5901`, `:6507`) or is edited (`script.js:8189-8196`), so depth limits never affect scripts with neither flag set.
+
+- Display (`script.js:1853-1855`): messages with `is_system` are removed, and depth is the number of remaining messages after this one. The last non-system message is depth 0. A hidden message is not in that list, so it gets no depth and its depth limits are not checked.
+- Prompt (`script.js:4524-4531`): `coreChat` drops system messages, except messages with tool invocations when tools are on. Depth is `coreChat.length - index - 1`. On `continue` it is `- 2`, so the message being continued is depth -1. On `swipe` the last message is removed first. During a normal generation the user's new message is already in the chat, so it is depth 0 and the previous AI reply is depth 1.
+- Reasoning in the prompt uses the same depth as its message (`script.js:4565-4578`).
+- World info: depth is the entry's depth for `atDepth` entries and null otherwise (`world-info.js:5205`).
+- The welcome screen uses depth 0 for the first message (`public/scripts/welcome-screen.js:277`).
+
+## 4. Order of global, preset, and scoped scripts
+
+`SCRIPT_TYPES` is `{ GLOBAL: 0, PRESET: 2, SCOPED: 1 }` with the comment "ORDER MATTERS" (`engine.js:11-16`). `getRegexScripts` walks `Object.values(SCRIPT_TYPES)` (`engine.js:98-100`), which follows key order. The order is:
+
+1. global scripts (`extension_settings.regex`)
+2. preset scripts (the selected preset's `extensions.regex_scripts`)
+3. scoped scripts (the character card's `data.extensions.regex_scripts`)
+
+Within each source, scripts run in list order. Each script gets the previous script's output (`engine.js:347-378`).
+
+## 5. When macros are substituted, and the `substituteRegex` modes
+
+SillyTavern 1.19.1 has two macro engines. `power_user.experimental_macro_engine` defaults to `true` (`public/scripts/power-user.js:303`), so `substituteParams` (`script.js:2984-3018`) uses the new engine: `MacroEnvBuilder` plus `MacroEngine.evaluate` (`public/scripts/macros/engine/MacroEngine.js:117-159`). Regex Pipette ports this engine.
+
+In `runRegexScript` (`engine.js:391-448`):
+
+- `findRegex` is substituted each time the script runs, before it is compiled (`engine.js:397-411`). `Number(substituteRegex)` picks the mode:
+  - `0`: the regex string is used as written.
+  - `1`: `substituteParamsExtended(findRegex)`. Macro values go in raw, so a `.` in a name matches any character.
+  - `2`: `substituteParamsExtended(findRegex, {}, sanitizeRegexMacro)`. Each resolved macro value is escaped by `sanitizeRegexMacro` (`engine.js:304-324`): `\n \r \t \v \f \0` become escape sequences and `. ^ $ * + ? { } [ ] \ / | ( )` get a backslash.
+  - any other value logs a warning and uses the raw regex (`engine.js:406-407`). `true` is `1` and `false` is `0` through `Number()`.
+- `replaceString` is substituted once per match, after `$n` groups are inserted (`engine.js:444`). Macros inside captured text are replaced too.
+- Each trim string is substituted each time a group is inserted, with `name2Override: characterOverride` (`engine.js:457-462`). So `{{char}}` in a trim string is the message's own name in display and edits (`script.js:1864`, `:8193`) and the current character otherwise.
+- `findRegex` and `replaceString` use the global `name1` and `name2`, never the override.
+
+Engine details that matter for regex scripts:
+
+- Pre-processors rewrite `{{time_UTC±n}}` and the legacy markers `<USER>`, `<BOT>`, `<CHAR>`, `<GROUP>`, `<CHARIFNOTGROUP>`, case-insensitive (`MacroEngine.js:273-294`).
+- Post-processors run on every evaluation, even with no macros (`MacroEngine.js:299-323`): `\{` and `\}` become `{` and `}`, `{{trim}}` is removed with the newlines around it, and the `{{else}}` marker is removed. With `substituteRegex` 1 or 2, an escaped brace in the find regex loses its backslash.
+- The post-process function (the escaper for mode 2) applies to registered macros only (`MacroEngine.js:220-237`). Unknown macros return `{{rawInner}}` with nested macros already resolved (`MacroEngine.js:216-218`).
+- `{{getvar}}` and `{{getglobalvar}}` return `''` for a missing variable and turn numeric strings into numbers (`public/scripts/variables.js:22-46`, `:83-103`), so `007` becomes `7`.
+- `{{random}}` uses `seedrandom` with fresh entropy on every call (`public/scripts/macros/definitions/core-macros.js:340-361`). A single argument is split on `::`, then on commas with `\,` kept (`core-macros.js:410-422`).
+- `{{// comment}}` returns `''`; `comment` is an alias (`core-macros.js:282-298`).
+- Variable shorthand `{{.name}}` and `{{$name}}` reads local and global variables (`public/scripts/macros/engine/MacroCstWalker.js:526-806`).
+
+## 6. How `{{match}}`, `$1`, and named groups are replaced
+
+From `engine.js:419-445`, for each match:
+
+1. `{{match}}` (case-insensitive) in `replaceString` becomes `$0`.
+2. `/\$(\d+)|\$<([^>]+)>/g` is replaced with a callback. `$n` reads `arguments[n]` of the outer replace callback, and `$<name>` reads the groups object (the last argument).
+3. A missing or empty group becomes `''`. Since `$n` indexes the raw argument list, a number past the last group reads the match offset, then the input string. An offset of 0 is falsy and becomes `''`.
+4. Trim strings are removed from the inserted value with `replaceAll`, in order.
+5. The result goes through `substituteParams`.
+
+`$&`, `$$`, and `` $` `` are never special, because the outer replace uses a callback. Without the `g` flag only the first match is replaced. A find regex that fails to compile returns the text unchanged with no error shown (`engine.js:413-416`). `regexFromString` (`public/scripts/utils.js:1404-1419`) uses the whole string as the pattern when it has no slashes, and when its flags are invalid.
+
+## 7. Display text after the regex scripts
+
+`messageFormatting` (`script.js:1803-1973`) runs these steps in order. Defaults are from `power-user.js`.
+
+1. Message 0 only (not user, not system, not reasoning): `substituteParams` with the message's name as `{{char}}`, before the regex scripts (`script.js:1808-1815`). Other messages get no macro pass in display.
+2. The prompt bias prefix is stripped when `show_user_prompt_bias` is off; the default is on (`script.js:1829-1833`, `power-user.js:126`).
+3. `beforeRegex` extension hooks, the regex scripts with `isMarkdown: true`, then `afterRegex` hooks (`script.js:1857-1871`).
+4. `fixMarkdown(mes, true)` when `auto_fix_generated_markdown` is on; the default is on (`script.js:1874-1876`, `power-user.js:186`).
+5. `encode_tags`, off by default, would escape `<` and `>` (`script.js:1878-1882`, `power-user.js:302`).
+6. The first occurrence of the reasoning prefix and suffix is HTML-escaped (`script.js:1885-1893`).
+7. With `encode_tags` off, `"` inside tags is swapped for U+FFFE so the next step skips it (`script.js:1897-1901`).
+8. Quoted text is wrapped in `<q>`: straight quotes, curly quotes, guillemets, corner brackets, white corner brackets, and fullwidth quotes. `<style>` blocks and code spans are matched first and left alone (`script.js:1903-1930`).
+9. U+FFFE goes back to `"` (`script.js:1932-1934`), and `\begin{align*}` and `\end{align*}` become `$$` (`script.js:1936-1937`).
+10. Showdown converts markdown (`script.js:1938`). The converter (`script.js:523-541`) uses `emoji`, `literalMidWordUnderscores`, `parseImgDimensions`, `tables`, `underline`, `simpleLineBreaks`, `strikethrough`, `disableForced4SpacesIndentedSublists`, and the extensions `markdownUnderscoreExt` (`public/scripts/showdown-underscore.js`) and `markdownExclusionExt` (`public/scripts/showdown-exclusion.js`).
+11. Newlines inside `<code>` are protected, the result is trimmed, and `&amp;` inside `<code>` becomes `&` (`script.js:1940-1949`).
+12. `afterMarkdown` hooks (`script.js:1951-1953`).
+13. `Name:` prefixes for the character are removed when `allow_name2_display` is off; the default is off (`script.js:1956-1958`, `power-user.js:192`).
+14. `encodeStyleTags` turns `<style>...</style>` into `<custom-style>` with URI-encoded content (`public/scripts/chats.js:539-544`), so DOMPurify keeps it.
+15. `DOMPurify.sanitize` with `{ RETURN_DOM: false, RETURN_DOM_FRAGMENT: false, RETURN_TRUSTED_TYPE: false, MESSAGE_SANITIZE: true, ADD_TAGS: ['custom-style'] }` (`script.js:1961-1970`). The hooks in `chats.js:1993-2080`:
+    - every element with a `target` gets `target="_blank"` and `rel="noopener"`
+    - each class gets a `custom-` prefix, except classes that start with `fa-` or `note-` and the class `monospace`
+    - `style`, `background`, and `poster` attributes with external URLs are dropped unless external media is allowed, as are `src` and `href` on `image`, `feimage`, `use`, and `input`
+    - in unknown elements, line breaks become `<br>` outside `<pre>`
+16. `decodeStyleTags` with prefix `.mes_text ` (`chats.js:641-717`): the CSS is parsed, every selector gets the `.mes_text ` prefix, class selectors get `custom-` unless they already have it, `@import` rules are removed, external references are dropped unless allowed, and `</` is escaped. A parse failure becomes the text `CSS ERROR: ...`.
+
+The regex output in step 3 still has the original class names. A script that writes `class="ffs"` shows up in the DOM as `class="custom-ffs"`, and its CSS selector `.ffs` becomes `.mes_text .custom-ffs`.
+
+## 8. Where preset regex scripts live, and whether a preset must be allowed
+
+Preset scripts live in the preset's `extensions.regex_scripts` array. `getScriptsByType(PRESET)` reads it through `presetManager.readPresetExtensionField({ path: 'regex_scripts' })` (`engine.js:121-128`, `public/scripts/preset-manager.js:853-873`). SillyTavern writes it back with `writePresetExtensionField` (`preset-manager.js:883-905`) and exports presets with `JSON.stringify(preset, null, 4)` (`preset-manager.js:1097`).
+
+A preset must be allowed. `getRegexedString` asks for `allowedOnly: true` (`engine.js:346`), and preset scripts are returned only when `extension_settings.preset_allowed_regex[apiId]` includes the preset's name (`engine.js:122-124`, `:215-220`). When a preset with scripts is selected and not allowed, SillyTavern shows a confirm popup once per preset (`index.js:1652-1679`, storage key `AlertRegex_<apiId>_<name>`). Character scripts work the same way through `character_allowed_regex` (`engine.js:114-116`). Global scripts always run.
+
+## Other findings
+
+- Regex import (`index.js:1501-1562`) accepts one script or an array, requires `scriptName`, and assigns a new `id`. Export writes `JSON.stringify(script, null, 4)` for one script and the same for an array (`index.js:704`, `:1909`).
+- `runRegexScript` skips a script that is disabled, has no `findRegex`, or gets empty input (`engine.js:393-395`). `getRegexedString` returns empty input unchanged without running anything (`engine.js:342-344`).
+- Compiled regexes are cached by string, up to 1000 (`engine.js:40-90`), and `lastIndex` is reset before each use.
+- Prompt Manager reads whether a prompt is on from its `prompt_order` entry (`public/scripts/PromptManager.js:1198`, `:1523`). Presets store the default order under `character_id` 100001.
+
+## How Regex Pipette maps this
+
+- The `Saved` target is the "neither flag" pass. With `Input is already saved` off, `Display` and `Prompt` run that pass first, then their own scripts, as SillyTavern does when a message arrives and later renders it. The Saved pass ignores depth.
+- `{{random}}` is seeded per script, so runs repeat.
+- Macros other than `user`, `char`, `getvar`, `getglobalvar`, `random`, `trim`, `//`, `comment`, `space`, `newline`, and `noop` stay in place and are listed in the run result. That includes `{{setvar}}`, which SillyTavern would run.
+- Variable shorthand reads work. Shorthand writes such as `{{.x = 1}}` stay in place and are listed.

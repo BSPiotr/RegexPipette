@@ -26,6 +26,7 @@ src/core/                  pure TypeScript, no DOM or framework imports
 src/core/formats/st/       SillyTavern parsers and serializers
 src/core/pipeline/         regex engine, macros, depth, placement
 src/worker/                web worker that runs the pipeline with time limits
+src/cli/                   `npm run pipette`, runs the pipeline from the command line
 src/ui/                    React app
 tests/
 ```
@@ -54,15 +55,15 @@ Confirm every point in this section against `reference/sillytavern/` and record 
 |---|---|
 | `scriptName` | label shown in the list |
 | `findRegex` | `/pattern/flags` string, JavaScript regex syntax |
-| `replaceString` | replacement text; supports `{{match}}` and `$1`, `$2` |
-| `trimStrings` | strings removed from each match before replacement |
-| `placement` | where it runs: `1` user input, `2` AI output, `3` slash commands, `5` world info, `6` reasoning |
+| `replaceString` | replacement text; supports `{{match}}`, `$1`, `$2`, and `$<name>`. Macros are replaced after the groups are inserted, so macros inside captured text are replaced too. `$&` and `$$` are literal. |
+| `trimStrings` | strings removed from each inserted group (`$1`, `$<name>`, `{{match}}`). The rest of the replacement keeps them. `{{char}}` in a trim string is the message's own name in display and edits. |
+| `placement` | where it runs: `1` user input, `2` AI output, `3` slash commands, `5` world info, `6` reasoning. `0` is a deprecated display value, and `4` is reserved. |
 | `disabled` | the script is off |
 | `markdownOnly` | UI label `Alter Chat Display` |
 | `promptOnly` | UI label `Alter Outgoing Prompt` |
 | `runOnEdit` | runs when a message is edited |
-| `substituteRegex` | macros in `findRegex`: `0` none, `1` raw, `2` escaped |
-| `minDepth`, `maxDepth` | message depth limits; `0` is the last message, `null` means no limit |
+| `substituteRegex` | macros in `findRegex`: `0` none, `1` raw, `2` escaped. Any other value acts as `0`. |
+| `minDepth`, `maxDepth` | message depth limits; `0` is the last message, `null` means no limit. Depth counts non-system messages only. `minDepth` can be `-1`, the message being continued. Limits apply in `Display` and `Prompt` only; SillyTavern passes no depth when it saves a message. |
 | `id`, `description` | kept as they are |
 
 ### Targets
@@ -77,9 +78,9 @@ The app has three targets. Each one runs a different set of scripts.
 
 A script with both flags set runs in `Display` and `Prompt`.
 
-Chat files contain saved text, because permanent scripts already ran when each message arrived. The setting `Input is already saved` skips permanent scripts. It is on by default for chat files and off for pasted text.
+Chat files contain saved text, because permanent scripts already ran when each message arrived. The setting `Input is already saved` skips permanent scripts. It is on by default for chat files and off for pasted text. When it is off, `Display` and `Prompt` first run the permanent scripts, then their own.
 
-After the regex scripts, the `Display` target goes through the same steps SillyTavern uses for message text: macro substitution, showdown markdown, DOMPurify, and `<style>` handling. Record the exact order and options in `docs/st-reference.md`.
+In `Display`, macro substitution runs only on the first message of the chat, and before the regex scripts. After the regex scripts, display text goes through markdown auto-fix, `<q>` wrapping of quoted text, showdown, DOMPurify, and `<style>` handling. DOMPurify adds a `custom-` prefix to class names, and `<style>` selectors get `.mes_text ` and the same prefix. The exact order and options are in `docs/st-reference.md`, question 7.
 
 ### Macros
 
@@ -91,11 +92,17 @@ The examples use these macros:
 - `{{random::a::b}}`, seeded so the same inputs give the same output
 - `{{trim}}` and `{{// comment}}`
 
-The engine leaves unknown macros in place and lists them in the run result.
+SillyTavern 1.19.1 uses its new macro engine by default (`experimental_macro_engine: true`). The pipeline ports that engine: its parser, scoped macros, `\{` unescaping, and `{{trim}}` handling. `{{random}}` in SillyTavern is not seeded; the seed is a Regex Pipette addition. A missing variable reads as an empty string, and a numeric string reads as a number, so `007` becomes `7`.
+
+The engine leaves unknown macros in place and lists them in the run result. That includes `{{setvar}}` and variable shorthand writes such as `{{.x = 1}}`, which SillyTavern would run.
 
 ### Order
 
-Scripts run in list order within a source. Record SillyTavern's order across global, preset, and scoped sources.
+Scripts run in list order within a source. Across sources the order is global, then preset, then scoped (character) scripts.
+
+### Preset scripts
+
+Preset scripts live in the preset's `extensions.regex_scripts`. SillyTavern runs them only after the user allows that preset's scripts, and asks once per preset when it is selected. Global scripts always run.
 
 ## Engineering rules
 
