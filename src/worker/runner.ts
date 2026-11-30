@@ -1,7 +1,7 @@
 // Runs one pipeline request inside a worker and reports progress after each script.
 
 import { evaluateMacros, runPipeline } from '../core/index.ts';
-import { createMacroReport, createVariableReader } from '../core/pipeline/macros/env.ts';
+import { createMacroReport, createVariableStore } from '../core/pipeline/macros/env.ts';
 import { compactResult, type RunRequest, type WorkerMessage } from './protocol.ts';
 
 /**
@@ -10,7 +10,7 @@ import { compactResult, type RunRequest, type WorkerMessage } from './protocol.t
  */
 export function warmUp(): void {
     const report = createMacroReport();
-    const reader = createVariableReader({}, () => {});
+    const reader = createVariableStore({}, () => {});
     evaluateMacros('{{user}}', {
         names: { user: '', char: '' },
         variables: { local: reader, global: reader },

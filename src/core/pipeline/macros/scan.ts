@@ -72,3 +72,90 @@ export function scanVariableSetters(text: string): VariableSetter[] {
     }
     return out;
 }
+
+const READERS: Record<string, 'local' | 'global'> = {
+    getvar: 'local',
+    getvarkey: 'local',
+    getvarindex: 'local',
+    hasvar: 'local',
+    varexists: 'local',
+    getglobalvar: 'global',
+    getglobalvarkey: 'global',
+    getglobalvarindex: 'global',
+    hasglobalvar: 'global',
+    globalvarexists: 'global',
+};
+
+export interface VariableRead {
+    scope: 'local' | 'global';
+    /** The name as written. A name built from other macros keeps them unresolved. */
+    name: string;
+}
+
+function variableExprRead(macroNode: CstNode): VariableRead | null {
+    const expr = macroNode.children.variableExpr?.[0] as CstNode | undefined;
+    if (!expr) return null;
+    const scope = (expr.children['Var.scope'] ?? []) as IToken[];
+    const identifier = (expr.children['Var.identifier'] as IToken[] | undefined)?.[0];
+    if (!identifier?.image) return null;
+    const isGlobal = !scope.find((t) => t.tokenType?.name === 'Var.LocalPrefix');
+    return { scope: isGlobal ? 'global' : 'local', name: identifier.image };
+}
+
+/**
+ * Finds every variable read in the text: `{{getvar}}`, `{{getglobalvar}}`, their key and
+ * exists forms, and shorthand such as `{{.name}}` and `{{$name}}`. Nothing is evaluated.
+ */
+export function scanVariableReads(text: string): VariableRead[] {
+    if (!text || !text.includes('{{')) return [];
+    const { cst } = parseMacroDocument(text);
+    if (!cst) return [];
+    const macros: CstNode[] = [];
+    collectMacros(cst, macros);
+    const out: VariableRead[] = [];
+    for (const node of macros) {
+        const shorthand = variableExprRead(node);
+        if (shorthand) {
+            out.push(shorthand);
+            continue;
+        }
+        const info = extractMacroInfo(node);
+        if (!info || info.isClosing) continue;
+        const scope = READERS[info.name.toLowerCase()];
+        if (!scope) continue;
+        const first = argumentNodes(node)[0];
+        const loc = first ? getArgumentLocation(first) : null;
+        const name = loc ? text.slice(loc.startOffset, loc.endOffset + 1).trim() : '';
+        if (name) out.push({ scope, name });
+    }
+    return out;
+}
+
+export interface ScannedVariable {
+    scope: 'local' | 'global';
+    name: string;
+    /** Indices of the scripts that read it, in list order. */
+    scripts: number[];
+}
+
+/**
+ * Lists every variable that a suite's find regexes, replace strings, and trim strings read,
+ * whether or not the script matches. Sorted by scope, then name.
+ */
+export function scanSuiteVariables(
+    scripts: { findRegex: string; replaceString: string; trimStrings?: string[] }[],
+): ScannedVariable[] {
+    const found = new Map<string, ScannedVariable>();
+    scripts.forEach((script, index) => {
+        const texts = [script.findRegex, script.replaceString, ...(script.trimStrings ?? [])];
+        for (const text of texts) {
+            for (const read of scanVariableReads(typeof text === 'string' ? text : '')) {
+                const key = `${read.scope}\u0000${read.name}`;
+                const entry = found.get(key) ?? { ...read, scripts: [] };
+                if (entry.scripts.at(-1) !== index) entry.scripts.push(index);
+                found.set(key, entry);
+            }
+        }
+    });
+    return [...found.values()].sort((a, b) => a.scope.localeCompare(b.scope) || a.name.localeCompare(b.name));
+}

@@ -293,15 +293,65 @@ define('random', {
 // env-macros.js:16 and :23
 define('user', { handler: ({ env }) => env.names.user });
 define('char', { handler: ({ env }) => env.names.char });
-// variable-macros.js:99
-define('getvar', {
-    unnamedArgs: [{ name: 'name', type: 'string' }],
-    handler: ({ unnamedArgs: [name], env }) => env.variables.local.get(name ?? ''),
-});
-// variable-macros.js:303
-define('getglobalvar', {
-    unnamedArgs: [{ name: 'name', type: 'string' }],
-    handler: ({ unnamedArgs: [name], env }) => env.variables.global.get(name ?? ''),
-});
+// variable-macros.js:11-417. The local and global sets are the same apart from the store
+// and the names, so they are defined in one loop. Writes go to the run's own copy.
+for (const [scope, infix] of [
+    ['local', 'var'],
+    ['global', 'globalvar'],
+] as const) {
+    const store = (env: MacroEnv) => env.variables[scope];
+    const name = { name: 'name', type: 'string' } as const;
+    const value = { name: 'value', type: 'string' } as const;
+    const key = { name: 'key', type: 'string' } as const;
+    define(`set${infix}`, {
+        unnamedArgs: [name, value],
+        handler: ({ unnamedArgs: [n, v], env }) => {
+            store(env).set(n!, v);
+            return '';
+        },
+    });
+    define(`add${infix}`, {
+        unnamedArgs: [name, value],
+        handler: ({ unnamedArgs: [n, v], env }) => {
+            store(env).add(n!, v);
+            return '';
+        },
+    });
+    define(`inc${infix}`, {
+        unnamedArgs: [name],
+        handler: ({ unnamedArgs: [n], env, normalize }) => normalize(store(env).inc(n!)),
+    });
+    define(`dec${infix}`, {
+        unnamedArgs: [name],
+        handler: ({ unnamedArgs: [n], env, normalize }) => normalize(store(env).dec(n!)),
+    });
+    define(`get${infix}`, {
+        unnamedArgs: [name],
+        handler: ({ unnamedArgs: [n], env, normalize }) => normalize(store(env).get(n ?? '')),
+    });
+    define(`has${infix}`, {
+        aliases: [`${infix}exists`],
+        unnamedArgs: [name],
+        handler: ({ unnamedArgs: [n], env }) => (store(env).has(n!) ? 'true' : 'false'),
+    });
+    define(`delete${infix}`, {
+        aliases: [`flush${infix}`],
+        unnamedArgs: [name],
+        handler: ({ unnamedArgs: [n], env }) => store(env).del(n!),
+    });
+    define(`set${infix}key`, {
+        aliases: [`set${infix}index`],
+        unnamedArgs: [name, key, value],
+        handler: ({ unnamedArgs: [n, k, v], env }) => {
+            store(env).set(n!, v, { index: k });
+            return '';
+        },
+    });
+    define(`get${infix}key`, {
+        aliases: [`get${infix}index`],
+        unnamedArgs: [name, key],
+        handler: ({ unnamedArgs: [n, k], env, normalize }) => normalize(store(env).get(n!, { index: k })),
+    });
+}
 
 export const SUPPORTED_MACROS = [...macros.keys()];

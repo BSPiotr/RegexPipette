@@ -1,8 +1,8 @@
 // Ported from SillyTavern public/scripts/macros/engine/MacroCstWalker.js
 // at commit c96a1d0c6a8fccf458591829146f9df4acea4d9f (1.19.1, staging).
 // SillyTavern is AGPL-3.0. Evaluation order, scoped-macro pairing, and error recovery
-// are kept as in the source. Variable shorthand writes (=, +=, ++, and so on) are not
-// supported: Regex Pipette never changes chat state, so those macros stay in place.
+// are kept as in the source. Variable shorthand writes (=, +=, ++, and so on) change the
+// run's own copy of the variables, so they last for one run only.
 
 import type { CstNode, IToken } from 'chevrotain';
 import type { MacroEnv } from './env.ts';
@@ -449,7 +449,15 @@ function evaluateMacroNode(macroNode: CstNode, context: EvaluationContext, scope
     return typeof value === 'string' ? value : String(value ?? '');
 }
 
-const READ_OPERATIONS: Record<string, string> = {
+/** The operator switch in MacroCstWalker.js:551-613 */
+const OPERATIONS: Record<string, string> = {
+    '++': 'inc',
+    '--': 'dec',
+    '=': 'set',
+    '+=': 'add',
+    '-=': 'sub',
+    '||=': 'logicalOrAssign',
+    '??=': 'nullishCoalescingAssign',
     '||': 'logicalOr',
     '??': 'nullishCoalescing',
     '==': 'equals',
@@ -460,7 +468,7 @@ const READ_OPERATIONS: Record<string, string> = {
     '<=': 'lessThanOrEqual',
 };
 
-function evaluateVariableExpr(macroNode: CstNode, variableExprNode: CstNode, context: EvaluationContext): string {
+function evaluateVariableExpr(_macroNode: CstNode, variableExprNode: CstNode, context: EvaluationContext): string {
     const varChildren = kids(variableExprNode);
     const scopeTokens = (varChildren['Var.scope'] ?? []) as IToken[];
     const isGlobal = !scopeTokens.find((t) => t.tokenType?.name === 'Var.LocalPrefix');
@@ -472,14 +480,8 @@ function evaluateVariableExpr(macroNode: CstNode, variableExprNode: CstNode, con
 
     let operation = 'get';
     if (operatorImage !== undefined) {
-        const readOperation = READ_OPERATIONS[operatorImage];
-        if (!readOperation) {
-            // A write operator. Leave the macro as written and report it.
-            const range = getMacroRange(macroNode);
-            context.env.report.unknownMacros.add(`${isGlobal ? '$' : '.'}${varName}${operatorImage}`);
-            return context.text.slice(range.startOffset, range.endOffset + 1);
-        }
-        operation = readOperation;
+        // SillyTavern logs an operator it doesn't know and runs a plain read.
+        operation = OPERATIONS[operatorImage] ?? 'get';
     }
 
     let cached: string | null = null;
@@ -494,9 +496,40 @@ function evaluateVariableExpr(macroNode: CstNode, variableExprNode: CstNode, con
         return compare(currentNum, compareNum) ? 'true' : 'false';
     };
 
+    // #executeVariableOperation, MacroCstWalker.js:656
     switch (operation) {
         case 'get':
             return normalize(vars.get(varName));
+        case 'set':
+            vars.set(varName, lazyValue());
+            return '';
+        case 'inc':
+            return normalize(vars.inc(varName));
+        case 'dec':
+            return normalize(vars.dec(varName));
+        case 'add':
+            vars.add(varName, lazyValue());
+            return '';
+        case 'sub': {
+            const numValue = Number(lazyValue());
+            if (!isNaN(numValue)) vars.add(varName, -numValue);
+            return '';
+        }
+        case 'logicalOrAssign': {
+            const currentValue = vars.get(varName);
+            if (isFalsy(currentValue)) {
+                vars.set(varName, lazyValue());
+                return normalize(lazyValue());
+            }
+            return normalize(currentValue);
+        }
+        case 'nullishCoalescingAssign': {
+            if (!vars.has(varName)) {
+                vars.set(varName, lazyValue());
+                return normalize(lazyValue());
+            }
+            return normalize(vars.get(varName));
+        }
         case 'logicalOr': {
             const currentValue = vars.get(varName);
             return isFalsy(currentValue) ? normalize(lazyValue()) : normalize(currentValue);

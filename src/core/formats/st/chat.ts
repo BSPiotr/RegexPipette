@@ -2,7 +2,7 @@
 // chat_metadata. Each later line is one message. SillyTavern writes each line with
 // JSON.stringify and no indent.
 
-import type { ChatMessage, Variables } from '../../model.ts';
+import { Placement, type ChatMessage, type Variables } from '../../model.ts';
 
 export interface StChatFile {
     kind: 'chat';
@@ -84,6 +84,7 @@ export function parseChat(text: string): StChatFile {
             isSystem,
             isNarrator: extra.type === 'narrator',
             text: str(m.mes),
+            displayText: str(extra.display_text),
             swipes,
             swipeId: typeof m.swipe_id === 'number' ? m.swipe_id : 0,
             reasoning: str(extra.reasoning),
@@ -110,6 +111,18 @@ export function parseChat(text: string): StChatFile {
         eol,
         trailingNewline,
     };
+}
+
+/** The placement SillyTavern uses to display a message, script.js:1836-1851 (reasoning aside). */
+export function displayPlacement(message: Pick<ChatMessage, 'isUser' | 'isNarrator'>): number {
+    if (message.isUser) return Placement.USER_INPUT;
+    if (message.isNarrator) return Placement.SLASH_COMMAND;
+    return Placement.AI_OUTPUT;
+}
+
+/** The placement SillyTavern uses when it builds the prompt, script.js:4528-4531. */
+export function promptPlacement(message: Pick<ChatMessage, 'isUser'>): number {
+    return message.isUser ? Placement.USER_INPUT : Placement.AI_OUTPUT;
 }
 
 export function serializeChat(chat: StChatFile): string {

@@ -5,7 +5,6 @@ import { parseArgs } from 'node:util';
 import {
     Placement,
     st,
-    type ChatMessage,
     type PipelineContext,
     type RegexScript,
     type Target,
@@ -49,12 +48,6 @@ function parseNumber(value: string | undefined, flag: string): number | undefine
     const n = Number(value);
     if (!Number.isInteger(n)) fail(`${flag} needs a whole number, got "${value}".`);
     return n;
-}
-
-function placementFor(message: ChatMessage): number {
-    if (message.isUser) return Placement.USER_INPUT;
-    if (message.isNarrator) return Placement.SLASH_COMMAND;
-    return Placement.AI_OUTPUT;
 }
 
 function pad(value: string, width: number): string {
@@ -117,7 +110,7 @@ async function main(): Promise<void> {
         const message = chat.messages[index];
         if (!message) fail(`--message must be between 0 and ${chat.messages.length - 1}.`);
         input = message.text;
-        placement = placementFor(message);
+        placement = target === 'prompt' ? st.promptPlacement(message) : st.displayPlacement(message);
         depth = message.depth;
         context = {
             user: chat.userName,

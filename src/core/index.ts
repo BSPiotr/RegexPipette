@@ -16,6 +16,8 @@ export type {
     Pass,
 } from './pipeline/run.ts';
 export { evaluateMacros } from './pipeline/macros/engine.ts';
-export { scanVariableSetters } from './pipeline/macros/scan.ts';
+export { scanSuiteVariables, scanVariableReads, scanVariableSetters } from './pipeline/macros/scan.ts';
+export type { ScannedVariable, VariableRead, VariableSetter } from './pipeline/macros/scan.ts';
+export type { VariableSnapshot } from './pipeline/run.ts';
 export { SUPPORTED_MACROS } from './pipeline/macros/registry.ts';
 export { regexFromString } from './pipeline/regex-from-string.ts';

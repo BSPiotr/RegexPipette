@@ -2,9 +2,18 @@
 // (getRegexedString) at commit c96a1d0c6a8fccf458591829146f9df4acea4d9f (1.19.1, staging).
 // AGPL-3.0. Regex Pipette adds a result for every script, the Saved pass for unsaved input,
 // resuming from a script index, and seeded {{random}}.
+// The macro pass on the first message follows messageFormatting, public/script.js:1808-1815.
 
 import type { RegexScript, Target, Variables } from '../model.ts';
-import { createMacroReport, createVariableReader, type MacroEnv, type MacroReport } from './macros/env.ts';
+import { evaluateMacros } from './macros/engine.ts';
+import {
+    createMacroReport,
+    createVariableStore,
+    type MacroEnv,
+    type MacroReport,
+    type VariableStore,
+    type VariableValue,
+} from './macros/env.ts';
 import { createRandom } from './random.ts';
 import { runRegexScript } from './run-script.ts';
 
@@ -42,6 +51,13 @@ export interface ScriptResult {
     unknownMacros: string[];
     unsetLocalVariables: string[];
     unsetGlobalVariables: string[];
+    /** All variables after this script, when the script changed any of them. */
+    variables?: VariableSnapshot;
+}
+
+export interface VariableSnapshot {
+    local: Record<string, VariableValue>;
+    global: Record<string, VariableValue>;
 }
 
 export interface PipelineContext {
@@ -88,6 +104,11 @@ export interface PipelineOptions {
     isEdit?: boolean;
     /** Seed for {{random}}. */
     seed?: string | number;
+    /**
+     * The message is the chat's first message, from the character. In Display, SillyTavern
+     * replaces macros in it before the regex scripts, with `{{char}}` set to the message's name.
+     */
+    isFirstMessage?: boolean;
     resume?: ResumeFrom;
     /** Script indices to mark as timed out without running them. Used by the worker after a timeout. */
     timedOut?: number[];
@@ -104,6 +125,10 @@ export interface PipelineOptions {
 export interface PipelineResult {
     input: string;
     output: string;
+    /** The text after the first-message macro pass, when it ran. The scripts start from it. */
+    macroPassOutput?: string;
+    /** All variables at the end of the run, including writes made during it. */
+    variables: VariableSnapshot;
     /** One result per script, in the order the scripts ran. */
     results: ScriptResult[];
     totalMs: number;
@@ -195,12 +220,40 @@ function mergeReport(target: MacroReport, result: ScriptResult): void {
     result.unsetGlobalVariables.forEach((x) => target.unsetGlobalVariables.add(x));
 }
 
-function makeEnvs(context: PipelineContext, report: MacroReport, random: () => number) {
-    const local = createVariableReader(context.localVariables ?? {}, (name) => report.unsetLocalVariables.add(name));
-    const global = createVariableReader(context.globalVariables ?? {}, (name) => report.unsetGlobalVariables.add(name));
+interface RunStores {
+    local: VariableStore;
+    global: VariableStore;
+}
+
+function makeStores(context: PipelineContext, report: { current: MacroReport }): RunStores {
+    return {
+        local: createVariableStore(context.localVariables ?? {}, (name) => report.current.unsetLocalVariables.add(name)),
+        global: createVariableStore(context.globalVariables ?? {}, (name) =>
+            report.current.unsetGlobalVariables.add(name),
+        ),
+    };
+}
+
+function snapshot(stores: RunStores): VariableSnapshot {
+    const copy = (values: Readonly<Record<string, VariableValue | undefined>>) =>
+        Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined)) as Record<string, VariableValue>;
+    return { local: copy(stores.local.values), global: copy(stores.global.values) };
+}
+
+function restore(stores: RunStores, saved: VariableSnapshot): void {
+    for (const [store, values] of [
+        [stores.local, saved.local],
+        [stores.global, saved.global],
+    ] as const) {
+        for (const name of Object.keys(store.values)) if (!Object.hasOwn(values, name)) store.del(name);
+        for (const [name, value] of Object.entries(values)) store.set(name, value);
+    }
+}
+
+function makeEnvs(context: PipelineContext, stores: RunStores, report: MacroReport, random: () => number) {
     const base: MacroEnv = {
         names: { user: context.user, char: context.char },
-        variables: { local, global },
+        variables: stores,
         postProcess: (x) => x,
         random,
         report,
@@ -211,6 +264,16 @@ function makeEnvs(context: PipelineContext, report: MacroReport, random: () => n
 
 function canUseCache(cached: ScriptResult | undefined, index: number, pass: Pass): cached is ScriptResult {
     return !!cached && cached.index === index && cached.pass === pass;
+}
+
+/**
+ * Where the first-message macro pass runs in the execution order: before the first Display
+ * step, so after the Saved pass when the input is unsaved. -1 when it doesn't run.
+ */
+function macroPassStep(order: { pass: Pass }[], options: PipelineOptions): number {
+    if (options.target !== 'display' || !options.isFirstMessage) return -1;
+    const first = order.findIndex((s) => s.pass === 'display');
+    return first === -1 ? order.length : first;
 }
 
 /** Runs each script in order on the input and returns a result for every script. */
@@ -227,9 +290,22 @@ export function runPipeline(
     const totals = createMacroReport();
     const results: ScriptResult[] = [];
     const seed = String(options.seed ?? 0);
+    // Variable reads report to the script that is running, through this pointer.
+    const activeReport = { current: totals };
+    const stores = makeStores(context, activeReport);
+    const macroStep = macroPassStep(order, options);
+    let macroPassOutput: string | undefined;
 
     let text = input;
     let step = 0;
+
+    const runMacroPass = () => {
+        activeReport.current = totals;
+        // substituteParams(mes, undefined, ch_name): {{char}} is the message's own name.
+        const env = makeEnvs(context, stores, totals, createRandom(`${seed}|first message`)).trim;
+        text = evaluateMacros(text, env);
+        macroPassOutput = text;
+    };
 
     // Reuse cached results for every step that runs before script fromIndex.
     // With one pass, that is every script before fromIndex in list order.
@@ -238,11 +314,13 @@ export function runPipeline(
         const stopAt = order.findIndex((s) => s.index === fromIndex);
         const limit = stopAt === -1 ? order.length : stopAt;
         while (step < limit) {
+            if (step === macroStep && macroPassOutput === undefined) runMacroPass();
             const { index, pass } = order[step]!;
             const cached = cache[step];
             if (!canUseCache(cached, index, pass) || cached.input !== text) break;
             results.push(cached);
             mergeReport(totals, cached);
+            if (cached.variables) restore(stores, cached.variables);
             text = cached.output;
             step++;
         }
@@ -250,6 +328,7 @@ export function runPipeline(
     options.onCacheReused?.(step);
 
     for (; step < order.length; step++) {
+        if (step === macroStep && macroPassOutput === undefined) runMacroPass();
         const { index, pass } = order[step]!;
         const script = scripts[index]!;
         const base = {
@@ -278,7 +357,9 @@ export function runPipeline(
         } else {
             options.onScriptStart?.(index);
             const report = createMacroReport();
-            const envs = makeEnvs(context, report, createRandom(`${seed}|${index}`));
+            activeReport.current = report;
+            const versions = stores.local.version + stores.global.version;
+            const envs = makeEnvs(context, stores, report, createRandom(`${seed}|${index}`));
             const t0 = now();
             try {
                 const out = runRegexScript(script, text, envs);
@@ -297,6 +378,8 @@ export function runPipeline(
             result.unknownMacros = sorted(report.unknownMacros);
             result.unsetLocalVariables = sorted(report.unsetLocalVariables);
             result.unsetGlobalVariables = sorted(report.unsetGlobalVariables);
+            if (stores.local.version + stores.global.version !== versions) result.variables = snapshot(stores);
+            activeReport.current = totals;
         }
 
         results.push(result);
@@ -304,10 +387,13 @@ export function runPipeline(
         options.onScriptResult?.(result);
         text = result.output;
     }
+    if (macroStep === order.length && macroPassOutput === undefined) runMacroPass();
 
     return {
         input,
         output: text,
+        ...(macroPassOutput !== undefined ? { macroPassOutput } : {}),
+        variables: snapshot(stores),
         results,
         totalMs: now() - start,
         unknownMacros: sorted(totals.unknownMacros),

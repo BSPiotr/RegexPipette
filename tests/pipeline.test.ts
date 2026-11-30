@@ -283,11 +283,80 @@ describe('results and resume', () => {
     });
 
     it('lists unknown macros and unset variables on the run result', () => {
-        const s = script({ findRegex: '/x/', replaceString: '{{getglobalvar::demo.theme}}{{setvar::a::b}}' });
+        const s = script({ findRegex: '/x/', replaceString: '{{getglobalvar::demo.theme}}{{time}}' });
         const r = runPipeline([s], 'x', context, { target: 'saved', placement: 2 });
         expect(r.unsetGlobalVariables).toEqual(['demo.theme']);
-        expect(r.unknownMacros).toEqual(['setvar']);
-        expect(r.output).toBe('{{setvar::a::b}}');
+        expect(r.unknownMacros).toEqual(['time']);
+        expect(r.output).toBe('{{time}}');
+    });
+});
+
+describe('variable writes', () => {
+    const writer = script({
+        scriptName: 'Write',
+        findRegex: '/a/',
+        replaceString: '{{setvar::seen::yes}}{{incglobalvar::count}}A',
+    });
+    const reader = script({ scriptName: 'Read', findRegex: '/A/', replaceString: '[{{getvar::seen}} {{getglobalvar::count}}]' });
+    const saved = { target: 'saved' as const, placement: 2 };
+
+    // incglobalvar returns the new value, so the output starts with 5.
+    it('carry from one script to the next in the same run', () => {
+        const r = runPipeline([writer, reader], 'a', { ...context, globalVariables: { count: '4' } }, saved);
+        expect(r.output).toBe('5[yes 5]');
+        expect(r.results[0]!.variables?.global.count).toBe(5);
+        expect(r.results[1]!.variables).toBeUndefined();
+        expect(r.variables.local.seen).toBe('yes');
+        expect(r.unsetLocalVariables).toEqual([]);
+    });
+
+    it('last for one run only, and leave the context unchanged', () => {
+        const globals = { count: '4' };
+        const ctx = { ...context, globalVariables: globals };
+        const first = runPipeline([writer, reader], 'a', ctx, saved);
+        const second = runPipeline([writer, reader], 'a', ctx, saved);
+        expect(second.output).toBe(first.output);
+        expect(globals).toEqual({ count: '4' });
+    });
+
+    it('are restored when a run resumes from cached results', () => {
+        const ctx = { ...context, globalVariables: { count: '4' } };
+        const full = runPipeline([writer, reader], 'a', ctx, saved);
+        const resumed = runPipeline([writer, reader], 'a', ctx, {
+            ...saved,
+            resume: { fromIndex: 1, results: full.results },
+        });
+        expect(resumed.results[0]).toBe(full.results[0]);
+        expect(resumed.output).toBe('5[yes 5]');
+    });
+});
+
+describe('first message macro pass', () => {
+    const tagger = script({ findRegex: '/Ash/g', replaceString: '<b>{{match}}</b>', markdownOnly: true });
+
+    it('replaces macros before the Display scripts, with {{char}} set to the message name', () => {
+        const r = runPipeline(
+            [tagger],
+            'Hi, {{char}}.',
+            { ...context, characterOverride: 'Ash' },
+            { target: 'display', placement: 2, isFirstMessage: true, inputIsSaved: true },
+        );
+        expect(r.macroPassOutput).toBe('Hi, Ash.');
+        expect(r.output).toBe('Hi, <b>Ash</b>.');
+    });
+
+    it('runs after the Saved pass when the input is unsaved, and only in Display', () => {
+        const permanent = script({ findRegex: '/HI/', replaceString: '{{user}} says {{{{char}}}}' });
+        const r = runPipeline(
+            [permanent],
+            'HI',
+            { ...context, characterOverride: 'Ash' },
+            { target: 'display', placement: 2, isFirstMessage: true },
+        );
+        expect(r.results[0]!.output).toBe(`${context.user} says {{${context.char}}}`);
+        expect(r.macroPassOutput).toBe(`${context.user} says {{${context.char}}}`);
+        const prompt = runPipeline([], '{{char}}', context, { target: 'prompt', placement: 2, isFirstMessage: true });
+        expect(prompt.output).toBe('{{char}}');
     });
 
     it('skips everything on empty input', () => {

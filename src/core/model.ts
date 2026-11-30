@@ -48,6 +48,11 @@ export interface ChatMessage {
     /** extra.type === 'narrator' */
     isNarrator: boolean;
     text: string;
+    /**
+     * `extra.display_text`, or ''. SillyTavern shows this in place of `mes` when it is set
+     * (script.js:2532), for example after a translation.
+     */
+    displayText: string;
     swipes: string[];
     swipeId: number;
     /** Reasoning for the active swipe, or '' */
