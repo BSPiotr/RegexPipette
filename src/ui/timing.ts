@@ -19,6 +19,8 @@ export interface PipetteTimings {
     listRenderMs?: number;
     /** From `Add all` or `Add` in Choose to the library showing the new entries, in ms. */
     libraryAddMs?: number;
+    /** From each knob change to the preview showing it, in ms. */
+    knobMs?: number[];
 }
 
 declare global {

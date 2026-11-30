@@ -7,7 +7,9 @@ import {
     buildBaseline,
     commit,
     createHistory,
+    dragEdit,
     duplicateEntry,
+    endDrag,
     entriesFromScripts,
     entryChange,
     moveByOne,
@@ -93,6 +95,21 @@ describe('changes, revert, and history', () => {
         expect(h.present[1]!.script.disabled).toBe(true);
         h = redo(h);
         expect(h.present[2]!.script.replaceString).toBe('ab');
+    });
+
+    it('records a knob drag as one undo step when it ends', () => {
+        const start = suite();
+        let h = createHistory(start);
+        for (const value of ['1px', '2px', '3px']) h = dragEdit(h, updateScript(h.present, 'p#1', { replaceString: value }));
+        expect(h.past).toHaveLength(0);
+        h = endDrag(h);
+        expect(h.past).toHaveLength(1);
+        expect(h.dragBase).toBeUndefined();
+        h = undo(h);
+        expect(h.present).toBe(start);
+        // Undo in the middle of a drag ends the drag first.
+        h = dragEdit(createHistory(start), updateScript(start, 'p#1', { replaceString: 'x' }));
+        expect(undo(h).present).toBe(start);
     });
 });
 

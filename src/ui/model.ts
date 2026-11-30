@@ -29,7 +29,7 @@ export interface ScriptsFile {
 
 export type StatusFilter = 'matched' | 'no-matches' | 'skipped' | 'errors' | 'off';
 
-export type EditorTab = 'settings' | 'matches' | 'input';
+export type EditorTab = 'settings' | 'knobs' | 'matches' | 'input';
 
 export type LeftTab = 'messages' | 'variables' | 'library';
 
@@ -260,6 +260,8 @@ export interface RunInput {
     inputIsSaved: boolean;
     isFirstMessage: boolean;
     seed: string;
+    /** Record which script wrote each part of the output, for the pipette. */
+    trackSources?: boolean;
 }
 
 export function variableText(value: unknown): string {

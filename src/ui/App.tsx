@@ -7,8 +7,10 @@ import {
     entryPreviewSettings,
     scanVariableReads,
     serializeLibraryPack,
+    setKnobValue,
     type LibraryEntry,
     type RegexScript,
+    type SourceSpan,
     type ScannedVariable,
     type ScriptResult,
     type VariableRead,
@@ -41,12 +43,17 @@ import { MessagesPanel, PasteDialog, SourceDialog, TopBar, VariablesPanel } from
 import { PipelineList, type DropTarget, type MoveNotice } from './PipelineList.tsx';
 import { PreviewPane } from './PreviewPane.tsx';
 import { ScriptEditor, type AsyncValue } from './ScriptEditor.tsx';
+import { ElementPanel } from './ElementPanel.tsx';
+import { knobsOf, type EditPhase } from './knob-list.ts';
+import { elementPath, resolvePath, sourceOf } from './pipette.ts';
 import { clearSession, loadSession, saveSession } from './session.ts';
 import {
     buildBaseline,
     commit,
     createHistory,
+    dragEdit,
     duplicateEntry,
+    endDrag,
     entriesFromScripts,
     entryChange,
     insertAfter,
@@ -94,6 +101,9 @@ interface RunState {
     /** Results of the reasoning run, when the message has reasoning. */
     reasoningResults: ScriptResult[] | null;
     reasoningDurationMs: number | null;
+    /** Which script wrote each part of the output, when the run tracked sources for the pipette. */
+    sourceMap: SourceSpan[] | null;
+    reasoningSourceMap: SourceSpan[] | null;
 }
 
 interface CachedRun {
@@ -230,6 +240,20 @@ export function App() {
     const libraryPoolRef = useRef<PipelineWorkerPool | null>(null);
     /** Warnings from the timing check, by script. */
     const [slowScripts, setSlowScripts] = useState<ReadonlyMap<RegexScript, ScriptWarning>>(new Map());
+    // ---- Pipette ----
+    const [pipette, setPipette] = useState(false);
+    /** The picked element's path from `#chat`, kept across renders. */
+    const [pickPath, setPickPath] = useState<number[] | null>(null);
+    const [pickedEl, setPickedEl] = useState<Element | null>(null);
+    const frameDoc = useRef<Document | null>(null);
+    /** A knob drag is in progress: runs start on the next frame, one at a time. */
+    const dragging = useRef(false);
+    const runInFlight = useRef(false);
+    const runPending = useRef(false);
+    const [runNonce, setRunNonce] = useState(0);
+    /** performance.now() of the latest knob change not yet in a run, and per run id once it is. */
+    const knobChangeAt = useRef<number | null>(null);
+    const knobRunAt = useRef(new Map<number, number>());
     const messageCache = useRef<CachedRun | null>(null);
     const reasoningCache = useRef<CachedRun | null>(null);
     const anchor = useRef<string | null>(null);
@@ -333,24 +357,35 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     const reasoningInput = useMemo(() => reasoningFresh, [reasoningKey]);
 
-    // Rerun after a pause. A newer run cancels one still in progress.
+    // Rerun after a pause. A newer run cancels one still in progress. During a knob drag the
+    // run starts on the next frame instead, and waits for the one in progress, since cancelling
+    // a run replaces its worker.
     useEffect(() => {
         // With no message selected, the preview and results are hidden, so the old run can stay.
         if (!restored || !runInput) return;
+        if (dragging.current && runInFlight.current) {
+            runPending.current = true;
+            return;
+        }
         const ranEntries = entries;
-        const timer = setTimeout(() => {
+        const start = () => {
             const pool = poolRef.current;
             if (!pool) return;
+            const knobAt = knobChangeAt.current;
+            knobChangeAt.current = null;
+            runInFlight.current = true;
             void (async () => {
                 try {
-                    const result = await runCached(pool, messageCache, runScripts, runInput);
+                    const result = await runCached(pool, messageCache, runScripts, { ...runInput, trackSources: pipette });
                     let reasoningOutput: string | null = null;
                     let reasoningResults: ScriptResult[] | null = null;
+                    let reasoningSourceMap: SourceSpan[] | null = null;
                     if (reasoningInput) {
                         const { durationMs: _durationMs, ...reasoningRun } = reasoningInput;
-                        const reasoning = await runCached(pool, reasoningCache, runScripts, reasoningRun);
+                        const reasoning = await runCached(pool, reasoningCache, runScripts, { ...reasoningRun, trackSources: pipette });
                         reasoningOutput = reasoning.output;
                         reasoningResults = reasoning.results;
+                        reasoningSourceMap = reasoning.sourceMap ?? null;
                     }
                     setRun({
                         entries: ranEntries,
@@ -361,9 +396,12 @@ export function App() {
                         reasoningOutput,
                         reasoningResults,
                         reasoningDurationMs: reasoningInput?.durationMs ?? null,
+                        sourceMap: result.sourceMap ?? null,
+                        reasoningSourceMap,
                     });
                     runIdRef.current += 1;
                     setRunId(runIdRef.current);
+                    if (knobAt !== null) knobRunAt.current.set(runIdRef.current, knobAt);
                     if (window.__pipette) {
                         window.__pipette.runs = runIdRef.current;
                         window.__pipette.lastWallMs = result.wallMs;
@@ -372,13 +410,24 @@ export function App() {
                 } catch (e) {
                     if (e instanceof RunCancelledError) return;
                     setError(errorText(e));
+                } finally {
+                    runInFlight.current = false;
+                    if (runPending.current) {
+                        runPending.current = false;
+                        setRunNonce((n) => n + 1);
+                    }
                 }
             })();
-        }, RERUN_DELAY_MS);
+        };
+        if (dragging.current) {
+            const frame = requestAnimationFrame(start);
+            return () => cancelAnimationFrame(frame);
+        }
+        const timer = setTimeout(start, RERUN_DELAY_MS);
         return () => clearTimeout(timer);
         // entries and runScripts change together.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [restored, runInput, reasoningInput, runScripts]);
+    }, [restored, runInput, reasoningInput, runScripts, pipette, runNonce]);
 
     const resultsByUid = useMemo(() => {
         const map = new Map<string, ScriptResult>();
@@ -492,6 +541,19 @@ export function App() {
         [selection, session.selectedUid, entries, resultsByUid],
     );
 
+    const leavePipette = useCallback(() => {
+        setPipette(false);
+        setPickPath(null);
+    }, []);
+    const togglePipette = useCallback(() => {
+        if (pipette) {
+            leavePipette();
+            return;
+        }
+        setPipette(true);
+        if (session.target !== 'display') update({ target: 'display' });
+    }, [pipette, leavePipette, session.target, update]);
+
     // Undo and redo for the suite, and moving rows by keyboard.
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
@@ -504,6 +566,15 @@ export function App() {
                 else doUndo();
                 return;
             }
+            if (!e.ctrlKey && !e.metaKey && !e.altKey && key === 'p' && !isTextInput(e.target)) {
+                e.preventDefault();
+                togglePipette();
+                return;
+            }
+            if (e.key === 'Escape' && pipette && !isTextInput(e.target) && !document.querySelector('[role="dialog"]')) {
+                leavePipette();
+                return;
+            }
             if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && !isTextInput(e.target)) {
                 e.preventDefault();
                 onMoveByOne(e.key === 'ArrowUp' ? -1 : 1);
@@ -511,7 +582,7 @@ export function App() {
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [doUndo, doRedo, onMoveByOne]);
+    }, [doUndo, doRedo, onMoveByOne, togglePipette, leavePipette, pipette]);
 
     // ---- Matches, Input, and Depends on for the open script ----
     const selectedResult = selectedEntry ? resultsByUid.get(selectedEntry.uid) : undefined;
@@ -714,9 +785,15 @@ export function App() {
         () => createFormatter(createSanitizer(window, { mediaAllowed: session.allowExternalMedia, baseUrl: DEFAULT_BASE_URL })),
         [session.allowExternalMedia],
     );
+    // In pipette mode the frame shows the inspect render, once the run has its source map.
+    const inspecting = pipette && session.target === 'display' && !!run?.sourceMap;
     const frameMessage = useMemo<FrameMessage | null>(() => {
         if (!run || !selected || session.target !== 'display') return null;
-        const reasoningHtml = run.reasoningOutput ? formatter.afterRegex(run.reasoningOutput, { name: '', isUser: false, isSystem: false, isReasoning: true }) : '';
+        const sources = inspecting ? run.sourceMap! : undefined;
+        const reasoningSources = inspecting ? (run.reasoningSourceMap ?? undefined) : undefined;
+        const reasoningHtml = run.reasoningOutput
+            ? formatter.afterRegex(run.reasoningOutput, { name: '', isUser: false, isSystem: false, isReasoning: true }, reasoningSources)
+            : '';
         return {
             index: selected.index,
             name: selected.name,
@@ -725,17 +802,96 @@ export function App() {
             swipeId: session.swipes[selected.index] ?? selected.swipeId,
             swipeCount: selected.swipes.length,
             isLast: selected === messages.at(-1),
-            html: timed('formatMs', () => formatter.afterRegex(run.output, selected)),
+            html: timed('formatMs', () => formatter.afterRegex(run.output, selected, sources)),
             ...(reasoningHtml ? { reasoningHtml, reasoningDurationMs: run.reasoningDurationMs } : {}),
         };
-    }, [run, selected, session.target, session.swipes, messages, formatter]);
+    }, [run, selected, session.target, session.swipes, messages, formatter, inspecting]);
+    /** `Copy HTML` always takes the normal render. */
+    const copyHtml = () => (run && selected ? formatter.afterRegex(run.output, selected) : '');
 
-    const onRendered = useCallback(() => {
-        if (window.__pipette) {
-            window.__pipette.renderedRun = runIdRef.current;
-            window.__pipette.renderedAt = performance.now();
+    const onRendered = useCallback(
+        (doc: Document) => {
+            frameDoc.current = doc;
+            const now = performance.now();
+            if (window.__pipette) {
+                window.__pipette.renderedRun = runIdRef.current;
+                window.__pipette.renderedAt = now;
+            }
+            document.body.dataset.renderedRun = String(runIdRef.current);
+            const knobAt = knobRunAt.current.get(runIdRef.current);
+            if (knobAt !== undefined) {
+                knobRunAt.current.clear();
+                const ms = now - knobAt;
+                if (window.__pipette) (window.__pipette.knobMs ??= []).push(ms);
+                console.debug(`Knob change to updated preview: ${ms.toFixed(1)} ms`);
+            }
+            setPickedEl(pickPath && inspecting ? resolvePath(doc, pickPath) : null);
+        },
+        [pickPath, inspecting],
+    );
+    // A new pick, or leaving pipette mode, without a new render.
+    useEffect(() => {
+        const doc = frameDoc.current;
+        setPickedEl(doc && pickPath && inspecting ? resolvePath(doc, pickPath) : null);
+    }, [pickPath, inspecting]);
+
+    /** Opens a script in the editor and shows its row, opening its group when it's closed. */
+    const openScript = useCallback(
+        (uid: string) => {
+            const index = entries.findIndex((e) => e.uid === uid);
+            const group = findGroups(entries).find((g) => g.start <= index && index <= g.end);
+            setSelection(new Set([uid]));
+            anchor.current = uid;
+            update({
+                selectedUid: uid,
+                ...(group && session.collapsedGroups.includes(group.key) ? { collapsedGroups: session.collapsedGroups.filter((k) => k !== group.key) } : {}),
+            });
+        },
+        [entries, session.collapsedGroups, update],
+    );
+
+    const describePick = useCallback(
+        (el: Element) => {
+            const src = sourceOf(el);
+            if (!src) return "SillyTavern's markdown step";
+            if (src.script === null) return 'From the message';
+            return run?.entries[src.script]?.script.scriptName || 'Untitled script';
+        },
+        [run],
+    );
+    const onPick = useCallback(
+        (el: Element) => {
+            setPickPath(elementPath(el));
+            setPickedEl(el);
+            const src = sourceOf(el);
+            const uid = src?.script != null ? run?.entries[src.script]?.uid : undefined;
+            if (uid && entries.some((e) => e.uid === uid)) openScript(uid);
+        },
+        [run, entries, openScript],
+    );
+
+    /**
+     * A knob edit. Drag steps change the entries without an undo step, and the drag's end adds
+     * one. Each step starts from the entries before the drag, so knob positions stay valid.
+     */
+    const onKnobEdit = useCallback((uid: string, knobIndex: number, text: string, phase: EditPhase) => {
+        knobChangeAt.current = performance.now();
+        const apply = (current: Entry[]) => {
+            const entry = current.find((e) => e.uid === uid);
+            const knob = entry ? knobsOf(entry.script)[knobIndex] : undefined;
+            if (!entry || !knob || typeof entry.script.replaceString !== 'string') return current;
+            const replaceString = setKnobValue(entry.script.replaceString, knob, text);
+            return replaceString === entry.script.replaceString ? current : updateScript(current, uid, { replaceString });
+        };
+        if (phase === 'drag') {
+            dragging.current = true;
+            setHistory((h) => dragEdit(h, apply(h.dragBase ?? h.present)));
+        } else if (phase === 'end') {
+            dragging.current = false;
+            setHistory((h) => endDrag(dragEdit(h, apply(h.dragBase ?? h.present))));
+        } else {
+            setHistory((h) => commit(h, apply(h.present), `${uid}:knob:${knobIndex}`));
         }
-        document.body.dataset.renderedRun = String(runIdRef.current);
     }, []);
 
     // ---- Opening files ----
@@ -1012,6 +1168,7 @@ export function App() {
         chatVariables: Object.fromEntries(Object.entries(chat.value?.variables ?? {}).map(([k, v]) => [k, variableText(v)])),
     };
     const count = (n: number, word: string) => `${n} ${n === 1 ? word : `${word}s`}`;
+    const showElement = inspecting && !!pickedEl && !!run;
 
     return (
         <div className="app">
@@ -1112,7 +1269,12 @@ export function App() {
                     }}
                 />
             )}
-            <div className="columns" style={{ gridTemplateColumns: `${session.leftTab === 'library' ? LIBRARY_COLUMN : 280}px minmax(0, 1fr) 560px` }}>
+            <div
+                className="columns"
+                style={{
+                    gridTemplateColumns: `${session.leftTab === 'library' ? LIBRARY_COLUMN : 280}px minmax(0, 1fr)${showElement ? ' 380px' : ''} 560px`,
+                }}
+            >
                 <aside className="left">
                     <div className="left-tabs" role="tablist" aria-label="Left column">
                         {leftTabs.map((t) => (
@@ -1181,11 +1343,31 @@ export function App() {
                             onImportTheme={(file) => void open(file)}
                             runId={runId}
                             onRendered={onRendered}
+                            copyHtml={copyHtml}
+                            pipette={inspecting ? { describe: describePick, onPick, selectedPath: pickPath } : null}
+                            pipetteOn={pipette}
+                            onPipette={togglePipette}
                         />
                     ) : (
                         <p className="empty">Open a chat or paste text to see a message. Open a preset or regex file to run its scripts.</p>
                     )}
                 </main>
+                {showElement && pickedEl && run && (
+                    <aside className="element-column">
+                        <ElementPanel
+                            el={pickedEl}
+                            runEntries={run.entries}
+                            entries={entries}
+                            runInput={runInput?.input ?? ''}
+                            runOutput={run.output}
+                            results={run.results}
+                            onPick={setPickPath}
+                            onOpenScript={openScript}
+                            onEdit={onKnobEdit}
+                            onClose={() => setPickPath(null)}
+                        />
+                    </aside>
+                )}
                 <aside className="right">
                     <section className="pipeline" aria-label="Pipeline">
                         <div className="list-head">
@@ -1271,6 +1453,7 @@ export function App() {
                             onTab={(editorTab) => update({ editorTab })}
                             onChange={(patch, key) => editEntries((current) => updateScript(current, selectedEntry.uid, patch), key)}
                             onRevert={() => commitEntries(revertEntry(entries, selectedEntry.uid, baseline))}
+                            onKnobEdit={(index, text, phase) => onKnobEdit(selectedEntry.uid, index, text, phase)}
                             inspect={inspect}
                             dependsOn={dependsOn}
                         />

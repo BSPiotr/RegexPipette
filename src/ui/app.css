@@ -1038,3 +1038,207 @@ fieldset {
 .choose-group > label {
     margin-right: 12px;
 }
+
+/* ---- Pipette ---- */
+
+.pipette-hover,
+.pipette-picked {
+    position: absolute;
+    pointer-events: none;
+    box-sizing: border-box;
+}
+
+.pipette-hover {
+    outline: 2px solid #4aa3ff;
+    background: rgba(74, 163, 255, 0.12);
+}
+
+.pipette-picked {
+    outline: 2px dashed var(--accent);
+}
+
+.pipette-tip {
+    position: absolute;
+    pointer-events: none;
+    max-width: 320px;
+    padding: 3px 8px;
+    background: #101010;
+    border: 1px solid #4aa3ff;
+    border-radius: 4px;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    z-index: 2;
+}
+
+.element-column {
+    overflow: auto;
+    min-height: 0;
+    background: var(--panel);
+    border-left: 1px solid var(--line);
+    padding: 8px 12px;
+}
+
+.element-panel h3 {
+    margin: 12px 0 4px;
+}
+
+.element-panel p {
+    margin: 2px 0;
+}
+
+.element-tag code {
+    word-break: break-all;
+}
+
+.element-path {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 6px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.element-path > *:not(:last-child)::after {
+    content: ' ›';
+    color: var(--muted);
+}
+
+.element-source {
+    margin: 4px 0;
+    padding: 4px 6px;
+    background: #111;
+    border-radius: 4px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-size: 12px;
+}
+
+.element-text {
+    color: var(--muted);
+}
+
+button.link {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: #6cb6ff;
+    text-decoration: underline;
+    cursor: pointer;
+    text-align: left;
+}
+
+.styled-by {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.styled-rule {
+    margin: 0 0 8px;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+}
+
+.styled-head {
+    margin-bottom: 4px;
+    word-break: break-word;
+}
+
+/* ---- Knobs ---- */
+
+.knobs-tab input[type='search'] {
+    width: 100%;
+}
+
+.knob-group {
+    margin: 4px 0;
+}
+
+.knob-group summary {
+    cursor: pointer;
+    word-break: break-word;
+}
+
+.knob-list {
+    list-style: none;
+    margin: 2px 0;
+    padding: 0;
+}
+
+.knob-row {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    gap: 6px;
+    align-items: start;
+    padding: 2px 0;
+}
+
+.knob-row.overridden .knob-property {
+    text-decoration: line-through;
+    color: var(--muted);
+}
+
+.knob-property {
+    font-family: ui-monospace, monospace;
+    font-size: 12px;
+    padding-top: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.knob-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.knob,
+.knob-color,
+.knob-number {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+
+.knob input[type='color'],
+.swatch-editor input[type='color'],
+.variable-color input[type='color'] {
+    width: 32px;
+    height: 24px;
+    padding: 0 2px;
+}
+
+.knob input[type='range'] {
+    width: 110px;
+}
+
+.knob input[type='number'] {
+    width: 72px;
+}
+
+.knob-text {
+    min-width: 0;
+    flex: 1;
+    font-family: ui-monospace, monospace;
+    font-size: 12px;
+}
+
+.knob-unit {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.knob-note {
+    width: 100%;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.knob-locked code {
+    font-size: 12px;
+}

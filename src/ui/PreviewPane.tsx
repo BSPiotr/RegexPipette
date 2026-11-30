@@ -5,7 +5,7 @@ import type { Target } from '../core/index.ts';
 import type { AppliedTheme, FrameMessage } from '../render/index.ts';
 import type { Session } from './model.ts';
 import { FileButton } from './panels.tsx';
-import { PreviewFrame } from './PreviewFrame.tsx';
+import { PreviewFrame, type PipetteProps } from './PreviewFrame.tsx';
 
 const TARGETS: { id: Target; label: string }[] = [
     { id: 'display', label: 'Display' },
@@ -36,6 +36,10 @@ export function PreviewPane({
     onImportTheme,
     runId,
     onRendered,
+    copyHtml,
+    pipette,
+    pipetteOn,
+    onPipette,
 }: {
     session: Session;
     update: (patch: Partial<Session>) => void;
@@ -48,6 +52,12 @@ export function PreviewPane({
     onImportTheme: (file: File) => void;
     runId: number;
     onRendered: (doc: Document) => void;
+    /** The normal render's HTML, never the inspect render's. */
+    copyHtml: () => string;
+    /** Pipette mode, or null when it's off. */
+    pipette: PipetteProps | null;
+    pipetteOn: boolean;
+    onPipette: () => void;
 }) {
     const left = useRef<HTMLDivElement>(null);
     const right = useRef<HTMLDivElement>(null);
@@ -68,7 +78,7 @@ export function PreviewPane({
     );
     const raw = text(rawText, 'raw-output');
     const modified = isDisplay ? (
-        <PreviewFrame message={frameMessage} theme={theme} width={session.width} onRendered={onRendered} />
+        <PreviewFrame message={frameMessage} theme={theme} width={session.width} onRendered={onRendered} pipette={pipette} />
     ) : (
         <>
             {reasoningText !== null && (
@@ -84,6 +94,14 @@ export function PreviewPane({
     return (
         <section className="preview" aria-label="Preview" data-run-id={runId}>
             <div className="preview-controls">
+                <button
+                    type="button"
+                    aria-pressed={pipetteOn}
+                    title="Click an element in the preview to see the scripts that made and styled it (P). Esc leaves."
+                    onClick={onPipette}
+                >
+                    Pipette
+                </button>
                 <Segmented label="Target" value={session.target} options={TARGETS} onChange={(target) => update({ target })} />
                 <Segmented
                     label="View"
@@ -124,7 +142,7 @@ export function PreviewPane({
                         type="button"
                         disabled={!frameMessage}
                         title="Copy the rendered message HTML, as SillyTavern puts it in .mes_text"
-                        onClick={() => void navigator.clipboard.writeText(frameMessage?.html ?? '')}
+                        onClick={() => void navigator.clipboard.writeText(frameMessage ? copyHtml() : '')}
                     >
                         Copy HTML
                     </button>

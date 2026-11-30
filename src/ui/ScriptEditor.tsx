@@ -7,6 +7,8 @@ import { CodeField } from './CodeField.tsx';
 import type { EditorTab } from './model.ts';
 import type { ChangeKind, Entry } from './suite.ts';
 import type { ScriptWarning } from './warnings.ts';
+import { KnobsTab } from './Knobs.tsx';
+import type { KnobEdit } from './knob-list.ts';
 
 const PLACEMENTS: { value: number; label: string; title: string }[] = [
     { value: 1, label: 'User Input', title: 'Messages sent by the user.' },
@@ -23,6 +25,8 @@ export interface ScriptEditorProps {
     result: ScriptResult | undefined;
     change: ChangeKind;
     warnings: ScriptWarning[];
+    /** A knob edit in the Knobs tab. */
+    onKnobEdit: KnobEdit;
     tab: EditorTab;
     onTab: (tab: EditorTab) => void;
     /** `key` names the field, so quick edits to one field merge into one undo step. */
@@ -306,6 +310,7 @@ export function ScriptEditor(props: ScriptEditorProps) {
     const { entry, tab, onTab, warnings, change } = props;
     const tabs: { id: EditorTab; label: string }[] = [
         { id: 'settings', label: 'Settings' },
+        { id: 'knobs', label: 'Knobs' },
         { id: 'matches', label: 'Matches' },
         { id: 'input', label: 'Input' },
     ];
@@ -344,6 +349,7 @@ export function ScriptEditor(props: ScriptEditorProps) {
             </div>
             <div className="tab-panel" role="tabpanel">
                 {tab === 'settings' && <SettingsTab entry={entry} result={props.result} onChange={props.onChange} />}
+                {tab === 'knobs' && <KnobsTab script={entry.script} onEdit={props.onKnobEdit} />}
                 {tab === 'matches' && <MatchesTab result={props.result} inspect={props.inspect} />}
                 {tab === 'input' && <InputTab result={props.result} inspect={props.inspect} dependsOn={props.dependsOn} />}
             </div>

@@ -264,6 +264,8 @@ export interface History {
     /** Edits with the same key in a short time merge into one undo step, such as typing. */
     lastKey: string | null;
     lastAt: number;
+    /** The entries when a knob drag started. The drag's edits become one undo step when it ends. */
+    dragBase?: Entry[] | null;
 }
 
 const HISTORY_LIMIT = 300;
@@ -274,6 +276,7 @@ export function createHistory(present: Entry[]): History {
 }
 
 export function commit(history: History, next: Entry[], key: string | null = null, now = Date.now()): History {
+    history = endDrag(history);
     if (next === history.present) return history;
     if (key && key === history.lastKey && now - history.lastAt < MERGE_MS) {
         return { ...history, present: next, future: [], lastAt: now };
@@ -282,13 +285,30 @@ export function commit(history: History, next: Entry[], key: string | null = nul
     return { past, present: next, future: [], lastKey: key, lastAt: now };
 }
 
+/** An edit during a knob drag: it changes the entries without adding an undo step. */
+export function dragEdit(history: History, next: Entry[]): History {
+    if (next === history.present) return history;
+    return { ...history, present: next, future: [], dragBase: history.dragBase ?? history.present, lastKey: null, lastAt: 0 };
+}
+
+/** Ends a knob drag: everything since it started becomes one undo step. */
+export function endDrag(history: History): History {
+    const base = history.dragBase;
+    if (!base) return history;
+    const { dragBase: _dragBase, ...rest } = history;
+    if (base === history.present) return rest;
+    return { ...rest, past: [...history.past, base].slice(-HISTORY_LIMIT), lastKey: null, lastAt: 0 };
+}
+
 export function undo(history: History): History {
+    history = endDrag(history);
     const previous = history.past.at(-1);
     if (!previous) return history;
     return { past: history.past.slice(0, -1), present: previous, future: [history.present, ...history.future], lastKey: null, lastAt: 0 };
 }
 
 export function redo(history: History): History {
+    history = endDrag(history);
     const next = history.future[0];
     if (!next) return history;
     return { past: [...history.past, history.present], present: next, future: history.future.slice(1), lastKey: null, lastAt: 0 };

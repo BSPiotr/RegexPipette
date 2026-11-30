@@ -3,6 +3,7 @@
 // can still reach the frame's document to render into it and, later, map clicks to scripts.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { pickable, resolvePath } from './pipette.ts';
 import {
     addCopyToCodeBlocks,
     applyThemeToDocument,
@@ -29,12 +30,46 @@ export interface PreviewFrameProps {
     /** Shows the frame smaller, such as 0.6 for the library preview. */
     scale?: number;
     title?: string;
+    /** Pipette mode: hovering outlines an element, and clicking picks it. */
+    pipette?: PipetteProps | null;
 }
 
-export function PreviewFrame({ message, theme, width, onRendered, scale = 1, title = 'Display preview' }: PreviewFrameProps) {
+export interface PipetteProps {
+    /** The tooltip for an element: the script that created it. */
+    describe: (el: Element) => string;
+    onPick: (el: Element) => void;
+    /** The picked element's path from `#chat`, outlined after each render. */
+    selectedPath: number[] | null;
+}
+
+interface Box {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+}
+
+/** The pointer over the frame's page: a crosshair while picking. */
+function setFrameCursor(doc: Document, cursor: string): void {
+    doc.body.style.cursor = cursor;
+}
+
+function boxOf(el: Element, scale: number): Box {
+    const r = el.getBoundingClientRect();
+    return { left: r.left * scale, top: r.top * scale, width: r.width * scale, height: r.height * scale };
+}
+
+export function PreviewFrame({ message, theme, width, onRendered, scale = 1, title = 'Display preview', pipette = null }: PreviewFrameProps) {
     const frameRef = useRef<HTMLIFrameElement>(null);
     const [loaded, setLoaded] = useState(false);
     const [height, setHeight] = useState(200);
+    const [hover, setHover] = useState<{ box: Box; label: string; x: number; y: number } | null>(null);
+    const [picked, setPicked] = useState<Box | null>(null);
+    const pipetteRef = useRef(pipette);
+    useEffect(() => {
+        pipetteRef.current = pipette;
+    });
+    const pipetteOn = !!pipette;
     const srcDoc = useMemo(
         // SillyTavern links Font Awesome before its own CSS (public/index.html:24-36).
         () => buildFrameDocument({ stylesheets: [fontsCss, stCss, frameCss], baseHref: document.baseURI }),
@@ -91,13 +126,62 @@ export function PreviewFrame({ message, theme, width, onRendered, scale = 1, tit
         };
     }, [loaded, width]);
 
+    // Pipette: outline the element under the pointer, and pick it on click. Clicks don't reach
+    // the message, so links, <details>, and tabs stay as they are while picking.
+    useEffect(() => {
+        const doc = frameRef.current?.contentDocument;
+        if (!loaded || !doc?.body || !pipetteOn) {
+            setHover(null);
+            return;
+        }
+        const move = (e: MouseEvent) => {
+            const el = pickable(e.target);
+            const p = pipetteRef.current;
+            setHover(el && p ? { box: boxOf(el, scale), label: p.describe(el), x: e.clientX * scale, y: e.clientY * scale } : null);
+        };
+        const leave = () => setHover(null);
+        const click = (e: MouseEvent) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const el = pickable(e.target);
+            if (el) pipetteRef.current?.onPick(el);
+        };
+        const block = (e: Event) => {
+            e.preventDefault();
+            e.stopPropagation();
+        };
+        doc.addEventListener('mousemove', move, true);
+        doc.addEventListener('mouseleave', leave);
+        doc.addEventListener('click', click, true);
+        doc.addEventListener('auxclick', block, true);
+        doc.addEventListener('dblclick', block, true);
+        setFrameCursor(doc, 'crosshair');
+        return () => {
+            doc.removeEventListener('mousemove', move, true);
+            doc.removeEventListener('mouseleave', leave);
+            doc.removeEventListener('click', click, true);
+            doc.removeEventListener('auxclick', block, true);
+            doc.removeEventListener('dblclick', block, true);
+            setFrameCursor(doc, '');
+        };
+    }, [loaded, pipetteOn, scale]);
+
+    // The picked element's outline, found again after each render and resize.
+    const selectedPath = pipette?.selectedPath ?? null;
+    useEffect(() => {
+        const doc = frameRef.current?.contentDocument;
+        const el = loaded && doc && selectedPath ? resolvePath(doc, selectedPath) : null;
+        setPicked(el ? boxOf(el, scale) : null);
+    }, [loaded, message, selectedPath, height, scale]);
+
     const { viewport } = WIDTH_PRESETS[width];
     const visible = chatWidthPx(width, theme.chatWidth);
     return (
         <div
             className="preview-frame"
-            style={{ width: visible * scale, overflow: 'hidden', ...(scale !== 1 ? { height: height * scale } : {}) }}
+            style={{ width: visible * scale, overflow: 'hidden', position: 'relative', ...(scale !== 1 ? { height: height * scale } : {}) }}
             data-width={width}
+            data-pipette={pipetteOn ? '' : undefined}
         >
             <iframe
                 ref={frameRef}
@@ -113,6 +197,21 @@ export function PreviewFrame({ message, theme, width, onRendered, scale = 1, tit
                     ...(scale !== 1 ? { transform: `scale(${scale})`, transformOrigin: '0 0' } : {}),
                 }}
             />
+            {pipetteOn && picked && <div className="pipette-picked" data-testid="pipette-picked" style={picked} />}
+            {pipetteOn && hover && (
+                <>
+                    <div className="pipette-hover" style={hover.box} />
+                    <div
+                        className="pipette-tip"
+                        role="tooltip"
+                        data-testid="pipette-tip"
+                        // On the right half, the tip sits left of the pointer so the frame's edge doesn't cut it.
+                        style={hover.x > (visible * scale) / 2 ? { left: hover.x - 12, top: hover.y + 16, transform: 'translateX(-100%)' } : { left: hover.x + 12, top: hover.y + 16 }}
+                    >
+                        {hover.label}
+                    </div>
+                </>
+            )}
         </div>
     );
 }
