@@ -1,10 +1,10 @@
 // Phase 6: the Animations panel, Pause animations, Find the costly animation, the fixes,
 // Styled by with longhands, and the step view.
 
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { PRIVATE_DIR } from '../tests/helpers.ts';
+import { findPrivate, PRIVATE_DIR } from '../tests/helpers.ts';
 import { bridePreset, fluxChat, frame, freshApp, openFile, pasteText, publicFile, revealRow, solaChat, solaPreset, waitForRender } from './helpers.ts';
 
 const hasSola = !!solaPreset && !!solaChat;
@@ -257,4 +257,28 @@ test.describe('the step view', () => {
             `Sola steps: ${total}, diff max ${Math.max(...timings.map((t) => t.diffMs)).toFixed(1)} ms, round trip median ${sorted[Math.floor(sorted.length / 2)]!.toFixed(1)} ms, max ${sorted.at(-1)!.toFixed(1)} ms, notes ${timings.filter((t) => t.note).length}`,
         );
     });
+});
+
+test('7. the editor offers the lazy lookbehind for Shiro\'s tracker script, and applying it keeps the preview', async ({ page }) => {
+    const shiro = findPrivate('shiro');
+    const chat = existsSync(PRIVATE_DIR) ? readdirSync(PRIVATE_DIR).find((f) => /^flux.*shiro\.jsonl$/i.test(f)) : undefined;
+    test.skip(!shiro || !chat, 'examples/private has no Shiro preset or Shiro chat');
+    await freshApp(page);
+    await openFile(page, 'Open preset', shiro!);
+    await openFile(page, 'Open chat', join(PRIVATE_DIR, chat!));
+    await waitForRender(page);
+    const before = await frame(page).locator('.mes_text').innerHTML();
+    await (await revealRow(page, '27 Tracker: Side Characters')).click();
+    const editor = page.getByRole('region', { name: 'Script editor' });
+    await expect(editor.locator('[data-warning="greedy-lookbehind"]')).toBeVisible();
+    const faster = editor.getByTestId('faster-patterns');
+    const lazy = faster.locator('[data-rewrite="lazy"]');
+    await expect(lazy).toHaveAttribute('data-offered', '', { timeout: 30_000 });
+    await expect(lazy).toContainText('gives the same output on');
+    await expect(faster.locator('[data-rewrite="literal-first"]')).toContainText('gives the same output on');
+    const runs = await page.evaluate(() => window.__pipette?.runs ?? 0);
+    await lazy.getByRole('button', { name: 'Make the lookbehind lazy' }).click();
+    await expect.poll(() => page.evaluate(() => window.__pipette?.runs ?? 0)).toBeGreaterThan(runs);
+    await expect(editor.locator('[data-warning="greedy-lookbehind"]')).toHaveCount(0);
+    await expect.poll(() => frame(page).locator('.mes_text').innerHTML()).toBe(before);
 });
