@@ -15,11 +15,12 @@ export function readPublic(name: string): string {
  * that change between downloads. Returns null when the folder or file is missing.
  */
 const PRIVATE_PATTERNS = {
-    bride: /bride.*\.json$/i,
+    // Beta 2 fixes the ledger lookbehinds. Beta 1 stays in the folder for comparison only.
+    bride: /bride.*beta.?2.*\.json$/i,
     shiro: /shiro.*\.json$/i,
     vexa: /vexa.*\.json$/i,
     sola: /sola.*\.json$/i,
-    fluxChat: /^flux.*\.jsonl$/i,
+    fluxChat: /^flux.*bride\.jsonl$/i,
 } as const;
 
 export type PrivateExample = keyof typeof PRIVATE_PATTERNS;

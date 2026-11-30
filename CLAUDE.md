@@ -38,7 +38,8 @@ tests/
 
 | File | Contents | Useful for |
 |---|---|---|
-| `Frankensteins-Bride_Beta_1.json` | preset, 39 scripts | ledger chain, `substituteRegex: 2`, depth, user-input placement |
+| `Frankenstein's Bride_Beta_2.json` | preset, 39 scripts | the Bride version to test with: ledger chain with fixed lookbehinds, `substituteRegex: 2`, depth, user-input placement |
+| `Frankensteins-Bride_Beta_1.json` | preset, 39 scripts | older Bride with slow ledger lookbehinds, kept for comparison |
 | `Shiro-Mixtape.json` | preset, 19 scripts | hover tags, tracker chain, `--SmartThemeQuoteColor` |
 | `ST.+.Tavo.Vexa.v1.0.json` | preset, 143 scripts | `{{getglobalvar}}`, `{{random}}`, radio-button tabs, a 280 KB replace string |
 | `☀️ 🧡 Sola V5 Flame ST - Complete 🧡 ☀️.json` | preset, 491 scripts | scale, multi-pass scripts, 109 lookbehinds |
