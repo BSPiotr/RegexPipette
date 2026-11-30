@@ -110,7 +110,7 @@ The examples use these macros:
 
 SillyTavern 1.19.1 uses its new macro engine by default (`experimental_macro_engine: true`). The pipeline ports that engine: its parser, scoped macros, `\{` unescaping, and `{{trim}}` handling. `{{random}}` in SillyTavern is not seeded; the seed is a Regex Pipette addition. A missing variable reads as an empty string, and a numeric string reads as a number, so `007` becomes `7`.
 
-The engine runs variable writes, `{{setvar}}`, `{{setglobalvar}}`, the other macros in `variable-macros.js`, and shorthand writes such as `{{.x = 1}}`, in text order. Writes last for one run only. Each run starts from the chat's variables and the global values entered in the app. The engine leaves unknown macros in place and lists them in the run result.
+The engine runs variable writes, `{{setvar}}`, `{{setglobalvar}}`, the other macros in `variable-macros.js`, and shorthand writes such as `{{.x = 1}}`, in text order. Writes last for one run only. Each run starts from the chat's variables and the global values entered in the app. Each run result lists its writes, which the `Variable writes` list shows, and `Keep these values` copies them into the session. The writer macros are listed in `docs/st-reference.md`, section 18. The engine leaves unknown macros in place and lists them in the run result.
 
 ### Order
 

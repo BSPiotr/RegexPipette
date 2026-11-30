@@ -14,6 +14,7 @@ import {
     type MacroReport,
     type VariableStore,
     type VariableValue,
+    type VariableWrite,
 } from './macros/env.ts';
 import { createRandom } from './random.ts';
 import { runRegexScript, type MatchInfo } from './run-script.ts';
@@ -58,6 +59,8 @@ export interface ScriptResult {
     unsetGlobalVariables: string[];
     /** All variables after this script, when the script changed any of them. */
     variables?: VariableSnapshot;
+    /** Each variable write the script made, in order, when it made any. */
+    writes?: VariableWrite[];
     /** What each match wrote, when the run tracks sources and the script matched. */
     edits?: SourceEdit[];
 }
@@ -65,6 +68,10 @@ export interface ScriptResult {
 export interface VariableSnapshot {
     local: Record<string, VariableValue>;
     global: Record<string, VariableValue>;
+}
+
+export interface RunWrite extends VariableWrite {
+    script: number | null;
 }
 
 export interface PipelineContext {
@@ -154,6 +161,11 @@ export interface PipelineResult {
     sourceMap?: SourceSpan[];
     /** All variables at the end of the run, including writes made during it. */
     variables: VariableSnapshot;
+    /**
+     * Every variable write in the run, in order, with the script that made it. `script` is null
+     * for a macro pass on the message itself: the first-message pass, or the edit pass.
+     */
+    writes: RunWrite[];
     /** One result per script, in the order the scripts ran. */
     results: ScriptResult[];
     totalMs: number;
@@ -250,12 +262,15 @@ interface RunStores {
     global: VariableStore;
 }
 
-function makeStores(context: PipelineContext, report: { current: MacroReport }): RunStores {
+/** Where writes go while a script or macro pass runs. Null drops them, as while a cached result is replayed. */
+type WriteSink = { current: VariableWrite[] | null };
+
+function makeStores(context: PipelineContext, report: { current: MacroReport }, sink: WriteSink): RunStores {
+    const onWrite = (scope: VariableWrite['scope']) => (name: string, old: VariableValue | undefined, value: VariableValue | undefined) =>
+        sink.current?.push({ scope, name, old, value });
     return {
-        local: createVariableStore(context.localVariables ?? {}, (name) => report.current.unsetLocalVariables.add(name)),
-        global: createVariableStore(context.globalVariables ?? {}, (name) =>
-            report.current.unsetGlobalVariables.add(name),
-        ),
+        local: createVariableStore(context.localVariables ?? {}, (name) => report.current.unsetLocalVariables.add(name), onWrite('local')),
+        global: createVariableStore(context.globalVariables ?? {}, (name) => report.current.unsetGlobalVariables.add(name), onWrite('global')),
     };
 }
 
@@ -324,7 +339,17 @@ export function runPipeline(
     const seed = String(options.seed ?? 0);
     // Variable reads report to the script that is running, through this pointer.
     const activeReport = { current: totals };
-    const stores = makeStores(context, activeReport);
+    const sink: WriteSink = { current: null };
+    const writes: RunWrite[] = [];
+    const stores = makeStores(context, activeReport, sink);
+    /** Runs a macro pass on the message and records its writes with no script. */
+    const onMessage = (pass: () => void) => {
+        const list: VariableWrite[] = [];
+        sink.current = list;
+        pass();
+        sink.current = null;
+        writes.push(...list.map((w) => ({ ...w, script: null })));
+    };
     const macroStep = macroPassStep(order, options);
     const editStep = editMacroStep(order, options);
     let macroPassOutput: string | undefined;
@@ -353,8 +378,8 @@ export function runPipeline(
         resets.push({ step, length: text.length });
     };
     const beforeStep = () => {
-        if (step === editStep && editPassOutput === undefined) runEditMacroPass();
-        if (step === macroStep && macroPassOutput === undefined) runMacroPass();
+        if (step === editStep && editPassOutput === undefined) onMessage(runEditMacroPass);
+        if (step === macroStep && macroPassOutput === undefined) onMessage(runMacroPass);
     };
 
     // Reuse cached results for every step that runs before script fromIndex.
@@ -371,6 +396,7 @@ export function runPipeline(
             // A result from a run without source tracking has no edits to replay.
             if (options.trackSources && cached.status === 'ran' && cached.matchCount > 0 && !cached.edits) break;
             results.push(cached);
+            writes.push(...(cached.writes ?? []).map((w) => ({ ...w, script: cached.index })));
             mergeReport(totals, cached);
             if (cached.variables) restore(stores, cached.variables);
             text = cached.output;
@@ -410,6 +436,8 @@ export function runPipeline(
             options.onScriptStart?.(index);
             const report = createMacroReport();
             activeReport.current = report;
+            const scriptWrites: VariableWrite[] = [];
+            sink.current = scriptWrites;
             const versions = stores.local.version + stores.global.version;
             const envs = makeEnvs(context, stores, report, createRandom(`${seed}|${index}`));
             const t0 = now();
@@ -434,6 +462,11 @@ export function runPipeline(
             result.unsetLocalVariables = sorted(report.unsetLocalVariables);
             result.unsetGlobalVariables = sorted(report.unsetGlobalVariables);
             if (stores.local.version + stores.global.version !== versions) result.variables = snapshot(stores);
+            sink.current = null;
+            if (scriptWrites.length) {
+                result.writes = scriptWrites;
+                writes.push(...scriptWrites.map((w) => ({ ...w, script: index })));
+            }
             activeReport.current = totals;
         }
 
@@ -459,6 +492,7 @@ export function runPipeline(
         ...(editPassOutput !== undefined ? { editPassOutput } : {}),
         ...(sourceMap ? { sourceMap } : {}),
         variables: snapshot(stores),
+        writes,
         results,
         totalMs: now() - start,
         unknownMacros: sorted(totals.unknownMacros),

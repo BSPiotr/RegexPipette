@@ -1649,3 +1649,21 @@ mark.diff-char-removed {
     color: var(--error);
     font-weight: 600;
 }
+
+/* ---- Variable writes ---- */
+
+.variable-writes {
+    margin: 4px 0 6px;
+    padding-left: 20px;
+    font-size: 13px;
+}
+
+.variable-writes li {
+    margin: 2px 0;
+    overflow-wrap: anywhere;
+}
+
+.variable-writes .write-script {
+    display: block;
+    color: var(--muted);
+}

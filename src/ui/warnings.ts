@@ -1,7 +1,7 @@
 // Warnings for one script, shown in the editor and as an icon on its row.
 // Each check was confirmed against SillyTavern 1.19.1; see docs/st-reference.md, section 12.
 
-import { findAnimations, hasGreedyLookbehind, hasSlowLookbehind, scanMacroCount, scanUnknownMacros, unreachableSelectors, type RegexScript, type ScalingResult } from '../core/index.ts';
+import { findAnimations, hasGreedyLookbehind, hasSlowLookbehind, scanMacroCount, scanUnknownMacros, scanVariableWrites, unreachableSelectors, type RegexScript, type ScalingResult } from '../core/index.ts';
 import { DEFAULT_BASE_URL, hasExternalCssReference, isExternalUrl } from '../render/index.ts';
 
 export type WarningId =
@@ -15,7 +15,8 @@ export type WarningId =
     | 'slow-growth'
     | 'greedy-lookbehind'
     | 'endless-animations'
-    | 'unreachable-selector';
+    | 'unreachable-selector'
+    | 'display-variable-write';
 
 export interface ScriptWarning {
     id: WarningId;
@@ -111,6 +112,21 @@ export function scriptWarnings(script: RegexScript, settings: WarningSettings): 
             out.push({
                 id: 'endless-animations',
                 text: endless === 1 ? "This script's CSS has 1 animation that never stops." : `This script's CSS has ${endless} animations that never stop.`,
+            });
+        }
+    }
+    // A display script runs on every render of the message (messageFormatting, script.js:1857-1871),
+    // and each run carries out its variable writes again.
+    if (script.markdownOnly) {
+        const texts = [replace, ...(Array.isArray(script.trimStrings) ? script.trimStrings : [])];
+        if (Number(script.substituteRegex) === 1 || Number(script.substituteRegex) === 2) texts.push(script.findRegex);
+        const sites = texts.flatMap((t) => scanVariableWrites(typeof t === 'string' ? t : ''));
+        if (sites.length) {
+            const names = [...new Set(sites.map((w) => `${w.name} (${w.scope === 'local' ? 'chat' : 'global'} variable, ${w.macro})`))];
+            out.push({
+                id: 'display-variable-write',
+                text: 'SillyTavern runs this script every time the message renders, so this variable changes on every render.',
+                detail: names,
             });
         }
     }

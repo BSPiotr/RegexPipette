@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateMacros } from '../src/core/pipeline/macros/engine.ts';
 import { createMacroReport, createVariableStore, type MacroEnv } from '../src/core/pipeline/macros/env.ts';
-import { scanSuiteVariables, scanVariableReads, scanVariableSetters } from '../src/core/pipeline/macros/scan.ts';
+import { scanSuiteVariables, scanVariableReads, scanVariableSetters, scanVariableWrites } from '../src/core/pipeline/macros/scan.ts';
+import { scriptWarnings } from '../src/ui/warnings.ts';
 import { sanitizeRegexMacro } from '../src/core/pipeline/run-script.ts';
 import { createRandom } from '../src/core/pipeline/random.ts';
 
@@ -144,6 +145,31 @@ describe('scanVariableSetters', () => {
     it('keeps nested macros in the value unresolved', () => {
         const [found] = scanVariableSetters('{{setvar::who::{{user}}}}');
         expect(found?.value).toBe('{{user}}');
+    });
+});
+
+describe('scanVariableWrites', () => {
+    it('finds every macro that writes a variable, its aliases, and the shorthand writes', () => {
+        const text = '{{setvar::a::1}} {{addvar::b::1}} {{incvar::c}} {{decvar::d}} {{flushvar::e}} {{setvarindex::f::0::x}} {{incglobalvar::g}} {{.h += 2}} {{$i ??= 1}} {{.j == 1}} {{getvar::k}}';
+        expect(scanVariableWrites(text).map((w) => `${w.scope} ${w.name} ${w.macro}`)).toEqual([
+            'local h +=',
+            'global i ??=',
+            'local a setvar',
+            'local b addvar',
+            'local c incvar',
+            'local d decvar',
+            'local e flushvar',
+            'local f setvarindex',
+            'global g incglobalvar',
+        ]);
+        expect(scanVariableWrites('{{getvar::x}} {{.y}} {{.y == 2}}')).toEqual([]);
+    });
+
+    it('warns about display scripts only', () => {
+        const base = { scriptName: 'S', findRegex: '/x/g', replaceString: '{{addvar::n::1}}', trimStrings: [], placement: [2], disabled: false, promptOnly: false, runOnEdit: true, substituteRegex: 0, minDepth: null, maxDepth: null };
+        const ids = (markdownOnly: boolean) => scriptWarnings({ ...base, markdownOnly }, { allowExternalMedia: false }).map((w) => w.id);
+        expect(ids(true)).toContain('display-variable-write');
+        expect(ids(false)).not.toContain('display-variable-write');
     });
 });
 

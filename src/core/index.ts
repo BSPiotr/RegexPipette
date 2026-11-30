@@ -19,11 +19,12 @@ export type {
 export { applyEdits, buildSourceMap, FROM_MESSAGE, spanAt, spanIndexAt } from './pipeline/sources.ts';
 export type { EditPiece, SourceEdit, SourceSpan } from './pipeline/sources.ts';
 export { evaluateMacros } from './pipeline/macros/engine.ts';
-export { scanMacroCount, scanSuiteVariables, scanUnknownMacros, scanVariableReads, scanVariableSetters } from './pipeline/macros/scan.ts';
+export { scanMacroCount, scanSuiteVariables, scanUnknownMacros, scanVariableReads, scanVariableSetters, scanVariableWrites } from './pipeline/macros/scan.ts';
 export { findDependency, inspectScript, probeScript, probeScripts } from './pipeline/inspect.ts';
 export type { DependencyResult, InspectResult, MatchInfo, ProbeOptions, SingleScriptOptions } from './pipeline/inspect.ts';
-export type { ScannedVariable, VariableRead, VariableSetter } from './pipeline/macros/scan.ts';
-export type { VariableSnapshot } from './pipeline/run.ts';
+export type { ScannedVariable, VariableRead, VariableSetter, VariableWriteSite } from './pipeline/macros/scan.ts';
+export type { RunWrite, VariableSnapshot } from './pipeline/run.ts';
+export type { VariableWrite } from './pipeline/macros/env.ts';
 export { SUPPORTED_MACROS } from './pipeline/macros/registry.ts';
 export { regexErrorText, regexFromString } from './pipeline/regex-from-string.ts';
 export { checkRewrites, isSlower, hasGreedyLookbehind, hasSlowLookbehind, lookbehindRewrites, measureScaling, runForced, scaleLines, splitRegexString, timeScaled, SLOW_EXPONENT } from './pipeline/perf.ts';

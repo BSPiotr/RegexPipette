@@ -14,6 +14,14 @@ export interface VariableArgs {
 }
 
 /** The interface SillyTavern exposes as `getContext().variables.local` (st-context.js:283). */
+/** One change to a variable: its value before and after. `undefined` is not set. */
+export interface VariableWrite {
+    scope: 'local' | 'global';
+    name: string;
+    old: VariableValue | undefined;
+    value: VariableValue | undefined;
+}
+
 export interface VariableStore {
     get(name: string, args?: VariableArgs): string | number;
     has(name: string): boolean;
@@ -77,6 +85,7 @@ function convertValueType(value: unknown): unknown {
 export function createVariableStore(
     initial: Record<string, VariableValue | undefined>,
     onUnset: (name: string) => void,
+    onWrite?: (name: string, old: VariableValue | undefined, value: VariableValue | undefined) => void,
 ): VariableStore {
     const values: Record<string, VariableValue | undefined> = { ...initial };
     let version = 0;
@@ -102,6 +111,7 @@ export function createVariableStore(
     // setLocalVariable, variables.js:57
     function set(name: string, value: unknown, args: VariableArgs = {}): unknown {
         if (!name) throw new Error('Variable name cannot be empty or undefined.');
+        const old = Object.hasOwn(values, name) ? values[name] : undefined;
         if (args.index !== undefined) {
             try {
                 let variable = JSON.parse((values[name] as string | undefined) ?? 'null') as
@@ -124,6 +134,7 @@ export function createVariableStore(
             values[name] = value as VariableValue;
         }
         version++;
+        onWrite?.(name, old, values[name]);
         return value;
     }
 
@@ -165,8 +176,10 @@ export function createVariableStore(
         // deleteLocalVariable, variables.js:592
         del(name) {
             if (!exists(name)) return '';
+            const old = values[name];
             delete values[name];
             version++;
+            onWrite?.(name, old, undefined);
             return '';
         },
         get values() {

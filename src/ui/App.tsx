@@ -20,6 +20,7 @@ import {
     type SourceSpan,
     type StepDiff,
     type ScannedVariable,
+    type RunWrite,
     type ScriptResult,
     type VariableRead,
 } from '../core/index.ts';
@@ -51,7 +52,7 @@ import { canExport, downloadText, planExport, type ExportScope } from './export.
 import { findGroups } from './groups.ts';
 import { chooseAll, entriesForChoice, groupsOf, insertAfterRow, insertAt, librarySource, makeLibraryEntry, suiteEntriesFor, type Choice } from './library.ts';
 import { ChooseDialog, LIBRARY_COLUMN, LibraryOffer, LibraryPanel, type LibraryPreview } from './LibraryPanel.tsx';
-import { MessagesPanel, PasteDialog, SourceDialog, TopBar, VariablesPanel } from './panels.tsx';
+import { MessagesPanel, PasteDialog, SourceDialog, TopBar, VariablesPanel, type VariableWriteRow } from './panels.tsx';
 import { PipelineList, type DropTarget, type MoveNotice } from './PipelineList.tsx';
 import { PreviewPane } from './PreviewPane.tsx';
 import { ScriptEditor, type AsyncValue } from './ScriptEditor.tsx';
@@ -122,6 +123,8 @@ interface RunState {
     /** Which script wrote each part of the output, when the run tracked sources for the pipette. */
     sourceMap: SourceSpan[] | null;
     reasoningSourceMap: SourceSpan[] | null;
+    /** Variable writes in the message's run, then in the reasoning's run. */
+    writes: VariableWriteRow[];
 }
 
 interface CachedRun {
@@ -179,6 +182,15 @@ async function runCached(pool: PipelineWorkerPool, cache: { current: CachedRun |
     });
     cache.current = { key, scripts, results: result.results };
     return result;
+}
+
+/** A run's variable writes with the names of the scripts that made them, for the Variables tab. */
+function writeRows(writes: RunWrite[], entries: Entry[], reasoning: boolean): VariableWriteRow[] {
+    return writes.map((w) => ({
+        ...w,
+        scriptName: w.script === null ? null : entries[w.script]?.script.scriptName || 'Untitled script',
+        reasoning,
+    }));
 }
 
 /** Variable reads per script object, so an edit rescans only the edited script. */
@@ -427,12 +439,14 @@ export function App() {
                     let reasoningOutput: string | null = null;
                     let reasoningResults: ScriptResult[] | null = null;
                     let reasoningSourceMap: SourceSpan[] | null = null;
+                    let reasoningWrites: RunWrite[] = [];
                     if (reasoningInput) {
                         const { durationMs: _durationMs, ...reasoningRun } = reasoningInput;
                         const reasoning = await runCached(pool, reasoningCache, runScripts, { ...reasoningRun, trackSources: tracking });
                         reasoningOutput = reasoning.output;
                         reasoningResults = reasoning.results;
                         reasoningSourceMap = reasoning.sourceMap ?? null;
+                        reasoningWrites = reasoning.writes ?? [];
                     }
                     setRun({
                         entries: ranEntries,
@@ -445,6 +459,10 @@ export function App() {
                         reasoningDurationMs: reasoningInput?.durationMs ?? null,
                         sourceMap: result.sourceMap ?? null,
                         reasoningSourceMap,
+                        writes: [
+                            ...writeRows(result.writes ?? [], ranEntries, false),
+                            ...writeRows(reasoningWrites, ranEntries, true),
+                        ],
                     });
                     runIdRef.current += 1;
                     setRunId(runIdRef.current);
@@ -1530,6 +1548,17 @@ export function App() {
         char: chat.value?.charName ?? 'Character',
         chatVariables: Object.fromEntries(Object.entries(chat.value?.variables ?? {}).map(([k, v]) => [k, variableText(v)])),
     };
+    /** `Keep these values`: the last value of each written variable goes into the session's variables. */
+    const keepWrites = (writes: VariableWriteRow[]) => {
+        const chatVariables = { ...(session.chatVariables ?? defaults.chatVariables) };
+        const globalVariables = { ...session.globalVariables };
+        for (const w of writes) {
+            const target = w.scope === 'local' ? chatVariables : globalVariables;
+            if (w.value === undefined) delete target[w.name];
+            else target[w.name] = variableText(w.value);
+        }
+        update({ chatVariables, globalVariables });
+    };
     const count = (n: number, word: string) => `${n} ${n === 1 ? word : `${word}s`}`;
     const showElement = inspecting && !!pickedEl && !!run;
 
@@ -1648,7 +1677,15 @@ export function App() {
                     </div>
                     {session.leftTab === 'messages' && <MessagesPanel messages={messages} selected={selected} session={session} update={update} />}
                     {session.leftTab === 'variables' && (
-                        <VariablesPanel session={session} update={update} scripts={scripts.value} scanned={scanned} defaults={defaults} />
+                        <VariablesPanel
+                            session={session}
+                            update={update}
+                            scripts={scripts.value}
+                            scanned={scanned}
+                            defaults={defaults}
+                            writes={run?.writes ?? []}
+                            onKeep={() => keepWrites(run?.writes ?? [])}
+                        />
                     )}
                     {session.leftTab === 'library' && (
                         <LibraryPanel

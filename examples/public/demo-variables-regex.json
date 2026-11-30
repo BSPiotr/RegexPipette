@@ -1,0 +1,36 @@
+[
+    {
+        "id": "9b8f2d0e-1c4a-4f7e-9a51-6d2b8e3f7a10",
+        "scriptName": "Weather: Note",
+        "findRegex": "/\\[weather:\\s*([^\\]]+)\\]/g",
+        "replaceString": "{{setvar::weather::$1}}<span class=\"weather\">Weather: {{getvar::weather}}</span>",
+        "trimStrings": [],
+        "placement": [
+            2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": true,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+    },
+    {
+        "id": "4c7a1e93-8b2d-4e60-b7f4-0a9d5c2e1b38",
+        "scriptName": "Visits: Count",
+        "findRegex": "/<visit>/g",
+        "replaceString": "{{addvar::visits::1}}<span class=\"visits\">Visit {{getvar::visits}}</span>",
+        "trimStrings": [],
+        "placement": [
+            2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": true,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+    }
+]

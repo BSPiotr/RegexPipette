@@ -80,6 +80,63 @@ export function scanVariableSetters(text: string): VariableSetter[] {
     return out;
 }
 
+/** Macros that write a variable, from variable-macros.js, with their aliases. */
+const WRITERS: Record<string, 'local' | 'global'> = {
+    setvar: 'local',
+    addvar: 'local',
+    incvar: 'local',
+    decvar: 'local',
+    deletevar: 'local',
+    flushvar: 'local',
+    setvarkey: 'local',
+    setvarindex: 'local',
+    setglobalvar: 'global',
+    addglobalvar: 'global',
+    incglobalvar: 'global',
+    decglobalvar: 'global',
+    deleteglobalvar: 'global',
+    flushglobalvar: 'global',
+    setglobalvarkey: 'global',
+    setglobalvarindex: 'global',
+};
+
+/** Shorthand writes, MacroCstWalker.js:551-613: `{{.x = 1}}`, `{{$x++}}`, `+=`, `-=`, `||=`, `??=`. */
+const SHORTHAND_WRITE = /\{\{\s*([.$])([\w-]+)\s*(?:\+\+|--|\+=|-=|\|\|=|\?\?=|=(?!=))/g;
+
+export interface VariableWriteSite {
+    scope: 'local' | 'global';
+    name: string;
+    /** The macro, such as `setvar`, or the shorthand operator, such as `+=`. */
+    macro: string;
+}
+
+/** Every place the text writes a variable when its macros run: the variable macros and the shorthand. */
+export function scanVariableWrites(text: string): VariableWriteSite[] {
+    if (typeof text !== 'string' || !text.includes('{{')) return [];
+    const out: VariableWriteSite[] = [];
+    for (const m of text.matchAll(SHORTHAND_WRITE)) {
+        const op = /(\+\+|--|\+=|-=|\|\|=|\?\?=|=)$/.exec(m[0])![1]!;
+        out.push({ scope: m[1] === '.' ? 'local' : 'global', name: m[2]!, macro: op });
+    }
+    if (!/(?:set|add|inc|dec|delete|flush)(?:global)?var/i.test(text)) return out;
+    const { cst } = parseMacroDocument(text);
+    if (!cst) return out;
+    const macros: CstNode[] = [];
+    collectMacros(cst, macros);
+    for (const node of macros) {
+        if (!isClosed(node)) continue;
+        const info = extractMacroInfo(node);
+        if (!info || info.isClosing) continue;
+        const scope = WRITERS[info.name.toLowerCase()];
+        if (!scope) continue;
+        const first = argumentNodes(node)[0];
+        const loc = first ? getArgumentLocation(first) : null;
+        const name = loc ? text.slice(loc.startOffset, loc.endOffset + 1).trim() : '';
+        if (name) out.push({ scope, name, macro: info.name.toLowerCase() });
+    }
+    return out;
+}
+
 const READERS: Record<string, 'local' | 'global'> = {
     getvar: 'local',
     getvarkey: 'local',

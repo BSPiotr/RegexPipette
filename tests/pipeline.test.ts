@@ -141,6 +141,33 @@ describe('placement and depth', () => {
     });
 });
 
+describe('variable writes', () => {
+    const writer = script({ scriptName: 'Writer', findRegex: '/x/g', replaceString: '{{setvar::a::1}}{{addvar::n::2}}{{.s = hi}}{{deletevar::gone}}{{$g++}}' });
+    const ctx = { ...context, localVariables: { n: '3', gone: 'yes' }, globalVariables: { g: '1' } };
+    const rows = (writes: { scope: string; name: string; old: unknown; value: unknown; script: number | null }[]) =>
+        writes.map((w) => `${w.script}:${w.scope}:${w.name}:${String(w.old)}>${String(w.value)}`);
+
+    it('lists each write with its old and new value and the script', () => {
+        const r = runPipeline([writer], 'x', ctx, { target: 'saved', placement: 2 });
+        expect(rows(r.writes)).toEqual(['0:local:a:undefined>1', '0:local:n:3>5', '0:local:s:undefined>hi', '0:local:gone:yes>undefined', '0:global:g:1>2']);
+        expect(r.results[0]!.writes).toHaveLength(5);
+        // The context's values stay as they were.
+        expect(ctx.localVariables.n).toBe('3');
+    });
+
+    it('keeps the writes of results taken from a resumed run', () => {
+        const other = script({ scriptName: 'Other', findRegex: '/y/g', replaceString: 'z' });
+        const first = runPipeline([writer, other], 'xy', ctx, { target: 'saved', placement: 2 });
+        const again = runPipeline([writer, other], 'xy', ctx, { target: 'saved', placement: 2, resume: { fromIndex: 1, results: first.results } });
+        expect(rows(again.writes)).toEqual(rows(first.writes));
+    });
+
+    it('gives writes from a macro pass on the message no script', () => {
+        const r = runPipeline([], '{{setvar::m::1}}text', ctx, { target: 'display', placement: 2, isFirstMessage: true, inputIsSaved: true });
+        expect(rows(r.writes)).toEqual(['null:local:m:undefined>1']);
+    });
+});
+
 describe('the edit pass', () => {
     const edit = script({ scriptName: 'Edit', findRegex: '/q/g', replaceString: 'z', minDepth: 5 });
     const noEdit = script({ scriptName: 'No edit', findRegex: '/z/g', replaceString: 'c', runOnEdit: false });

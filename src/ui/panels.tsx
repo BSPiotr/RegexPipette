@@ -1,9 +1,9 @@
 // The top bar, the messages column, the variables panel, and the source dialog.
 
 import { useRef, useState } from 'react';
-import { formatColor, parseColor, type ChatMessage, type ScannedVariable } from '../core/index.ts';
+import { formatColor, parseColor, type ChatMessage, type RunWrite, type ScannedVariable } from '../core/index.ts';
 import { ColorPicker } from './Knobs.tsx';
-import { effectiveDepth, isEdited, newSeed, type LoadedScripts, type PasteRole, type Session } from './model.ts';
+import { effectiveDepth, isEdited, newSeed, variableText, type LoadedScripts, type PasteRole, type Session } from './model.ts';
 import { SOURCE_LABELS, SOURCES, type Source } from './suite.ts';
 
 type Update = (patch: Partial<Session>) => void;
@@ -206,18 +206,65 @@ function VariableField({ name, value, onChange }: { name: string; value: string;
     return <input aria-label={name} value={value} onChange={(e) => onChange(e.target.value)} />;
 }
 
+/** One write in the current run, with the script that made it. */
+export interface VariableWriteRow extends RunWrite {
+    /** null for a macro pass on the message itself. */
+    scriptName: string | null;
+    /** The write happened while the message's reasoning ran. */
+    reasoning: boolean;
+}
+
+const shownValue = (value: unknown) => (value === undefined ? 'not set' : JSON.stringify(variableText(value)));
+
+/** The `Variable writes` list: what the run's macros wrote. Each run starts again from the session's values. */
+function VariableWrites({ writes, onKeep }: { writes: VariableWriteRow[]; onKeep: () => void }) {
+    return (
+        <>
+            <h3>Variable writes</h3>
+            {writes.length === 0 ? (
+                <p className="hint">This run writes no variables.</p>
+            ) : (
+                <>
+                    <p className="hint">Writes last for one run. Each run starts from the values above.</p>
+                    <ol className="variable-writes" data-testid="variable-writes">
+                        {writes.map((w, i) => (
+                            <li key={i} data-testid="variable-write" data-name={w.name}>
+                                <code>{w.name}</code> <span className="hint">{w.scope === 'local' ? 'chat' : 'global'}</span>{' '}
+                                <span data-testid="write-values">
+                                    {shownValue(w.old)} → {shownValue(w.value)}
+                                </span>
+                                <span className="write-script">
+                                    {w.scriptName ?? 'the message'}
+                                    {w.reasoning ? ', reasoning' : ''}
+                                </span>
+                            </li>
+                        ))}
+                    </ol>
+                    <button type="button" title="Copy each variable's last written value into the variables above, so the next run starts from it" onClick={onKeep}>
+                        Keep these values
+                    </button>
+                </>
+            )}
+        </>
+    );
+}
+
 export function VariablesPanel({
     session,
     update,
     scripts,
     scanned,
     defaults,
+    writes,
+    onKeep,
 }: {
     session: Session;
     update: Update;
     scripts: LoadedScripts | null;
     scanned: ScannedVariable[];
     defaults: { user: string; char: string; chatVariables: Record<string, string> };
+    writes: VariableWriteRow[];
+    onKeep: () => void;
 }) {
     const chatVariables = session.chatVariables ?? defaults.chatVariables;
     const globals = scanned.filter((v) => v.scope === 'global');
@@ -264,6 +311,7 @@ export function VariablesPanel({
                     </div>
                 );
             })}
+            <VariableWrites writes={writes} onKeep={onKeep} />
             <h3>Seed</h3>
             <label>
                 Seed <input value={session.seed} onChange={(e) => update({ seed: e.target.value })} />

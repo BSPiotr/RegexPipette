@@ -235,6 +235,25 @@ Editing a reasoning block runs the scripts with placement `6` the same way, with
 
 Regex Pipette's `Run edit scripts` does steps 2 to 4 on an edited message before the target's scripts. The edit takes the place of the Saved pass: for the `Saved` target it is all that runs, and `Input is already saved` doesn't apply. It uses the target's placement, which matches step 1 except for a narrator message in `Prompt`. Edits in the app change the message text and leave the reasoning as loaded.
 
+## 18. Macros that write variables
+
+These macros in `public/scripts/macros/definitions/variable-macros.js` write a variable. Each returns `''`, except `incvar` and `decvar`, which return the new value.
+
+| Local (`chat_metadata.variables`) | Global (`extension_settings.variables.global`) | Lines |
+|---|---|---|
+| `setvar` | `setglobalvar` | `:11`, `:215` |
+| `addvar` | `addglobalvar` | `:35`, `:239` |
+| `incvar` | `incglobalvar` | `:59`, `:263` |
+| `decvar` | `decglobalvar` | `:79`, `:283` |
+| `deletevar`, alias `flushvar` | `deleteglobalvar`, alias `flushglobalvar` | `:139`, `:343` |
+| `setvarkey`, alias `setvarindex` | `setglobalvarkey`, alias `setglobalvarindex` | `:159`, `:363` |
+
+The variable shorthand writes too (`MacroCstWalker.js:551-613`, `#executeVariableOperation` at `:656-735`): `{{.name = value}}`, `++`, `--`, `+=`, `-=`, `||=` (writes only when the value is falsy), and `??=` (writes only when the variable isn't set). `.name` is local and `$name` is global. `||`, `??`, and the comparisons only read.
+
+A local write calls `saveMetadataDebounced()` and a global write calls `saveSettingsDebounced()` (`public/scripts/variables.js:79`, `:132`, `:599`, `:615`), so the value stays after the run. A script with `Alter Chat Display` runs each time `messageFormatting` renders the message (section 7, step 3): when the chat loads, when the message is edited or swiped, and when it re-renders for other reasons. Each render repeats the write, so `{{addvar}}` in a display script adds again on every render.
+
+Regex Pipette's runs start from the chat's variables and the session's values each time, and its writes last for that run only. The `Variable writes` list shows each write in the current run, and `Keep these values` copies the last written values into the session. Display scripts that write a variable get the warning `SillyTavern runs this script every time the message renders, so this variable changes on every render.`
+
 ## Other findings
 
 - Regex import (`index.js:1501-1562`) accepts one script or an array, requires `scriptName`, and assigns a new `id`. Export writes `JSON.stringify(script, null, 4)` for one script and the same for an array (`index.js:704`, `:1909`).
