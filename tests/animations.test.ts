@@ -54,11 +54,13 @@ describe('the endless animations warning', () => {
         maxDepth: null,
     });
 
-    it('gives the real count', () => {
+    it('gives the real count of endless declarations', () => {
         const warning = scriptWarnings(script(css), { allowExternalMedia: false }).find((w) => w.id === 'endless-animations');
-        expect(warning?.text).toBe('This script starts 4 animations that never stop.');
+        expect(warning?.text).toBe("This script's CSS has 4 animations that never stop.");
+        const twice = scriptWarnings(script(css + css), { allowExternalMedia: false }).find((w) => w.id === 'endless-animations');
+        expect(twice?.text).toBe("This script's CSS has 8 animations that never stop.");
         const one = scriptWarnings(script('<style>.a{animation:x 1s infinite}</style>'), { allowExternalMedia: false }).find((w) => w.id === 'endless-animations');
-        expect(one?.text).toBe('This script starts 1 animation that never stops.');
+        expect(one?.text).toBe("This script's CSS has 1 animation that never stops.");
         expect(scriptWarnings(script('<style>.a{animation:x 1s 3}</style>'), { allowExternalMedia: false }).some((w) => w.id === 'endless-animations')).toBe(false);
     });
 

@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import type { AnimationOwner } from '../core/index.ts';
-import { customCssFor, keyframesOrigin, listAnimations, startingRule, startsInline, inlineSource, type FrameAnimation } from './animations.ts';
+import { customCssFor, keyframesOrigin, listAnimations, pauseCssFor, startingRule, startsInline, inlineSource, type FrameAnimation } from './animations.ts';
 import { elementLabel, pickable, presetSelector } from './pipette.ts';
 import type { Entry } from './suite.ts';
 
@@ -52,10 +52,51 @@ function ScriptName({ entry, onOpen }: { entry: Entry | 'SillyTavern' | 'message
 
 type Search = { candidates: string[]; answers: number } | null;
 
+/** Where `Find the costly animation` pauses animations: in SillyTavern through Custom CSS, or in the preview. */
+type SearchMode = 'sillytavern' | 'preview';
+
+function CopyButton({ text, label }: { text: string; label: string }) {
+    const [copied, setCopied] = useState<string | null>(null);
+    return (
+        <>
+            <button
+                type="button"
+                onClick={() =>
+                    void navigator.clipboard.writeText(text).then(
+                        () => setCopied(text),
+                        () => setCopied(null),
+                    )
+                }
+            >
+                {label}
+            </button>{' '}
+            {copied === text && <span className="hint">Copied.</span>}
+        </>
+    );
+}
+
+function GpuMonitorHelp() {
+    return (
+        <>
+            <p>
+                Open your system's GPU monitor and place it beside the window you watch. Keep the pointer off the messages while you watch, since hover effects use
+                the GPU too.
+            </p>
+            <ul>
+                <li>Windows: press Ctrl+Shift+Esc to open Task Manager. Open the Performance tab, click GPU in the list on the left, and watch the 3D graph.</li>
+                <li>macOS: open Activity Monitor from Applications › Utilities, then choose Window › GPU History.</li>
+            </ul>
+        </>
+    );
+}
+
 export function AnimationsPanel(props: AnimationsPanelProps) {
     const { doc, renderToken, open, runEntries, paused } = props;
     const [selectedKey, setSelectedKey] = useState<string | null>(null);
     const [search, setSearch] = useState<Search>(null);
+    const [mode, setMode] = useState<SearchMode>('sillytavern');
+    /** The animation the search ended on in `In SillyTavern` mode, for the final override. */
+    const [foundKey, setFoundKey] = useState<string | null>(null);
     const [count, setCount] = useState(3);
     const [copied, setCopied] = useState(false);
     // Animations start after the frame's styles apply, so the list is read on the next frame.
@@ -107,9 +148,10 @@ export function AnimationsPanel(props: AnimationsPanelProps) {
     // The search pauses the first half of the animations still in question.
     const { onSearchPause } = props;
     const testing = useMemo(() => (search ? search.candidates.slice(0, Math.ceil(search.candidates.length / 2)) : null), [search]);
+    // In SillyTavern mode the user pastes the pause into Custom CSS, and the preview keeps playing.
     useEffect(() => {
-        onSearchPause(testing ? new Set(testing) : null);
-    }, [testing, onSearchPause]);
+        onSearchPause(testing && mode === 'preview' ? new Set(testing) : null);
+    }, [testing, mode, onSearchPause]);
     useEffect(() => () => onSearchPause(null), [onSearchPause]);
 
     const select = (row: Row) => {
@@ -118,10 +160,18 @@ export function AnimationsPanel(props: AnimationsPanelProps) {
         if (pickable(row.a.el)) props.onPickElement(row.a.el);
     };
 
+    const finish = (row: Row | undefined) => {
+        setSearch(null);
+        if (!row) return;
+        select(row);
+        if (mode === 'sillytavern') setFoundKey(row.a.key);
+    };
+
     const startSearch = () => {
+        setFoundKey(null);
         const keys = runningEndless.map((r) => r.a.key);
         if (keys.length === 1) {
-            select(runningEndless[0]!);
+            finish(runningEndless[0]);
             return;
         }
         setSearch({ candidates: keys, answers: 0 });
@@ -137,15 +187,33 @@ export function AnimationsPanel(props: AnimationsPanelProps) {
         }
         const candidates = dropped ? testing : search.candidates.slice(testing.length);
         if (candidates.length <= 1) {
-            setSearch(null);
-            const found = rows.find((r) => r.a.key === candidates[0]);
-            if (found) select(found);
+            finish(rows.find((r) => r.a.key === candidates[0]));
             return;
         }
         setSearch({ candidates, answers: search.answers + 1 });
     };
 
     const uidOf = (entry: Row['starter']) => (entry && entry !== 'message' ? entry.uid : null);
+    const testingRows = testing ? rows.filter((r) => testing.includes(r.a.key)) : [];
+    const pauseCss = pauseCssFor(testingRows);
+    const found = foundKey ? (rows.find((r) => r.a.key === foundKey) ?? null) : null;
+    const answerButtons = (
+        <p>
+            <strong>Did GPU use drop?</strong>{' '}
+            <button type="button" onClick={() => answer(true)}>
+                Yes
+            </button>{' '}
+            <button type="button" onClick={() => answer(false)}>
+                No
+            </button>{' '}
+            <button type="button" onClick={() => answer(null)}>
+                Not sure
+            </button>{' '}
+            <button type="button" className="link" onClick={() => setSearch(null)}>
+                Stop
+            </button>
+        </p>
+    );
 
     return (
         <section className="animations-panel" aria-label="Animations">
@@ -161,36 +229,65 @@ export function AnimationsPanel(props: AnimationsPanelProps) {
                         Find the costly animation
                     </button>
                 )}
+                {open && (
+                    <span className="costly-mode" role="radiogroup" aria-label="Where to watch GPU use">
+                        <label title="Pause animations in SillyTavern with Custom CSS. Use this when the cost shows in SillyTavern only.">
+                            <input type="radio" name="costly-mode" checked={mode === 'sillytavern'} disabled={!!search} onChange={() => setMode('sillytavern')} /> In
+                            SillyTavern
+                        </label>
+                        <label title="Pause animations here in the preview.">
+                            <input type="radio" name="costly-mode" checked={mode === 'preview'} disabled={!!search} onChange={() => setMode('preview')} /> In this
+                            preview
+                        </label>
+                    </span>
+                )}
             </div>
-            {open && search && testing && (
+            {open && search && testing && mode === 'preview' && (
                 <div className="costly-search" data-testid="costly-search">
-                    <p>
-                        Open your system's GPU monitor and place it beside this window. Keep the pointer off the preview while you watch, since hover effects
-                        use the GPU too.
-                    </p>
-                    <ul>
-                        <li>
-                            Windows: press Ctrl+Shift+Esc to open Task Manager. Open the Performance tab, click GPU in the list on the left, and watch the 3D graph.
-                        </li>
-                        <li>macOS: open Activity Monitor from Applications › Utilities, then choose Window › GPU History.</li>
-                    </ul>
+                    <GpuMonitorHelp />
                     <p data-testid="costly-step">
                         {testing.length} of the {search.candidates.length} animations still in question are paused now. Wait about 5 seconds for the graph to
                         settle.
                     </p>
+                    {answerButtons}
+                </div>
+            )}
+            {open && search && testing && mode === 'sillytavern' && (
+                <div className="costly-search" data-testid="costly-search">
+                    <GpuMonitorHelp />
+                    <ol>
+                        <li>Copy the Custom CSS below.</li>
+                        <li>
+                            In SillyTavern, open <code>User Settings</code> &gt; <code>Custom CSS</code> and paste it at the end. From the second step on, replace the
+                            snippet from the step before.
+                        </li>
+                        <li>Scroll the chat to this message, wait about 5 seconds for the graph to settle, and answer below.</li>
+                    </ol>
+                    <p data-testid="costly-step">
+                        This snippet pauses {testing.length} of the {search.candidates.length} animations still in question.
+                    </p>
+                    <pre className="costly-css" data-testid="costly-css">
+                        {pauseCss}
+                    </pre>
                     <p>
-                        <strong>Did GPU use drop?</strong>{' '}
-                        <button type="button" onClick={() => answer(true)}>
-                            Yes
-                        </button>{' '}
-                        <button type="button" onClick={() => answer(false)}>
-                            No
-                        </button>{' '}
-                        <button type="button" onClick={() => answer(null)}>
-                            Not sure
-                        </button>{' '}
-                        <button type="button" className="link" onClick={() => setSearch(null)}>
-                            Stop
+                        <CopyButton text={pauseCss} label="Copy" />
+                    </p>
+                    {answerButtons}
+                </div>
+            )}
+            {open && !search && found && (
+                <div className="costly-search" data-testid="costly-result">
+                    <p>
+                        The costly animation is <code>{found.a.name}</code>. In <code>Custom CSS</code>, replace the test snippet with this override. It stops the
+                        animation for good.
+                    </p>
+                    <pre className="costly-css" data-testid="costly-override">
+                        {customCssFor(found.a, found.rule)}
+                    </pre>
+                    <p>
+                        <CopyButton text={customCssFor(found.a, found.rule)} label="Copy Custom CSS" />{' '}
+                        <button type="button" className="link" onClick={() => setFoundKey(null)}>
+                            Close
                         </button>
                     </p>
                 </div>

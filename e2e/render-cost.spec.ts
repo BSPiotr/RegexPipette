@@ -26,9 +26,23 @@ async function openSola(page: Page): Promise<void> {
     await waitForRender(page);
 }
 
-async function openPanel(page: Page): Promise<void> {
+async function openPanel(page: Page, mode?: 'In this preview'): Promise<void> {
     await panel(page).getByRole('button', { name: /Animations/ }).click();
     await expect(panel(page).getByTestId('animation-row').first()).toBeVisible();
+    await expect(panel(page).getByRole('radio', { name: 'In SillyTavern' })).toBeChecked();
+    if (mode) await panel(page).getByRole('radio', { name: mode }).check();
+}
+
+/** Answers each step of `Find the costly animation` so it ends on `target`, and returns the number of answers. */
+async function answerToward(page: Page, target: string): Promise<number> {
+    const search = panel(page).getByTestId('costly-search');
+    let answers = 0;
+    while (await search.isVisible()) {
+        const testing = await row(page, target).getAttribute('data-testing');
+        await search.getByRole('button', { name: testing === null ? 'No' : 'Yes', exact: true }).click();
+        answers++;
+    }
+    return answers;
 }
 
 /** Each animation in the frame: its name and play state. */
@@ -90,14 +104,42 @@ test.describe('the demo animations', () => {
         await expect.poll(async () => (await frameAnimations(page)).filter((a) => a.endless).map((a) => a.state)).toEqual(['running', 'running']);
     });
 
-    test('Find the costly animation needs at most 4 answers for 13 animations, and Not sure repeats the step', async ({ page }) => {
+    const n = 13;
+    const css = Array.from({ length: n }, (_, i) => `.b${i}{display:inline-block;animation:spin${i} ${1 + i / 10}s linear infinite}@keyframes spin${i}{to{transform:rotate(1turn)}}`).join('');
+    const spans = Array.from({ length: n }, (_, i) => `<span class="b${i}">${i}</span>`).join(' ');
+
+    test('In SillyTavern mode gives a Custom CSS snippet for each step and ends on the override', async ({ page, context }) => {
+        await context.grantPermissions(['clipboard-read', 'clipboard-write']);
         await openDemo(page);
-        const n = 13;
-        const css = Array.from({ length: n }, (_, i) => `.b${i}{display:inline-block;animation:spin${i} ${1 + i / 10}s linear infinite}@keyframes spin${i}{to{transform:rotate(1turn)}}`).join('');
-        const spans = Array.from({ length: n }, (_, i) => `<span class="b${i}">${i}</span>`).join(' ');
         await pasteText(page, `<style>${css}</style>${spans}`);
         await expect(panel(page).getByTestId('animation-count')).toHaveText(`${n} running, ${n} endless`);
         await openPanel(page);
+        await panel(page).getByRole('button', { name: 'Find the costly animation' }).click();
+        const search = panel(page).getByTestId('costly-search');
+        await expect(search).toContainText('User Settings > Custom CSS');
+        await expect(search.getByTestId('costly-step')).toHaveText('This snippet pauses 7 of the 13 animations still in question.');
+        const first = Array.from({ length: 7 }, (_, i) => `.mes_text .custom-b${i} { animation-play-state: paused !important; }`).join('\n');
+        await expect(search.getByTestId('costly-css')).toHaveText(first);
+        await search.getByRole('button', { name: 'Copy', exact: true }).click();
+        // The Windows clipboard turns line breaks into CRLF.
+        expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')).toBe(first);
+        // The preview keeps playing: the user watches SillyTavern.
+        await expect.poll(async () => (await frameAnimations(page)).filter((a) => a.state !== 'running').length).toBe(0);
+        // No: the next snippet holds half of the other 6.
+        await search.getByRole('button', { name: 'No', exact: true }).click();
+        await expect(search.getByTestId('costly-css')).toHaveText([7, 8, 9].map((i) => `.mes_text .custom-b${i} { animation-play-state: paused !important; }`).join('\n'));
+        expect(await answerToward(page, 'spin9')).toBeLessThanOrEqual(3);
+        const result = panel(page).getByTestId('costly-result');
+        await expect(result.getByTestId('costly-override')).toHaveText('.mes_text .custom-b9 { animation: none !important; }');
+        await result.getByRole('button', { name: 'Copy Custom CSS' }).click();
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('.mes_text .custom-b9 { animation: none !important; }');
+    });
+
+    test('Find the costly animation needs at most 4 answers for 13 animations, and Not sure repeats the step', async ({ page }) => {
+        await openDemo(page);
+        await pasteText(page, `<style>${css}</style>${spans}`);
+        await expect(panel(page).getByTestId('animation-count')).toHaveText(`${n} running, ${n} endless`);
+        await openPanel(page, 'In this preview');
         for (const target of ['spin0', 'spin8', 'spin12']) {
             await panel(page).getByRole('button', { name: 'Find the costly animation' }).click();
             const search = panel(page).getByTestId('costly-search');
@@ -153,9 +195,28 @@ test.describe('Sola on its capture chat', () => {
         }
     });
 
-    test('3. Find the costly animation ends on the REC dot within 4 answers', async ({ page }) => {
+    test('6. Find the costly animation in SillyTavern mode ends on the override for the REC dot', async ({ page }) => {
         await openSola(page);
         await openPanel(page);
+        await panel(page).getByRole('button', { name: 'Find the costly animation' }).click();
+        const search = panel(page).getByTestId('costly-search');
+        let answers = 0;
+        while (await search.isVisible()) {
+            const testing = await row(page, 'solaMonRec').getAttribute('data-testing');
+            // The snippet pauses the REC dot exactly when it is in the half being tested.
+            const snippet = await search.getByTestId('costly-css').textContent();
+            expect(snippet!.includes('.custom-sola-mon-rec')).toBe(testing !== null);
+            await search.getByRole('button', { name: testing === null ? 'No' : 'Yes', exact: true }).click();
+            answers++;
+            expect(answers).toBeLessThanOrEqual(4);
+        }
+        await expect(panel(page).getByTestId('costly-override')).toHaveText('.mes_text .custom-sola-mon-rec { animation: none !important; }');
+        await expect(row(page, 'solaMonRec')).toHaveAttribute('aria-selected', 'true');
+    });
+
+    test('3. Find the costly animation ends on the REC dot within 4 answers', async ({ page }) => {
+        await openSola(page);
+        await openPanel(page, 'In this preview');
         await panel(page).getByRole('button', { name: 'Find the costly animation' }).click();
         let answers = 0;
         while (await panel(page).getByTestId('costly-search').isVisible()) {

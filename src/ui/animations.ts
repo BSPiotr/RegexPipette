@@ -1,6 +1,7 @@
 // The animations running in the preview frame, read with document.getAnimations(), and the
 // switches that pause them. Pausing changes only the preview, never a script.
 
+import { splitSelectorList } from '../core/index.ts';
 import { parseSourceValue, SOURCE_ATTRIBUTE, type ParsedSource } from '../render/index.ts';
 import { elementPath, sourceOf, styledBy, type MatchedRule } from './pipette.ts';
 
@@ -137,6 +138,29 @@ export function customCssFor(a: FrameAnimation, rule: MatchedRule | null): strin
         selector = `.mes_text ${classes || a.el.tagName.toLowerCase()}${a.pseudo ?? ''}`;
     }
     return `${selector} { animation: none !important; }`;
+}
+
+/** The selector SillyTavern sees for the animation's element: the rule's parts that match it. */
+function stSelector(a: FrameAnimation, rule: MatchedRule | null): string {
+    if (!rule?.selectorText) return customCssFor(a, null).replace(/ \{.*$/, '');
+    const parts = splitSelectorList(rule.selectorText);
+    const matching = parts.filter((part) => {
+        try {
+            return a.el.matches(part.replace(/::?(before|after)\b/gi, '') || '*');
+        } catch {
+            return false;
+        }
+    });
+    return (matching.length ? matching : parts).join(', ');
+}
+
+/**
+ * Custom CSS that pauses these animations in SillyTavern, for one step of `Find the costly
+ * animation`. It uses the rewritten names, as `Copy Custom CSS` does. One rule per selector.
+ */
+export function pauseCssFor(list: { a: FrameAnimation; rule: MatchedRule | null }[]): string {
+    const selectors = [...new Set(list.map(({ a, rule }) => stSelector(a, rule)))];
+    return selectors.map((s) => `${s} { animation-play-state: paused !important; }`).join('\n');
 }
 
 /** The script that started an animation from a style attribute: the one that wrote the element. */
