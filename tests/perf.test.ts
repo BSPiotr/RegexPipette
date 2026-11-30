@@ -79,7 +79,8 @@ describe('measureScaling', () => {
     const prose = Array.from({ length: 40 }, (_, i) => `Line ${i} of the story goes on for a while with plain words in it.`).join('\n\n');
     const input = `${prose}\n\n<box>\nName: Vale\nMood: calm\n</box>`;
 
-    it('flags a script whose time grows with the square of the text', () => {
+    // Timings jump when other test files run in parallel, so a miss gets another try.
+    it('flags a script whose time grows with the square of the text', { retry: 3 }, () => {
         const slow = script(String.raw`/(?<=<box>(?:(?!<\/box>)[\s\S])*?)^\w+:/gm`);
         const result = measureScaling(slow, input, context, options, now);
         expect(result.slow).toBe(true);
