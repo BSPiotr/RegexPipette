@@ -29,7 +29,9 @@ src/render/                display rendering after the scripts: markdown, saniti
 src/worker/                web worker that runs the pipeline with time limits
 src/cli/                   `npm run pipette`, runs the pipeline from the command line
 src/ui/                    React app
-tests/
+tests/                     Vitest tests
+e2e/                       Playwright tests for the UI, `npm run test:e2e`
+scripts/                   maintenance scripts, such as copying SillyTavern's chat CSS
 ```
 
 ## Private examples
@@ -120,7 +122,7 @@ Preset scripts live in the preset's `extensions.regex_scripts`. SillyTavern runs
 - Performance target: the full Sola suite on the Flux reply in under 500 ms on a desktop.
 - Export round-trip: an import followed by an export with no edits gives identical bytes where possible. Preserve unknown fields and key order, and indent with 4 spaces like SillyTavern. An edit changes only the fields the user changed.
 - The preview renders in a sandboxed iframe with scripts blocked. Form inputs and CSS `:checked` tabs must keep working.
-- Tests: Vitest for `src/core`, Playwright for the UI from phase 2. Run `npm test` before every commit.
+- Tests: Vitest for `src/core` and `src/render`, Playwright for the UI from phase 2. Run `npm test` before every commit, and `npm run test:e2e` before committing UI changes.
 - Commits are small, with one topic each and an imperative message.
 
 ## Writing rules
