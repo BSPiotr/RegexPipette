@@ -28,3 +28,4 @@ export { hasSlowLookbehind, measureScaling, padText } from './pipeline/perf.ts';
 export type { ScalingResult } from './pipeline/perf.ts';
 export { diffLines, fieldText, FIELD_LABELS, reviewChanges } from './review.ts';
 export type { DiffLine, Review, ReviewChange, ReviewScript } from './review.ts';
+export * from './library.ts';

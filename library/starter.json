@@ -1,0 +1,572 @@
+{
+    "format": "regex-pipette-library",
+    "version": 1,
+    "entries": [
+        {
+            "id": "starter-reasoning-details",
+            "kind": "script",
+            "name": "Collapse reasoning into a details block",
+            "description": "Wraps <think>, <thinking>, and <reasoning> tags in a closed <details> block in the chat display. The saved text keeps the tags.",
+            "tags": [
+                "reasoning",
+                "display"
+            ],
+            "sample": "<think>\nThe guard is lying about the gate. Check the ledger before saying anything.\n</think>\nMara set the lantern down and looked at the gate.",
+            "source": {
+                "file": "Regex Pipette starter library"
+            },
+            "addedAt": "2026-11-30T00:00:00.000Z",
+            "scripts": [
+                {
+                    "id": "0c1d2e3f-5ad0-4c00-8000-000000000001",
+                    "scriptName": "Reasoning: collapse",
+                    "findRegex": "/<(think|thinking|reasoning)>\\s*([\\s\\S]*?)\\s*<\\/\\1>\\s*/gi",
+                    "replaceString": "<details class=\"pp-think\" style=\"margin: 0 0 10px; padding: 6px 10px; border: 1px solid #44475a; border-radius: 6px; background: #1d1e26;\"><summary style=\"color: #9da5c8; cursor: pointer;\">Reasoning</summary><div style=\"padding: 6px 0 0; color: #b8bdd6; font-size: 0.9em;\">$2</div></details>\n\n",
+                    "trimStrings": [],
+                    "placement": [
+                        2
+                    ],
+                    "disabled": false,
+                    "markdownOnly": true,
+                    "promptOnly": false,
+                    "runOnEdit": true,
+                    "substituteRegex": 0,
+                    "minDepth": null,
+                    "maxDepth": null
+                }
+            ],
+            "starterId": "reasoning-details"
+        },
+        {
+            "id": "starter-reasoning-prompt",
+            "kind": "script",
+            "name": "Remove reasoning from the prompt",
+            "description": "Deletes <think>, <thinking>, and <reasoning> blocks from messages before they go to the model. The chat display keeps them.",
+            "tags": [
+                "reasoning",
+                "prompt"
+            ],
+            "sample": "<think>\nThe guard is lying about the gate. Check the ledger before saying anything.\n</think>\nMara set the lantern down and looked at the gate.",
+            "source": {
+                "file": "Regex Pipette starter library"
+            },
+            "addedAt": "2026-11-30T00:00:00.000Z",
+            "scripts": [
+                {
+                    "id": "0c1d2e3f-5ad0-4c00-8000-000000000002",
+                    "scriptName": "Reasoning: leave out of prompt",
+                    "findRegex": "/<(think|thinking|reasoning)>\\s*([\\s\\S]*?)\\s*<\\/\\1>\\s*/gi",
+                    "replaceString": "",
+                    "trimStrings": [],
+                    "placement": [
+                        2
+                    ],
+                    "disabled": false,
+                    "markdownOnly": false,
+                    "promptOnly": true,
+                    "runOnEdit": true,
+                    "substituteRegex": 0,
+                    "minDepth": null,
+                    "maxDepth": null
+                }
+            ],
+            "starterId": "reasoning-prompt"
+        },
+        {
+            "id": "starter-dialogue-color",
+            "kind": "script",
+            "name": "Color quoted dialogue",
+            "description": "Colors text in straight or curly double quotes and turns the quotes curly. It skips quotes that follow an equals sign, so HTML attributes stay as they are.",
+            "tags": [
+                "dialogue",
+                "color",
+                "display"
+            ],
+            "sample": "Mara leaned closer. \"Keep your voice down,\" she said. “They can hear us.”",
+            "source": {
+                "file": "Regex Pipette starter library"
+            },
+            "addedAt": "2026-11-30T00:00:00.000Z",
+            "scripts": [
+                {
+                    "id": "0c1d2e3f-5ad0-4c00-8000-000000000003",
+                    "scriptName": "Dialogue: color",
+                    "findRegex": "/(?<![=\\w])(?:\"([^\"<>=\\n]{1,400})\"|“([^”<>\\n]{1,400})”)(?![\\w>])/g",
+                    "replaceString": "<span class=\"pp-talk\" style=\"color: #e0a060;\">“$1$2”</span>",
+                    "trimStrings": [],
+                    "placement": [
+                        2
+                    ],
+                    "disabled": false,
+                    "markdownOnly": true,
+                    "promptOnly": false,
+                    "runOnEdit": true,
+                    "substituteRegex": 0,
+                    "minDepth": null,
+                    "maxDepth": null
+                }
+            ],
+            "starterId": "dialogue-color"
+        },
+        {
+            "id": "starter-action-style",
+            "kind": "script",
+            "name": "Style *action* text",
+            "description": "Shows text between single asterisks in a muted italic color. Double asterisks for bold are left alone.",
+            "tags": [
+                "actions",
+                "display"
+            ],
+            "sample": "*She pulls her hood lower and steps into the rain.* \"Not here,\" she says. **Never** here.",
+            "source": {
+                "file": "Regex Pipette starter library"
+            },
+            "addedAt": "2026-11-30T00:00:00.000Z",
+            "scripts": [
+                {
+                    "id": "0c1d2e3f-5ad0-4c00-8000-000000000004",
+                    "scriptName": "Actions: style",
+                    "findRegex": "/(?<![*\\w\\\\])\\*(?![\\s*])([^*\\n]{1,300}?)(?<![\\s*])\\*(?![*\\w])/g",
+                    "replaceString": "<span class=\"pp-action\" style=\"color: #9aa5b1; font-style: italic;\">$1</span>",
+                    "trimStrings": [],
+                    "placement": [
+                        2
+                    ],
+                    "disabled": false,
+                    "markdownOnly": true,
+                    "promptOnly": false,
+                    "runOnEdit": true,
+                    "substituteRegex": 0,
+                    "minDepth": null,
+                    "maxDepth": null
+                }
+            ],
+            "starterId": "action-style"
+        },
+        {
+            "id": "starter-scene-header",
+            "kind": "script",
+            "name": "Scene header chips",
+            "description": "Turns a line like [Evening | Old harbor | Light rain] into three chips for time, place, and weather.",
+            "tags": [
+                "header",
+                "display"
+            ],
+            "sample": "[Evening | Old harbor | Light rain]\nThe boats knocked against the pier while the gulls went quiet.",
+            "source": {
+                "file": "Regex Pipette starter library"
+            },
+            "addedAt": "2026-11-30T00:00:00.000Z",
+            "scripts": [
+                {
+                    "id": "0c1d2e3f-5ad0-4c00-8000-000000000005",
+                    "scriptName": "Scene header: chips",
+                    "findRegex": "/^\\[\\s*([^\\]|\\n]{1,40}?)\\s*\\|\\s*([^\\]|\\n]{1,60}?)\\s*\\|\\s*([^\\]|\\n]{1,40}?)\\s*\\][ \\t]*$/m",
+                    "replaceString": "<div class=\"pp-scene\" style=\"display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px;\"><span class=\"pp-chip\" style=\"padding: 2px 10px; border-radius: 12px; background: #2a3440; color: #cfe3f5; font-size: 0.85em;\">$1</span><span class=\"pp-chip\" style=\"padding: 2px 10px; border-radius: 12px; background: #2f3a2a; color: #d9edc9; font-size: 0.85em;\">$2</span><span class=\"pp-chip\" style=\"padding: 2px 10px; border-radius: 12px; background: #3a2f2a; color: #f0dccb; font-size: 0.85em;\">$3</span></div>",
+                    "trimStrings": [],
+                    "placement": [
+                        2
+                    ],
+                    "disabled": false,
+                    "markdownOnly": true,
+                    "promptOnly": false,
+                    "runOnEdit": true,
+                    "substituteRegex": 0,
+                    "minDepth": null,
+                    "maxDepth": null
+                }
+            ],
+            "starterId": "scene-header"
+        },
+        {
+            "id": "starter-tracker-card",
+            "kind": "bundle",
+            "name": "Tracker card",
+            "description": "Turns a <details> block with the summary Tracker into a card, with one row for each key: value line. The first script builds the card, and the second fills in the rows, so keep them in this order.",
+            "tags": [
+                "tracker",
+                "bundle",
+                "display"
+            ],
+            "sample": "Mara walked on through the dusk.\n\n<details><summary>Tracker</summary>\nLocation: North road\nMood: wary\nCoins: 14\n</details>",
+            "source": {
+                "file": "Regex Pipette starter library"
+            },
+            "addedAt": "2026-11-30T00:00:00.000Z",
+            "scripts": [
+                {
+                    "id": "0c1d2e3f-5ad0-4c00-8000-000000000006",
+                    "scriptName": "Tracker: card",
+                    "findRegex": "/<details>\\s*<summary>\\s*Tracker\\s*<\\/summary>\\s*([\\s\\S]*?)\\s*<\\/details>/i",
+                    "replaceString": "<details class=\"pp-tracker\" open style=\"margin: 10px 0; padding: 8px 12px; border: 1px solid #3a4a5a; border-radius: 8px; background: #1c232b;\"><summary style=\"color: #8fb3d9; cursor: pointer;\">Tracker</summary><div class=\"pp-tracker-body\" style=\"padding: 6px 0 0;\">$1</div></details>",
+                    "trimStrings": [],
+                    "placement": [
+                        2
+                    ],
+                    "disabled": false,
+                    "markdownOnly": true,
+                    "promptOnly": false,
+                    "runOnEdit": true,
+                    "substituteRegex": 0,
+                    "minDepth": null,
+                    "maxDepth": null
+                },
+                {
+                    "id": "0c1d2e3f-5ad0-4c00-8000-000000000007",
+                    "scriptName": "Tracker: rows",
+                    "findRegex": "/(?:^|(?<=>))(?=[ \\t]*[A-Za-z][\\w ]{0,30}:)(?<=<div class=\"pp-tracker-body\"[^<]*)[ \\t]*([A-Za-z][\\w ]{0,30}?)[ \\t]*:[ \\t]*([^\\n<]*?)[ \\t]*(?:\\n|(?=<\\/div>))/gm",
+                    "replaceString": "<div class=\"pp-row\" style=\"display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px solid #2c3641;\"><span style=\"color: #8fa3b8;\">$1</span><span style=\"color: #e6edf3;\">$2</span></div>",
+                    "trimStrings": [],
+                    "placement": [
+                        2
+                    ],
+                    "disabled": false,
+                    "markdownOnly": true,
+                    "promptOnly": false,
+                    "runOnEdit": true,
+                    "substituteRegex": 0,
+                    "minDepth": null,
+                    "maxDepth": null
+                }
+            ],
+            "starterId": "tracker-card"
+        },
+        {
+            "id": "starter-paragraph-spacing",
+            "kind": "script",
+            "name": "Paragraph spacing",
+            "description": "Adds a <style> block that puts space between paragraphs. Like any <style> in a message, it applies to every message in the chat while that message is on screen.",
+            "tags": [
+                "layout",
+                "display"
+            ],
+            "sample": "The rain stopped near midnight.\n\nBy morning the road had turned to mud, and the cart sank to its axles.",
+            "source": {
+                "file": "Regex Pipette starter library"
+            },
+            "addedAt": "2026-11-30T00:00:00.000Z",
+            "scripts": [
+                {
+                    "id": "0c1d2e3f-5ad0-4c00-8000-000000000008",
+                    "scriptName": "Layout: paragraph spacing",
+                    "findRegex": "/\\s*$/",
+                    "replaceString": "\n\n<style>p { margin: 0 0 1.3em; line-height: 1.6; }</style>",
+                    "trimStrings": [],
+                    "placement": [
+                        2
+                    ],
+                    "disabled": false,
+                    "markdownOnly": true,
+                    "promptOnly": false,
+                    "runOnEdit": true,
+                    "substituteRegex": 0,
+                    "minDepth": null,
+                    "maxDepth": null
+                }
+            ],
+            "starterId": "paragraph-spacing"
+        },
+        {
+            "id": "starter-blank-lines",
+            "kind": "script",
+            "name": "Remove extra blank lines",
+            "description": "Collapses runs of blank lines into one blank line, in the display and in the prompt.",
+            "tags": [
+                "cleanup",
+                "display",
+                "prompt"
+            ],
+            "sample": "She closed the door.\n\n\n\n\nOutside, the wind picked up.\n\n\nNobody answered.",
+            "source": {
+                "file": "Regex Pipette starter library"
+            },
+            "addedAt": "2026-11-30T00:00:00.000Z",
+            "scripts": [
+                {
+                    "id": "0c1d2e3f-5ad0-4c00-8000-000000000009",
+                    "scriptName": "Cleanup: blank lines",
+                    "findRegex": "/\\n[ \\t]*\\n(?:[ \\t]*\\n)+/g",
+                    "replaceString": "\n\n",
+                    "trimStrings": [],
+                    "placement": [
+                        2
+                    ],
+                    "disabled": false,
+                    "markdownOnly": true,
+                    "promptOnly": true,
+                    "runOnEdit": true,
+                    "substituteRegex": 0,
+                    "minDepth": null,
+                    "maxDepth": null
+                }
+            ],
+            "starterId": "blank-lines"
+        },
+        {
+            "id": "starter-em-dashes",
+            "kind": "script",
+            "name": "Replace em dashes with commas",
+            "description": "Shows each em dash as a comma and a space. Only the display changes, so the saved text and the prompt keep the dashes.",
+            "tags": [
+                "punctuation",
+                "display"
+            ],
+            "sample": "She paused—just for a second—then opened the box.",
+            "source": {
+                "file": "Regex Pipette starter library"
+            },
+            "addedAt": "2026-11-30T00:00:00.000Z",
+            "scripts": [
+                {
+                    "id": "0c1d2e3f-5ad0-4c00-8000-000000000010",
+                    "scriptName": "Punctuation: em dash to comma",
+                    "findRegex": "/\\s*—\\s*/g",
+                    "replaceString": ", ",
+                    "trimStrings": [],
+                    "placement": [
+                        2
+                    ],
+                    "disabled": false,
+                    "markdownOnly": true,
+                    "promptOnly": false,
+                    "runOnEdit": true,
+                    "substituteRegex": 0,
+                    "minDepth": null,
+                    "maxDepth": null
+                }
+            ],
+            "starterId": "em-dashes"
+        },
+        {
+            "id": "starter-text-message",
+            "kind": "script",
+            "name": "Text message prop",
+            "description": "Shows <sms from=\"Name\">text</sms> as a phone message bubble with the sender above it.",
+            "tags": [
+                "props",
+                "display"
+            ],
+            "sample": "Her phone buzzed against the table.\n\n<sms from=\"Lena\">Running late. Save me a seat?</sms>",
+            "source": {
+                "file": "Regex Pipette starter library"
+            },
+            "addedAt": "2026-11-30T00:00:00.000Z",
+            "scripts": [
+                {
+                    "id": "0c1d2e3f-5ad0-4c00-8000-000000000011",
+                    "scriptName": "Props: text message",
+                    "findRegex": "/<sms from=\"([^\"<>\\n]{1,40})\">([\\s\\S]{1,600}?)<\\/sms>/g",
+                    "replaceString": "<div class=\"pp-sms\" style=\"max-width: 320px; margin: 8px 0; padding: 8px 12px; border-radius: 14px; background: #2b6cb0; color: #ffffff;\"><div class=\"pp-sms-from\" style=\"margin: 0 0 2px; font-size: 0.75em; color: #d6e6f7;\">$1</div>$2</div>",
+                    "trimStrings": [],
+                    "placement": [
+                        2
+                    ],
+                    "disabled": false,
+                    "markdownOnly": true,
+                    "promptOnly": false,
+                    "runOnEdit": true,
+                    "substituteRegex": 0,
+                    "minDepth": null,
+                    "maxDepth": null
+                }
+            ],
+            "starterId": "text-message"
+        },
+        {
+            "id": "starter-letter",
+            "kind": "script",
+            "name": "Letter prop",
+            "description": "Shows a <letter> block as a sheet of paper with a serif font.",
+            "tags": [
+                "props",
+                "display"
+            ],
+            "sample": "The envelope held a single page.\n\n<letter>Tom,\nThe mill is sold. Come home before the frost.\nYour sister</letter>",
+            "source": {
+                "file": "Regex Pipette starter library"
+            },
+            "addedAt": "2026-11-30T00:00:00.000Z",
+            "scripts": [
+                {
+                    "id": "0c1d2e3f-5ad0-4c00-8000-000000000012",
+                    "scriptName": "Props: letter",
+                    "findRegex": "/<letter>\\s*([\\s\\S]*?)\\s*<\\/letter>/g",
+                    "replaceString": "<div class=\"pp-letter\" style=\"margin: 12px 0; padding: 16px 20px; border-radius: 4px; background: #f3ead8; color: #3b2f22; font-family: Georgia, serif; white-space: pre-line; box-shadow: 0 2px 6px #00000066;\">$1</div>",
+                    "trimStrings": [],
+                    "placement": [
+                        2
+                    ],
+                    "disabled": false,
+                    "markdownOnly": true,
+                    "promptOnly": false,
+                    "runOnEdit": true,
+                    "substituteRegex": 0,
+                    "minDepth": null,
+                    "maxDepth": null
+                }
+            ],
+            "starterId": "letter"
+        },
+        {
+            "id": "starter-hover-note",
+            "kind": "script",
+            "name": "Hover note",
+            "description": "Shows <hover tip=\"note\">word</hover> as an underlined word that shows its note when you point at it. It uses CSS only, so it works with scripts blocked.",
+            "tags": [
+                "notes",
+                "css",
+                "display"
+            ],
+            "sample": "He handed over the <hover tip=\"A trading token from the river towns\">brass chit</hover> without a word.",
+            "source": {
+                "file": "Regex Pipette starter library"
+            },
+            "addedAt": "2026-11-30T00:00:00.000Z",
+            "scripts": [
+                {
+                    "id": "0c1d2e3f-5ad0-4c00-8000-000000000013",
+                    "scriptName": "Notes: hover",
+                    "findRegex": "/<hover tip=\"([^\"<>\\n]{1,200})\">([^<\\n]{1,80})<\\/hover>/g",
+                    "replaceString": "<span class=\"pp-note\">$2<span class=\"pp-note-tip\">$1</span></span><style>.pp-note { position: relative; border-bottom: 1px dotted #c9a227; cursor: help; } .pp-note-tip { display: none; position: absolute; left: 0; bottom: 1.6em; z-index: 5; width: max-content; max-width: 240px; padding: 6px 10px; border-radius: 6px; background: #222831; color: #eeeeee; font-size: 0.85em; } .pp-note:hover .pp-note-tip { display: block; }</style>",
+                    "trimStrings": [],
+                    "placement": [
+                        2
+                    ],
+                    "disabled": false,
+                    "markdownOnly": true,
+                    "promptOnly": false,
+                    "runOnEdit": true,
+                    "substituteRegex": 0,
+                    "minDepth": null,
+                    "maxDepth": null
+                }
+            ],
+            "starterId": "hover-note"
+        },
+        {
+            "id": "starter-ooc-box",
+            "kind": "script",
+            "name": "Out-of-character note box",
+            "description": "Shows (OOC: ...) notes in a gray box, apart from the story text.",
+            "tags": [
+                "ooc",
+                "display"
+            ],
+            "sample": "Mara nodded and turned to leave.\n\n(OOC: Can we skip ahead to the next morning?)",
+            "source": {
+                "file": "Regex Pipette starter library"
+            },
+            "addedAt": "2026-11-30T00:00:00.000Z",
+            "scripts": [
+                {
+                    "id": "0c1d2e3f-5ad0-4c00-8000-000000000014",
+                    "scriptName": "OOC: box",
+                    "findRegex": "/\\(\\s*OOC\\s*:\\s*([^()\\n]{1,600}?)\\s*\\)/gi",
+                    "replaceString": "<div class=\"pp-ooc\" style=\"margin: 8px 0; padding: 6px 10px; border-left: 3px solid #7a7a7a; background: #1e1e1e; color: #a8a8a8; font-size: 0.9em;\"><b>OOC:</b> $1</div>",
+                    "trimStrings": [],
+                    "placement": [
+                        2
+                    ],
+                    "disabled": false,
+                    "markdownOnly": true,
+                    "promptOnly": false,
+                    "runOnEdit": true,
+                    "substituteRegex": 0,
+                    "minDepth": null,
+                    "maxDepth": null
+                }
+            ],
+            "starterId": "ooc-box"
+        },
+        {
+            "id": "starter-old-props-prompt",
+            "kind": "script",
+            "name": "Remove HTML props from older messages",
+            "description": "Deletes <sms>, <letter>, <hover>, <div>, <details>, and <table> blocks from messages at depth 2 or more in the prompt. Recent messages keep them, so the model still sees the format.",
+            "tags": [
+                "props",
+                "prompt",
+                "depth"
+            ],
+            "sample": "<letter>Tom,\nThe mill is sold.</letter>\nShe folded the letter and put it away.",
+            "source": {
+                "file": "Regex Pipette starter library"
+            },
+            "addedAt": "2026-11-30T00:00:00.000Z",
+            "scripts": [
+                {
+                    "id": "0c1d2e3f-5ad0-4c00-8000-000000000015",
+                    "scriptName": "Props: leave old ones out of prompt",
+                    "findRegex": "/<(sms|letter|hover|div|details|table)\\b[^>]*>[\\s\\S]*?<\\/\\1>\\s*/gi",
+                    "replaceString": "",
+                    "trimStrings": [],
+                    "placement": [
+                        2
+                    ],
+                    "disabled": false,
+                    "markdownOnly": false,
+                    "promptOnly": true,
+                    "runOnEdit": true,
+                    "substituteRegex": 0,
+                    "minDepth": 2,
+                    "maxDepth": null
+                }
+            ],
+            "starterId": "old-props-prompt"
+        },
+        {
+            "id": "starter-status-block",
+            "kind": "bundle",
+            "name": "Status block: show, keep out of prompt",
+            "description": "Shows a <status> block as a strip under the message and deletes it from the prompt. The model writes a fresh one each reply without reading the old ones.",
+            "tags": [
+                "status",
+                "bundle",
+                "display",
+                "prompt"
+            ],
+            "sample": "The fire burned low.\n\n<status>HP 12/20 | Day 3 | Raining</status>",
+            "source": {
+                "file": "Regex Pipette starter library"
+            },
+            "addedAt": "2026-11-30T00:00:00.000Z",
+            "scripts": [
+                {
+                    "id": "0c1d2e3f-5ad0-4c00-8000-000000000016",
+                    "scriptName": "Status: show",
+                    "findRegex": "/<status>\\s*([\\s\\S]*?)\\s*<\\/status>/g",
+                    "replaceString": "<div class=\"pp-status\" style=\"margin: 10px 0 0; padding: 4px 10px; border-radius: 6px; background: #262a33; color: #c7ccd6; font-size: 0.85em; letter-spacing: 0.02em;\">$1</div>",
+                    "trimStrings": [],
+                    "placement": [
+                        2
+                    ],
+                    "disabled": false,
+                    "markdownOnly": true,
+                    "promptOnly": false,
+                    "runOnEdit": true,
+                    "substituteRegex": 0,
+                    "minDepth": null,
+                    "maxDepth": null
+                },
+                {
+                    "id": "0c1d2e3f-5ad0-4c00-8000-000000000017",
+                    "scriptName": "Status: leave out of prompt",
+                    "findRegex": "/\\s*<status>[\\s\\S]*?<\\/status>/g",
+                    "replaceString": "",
+                    "trimStrings": [],
+                    "placement": [
+                        2
+                    ],
+                    "disabled": false,
+                    "markdownOnly": false,
+                    "promptOnly": true,
+                    "runOnEdit": true,
+                    "substituteRegex": 0,
+                    "minDepth": null,
+                    "maxDepth": null
+                }
+            ],
+            "starterId": "status-block"
+        }
+    ]
+}
