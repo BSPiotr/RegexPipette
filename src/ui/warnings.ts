@@ -1,0 +1,85 @@
+// Warnings for one script, shown in the editor and as an icon on its row.
+// Each check was confirmed against SillyTavern 1.19.1; see docs/st-reference.md, section 12.
+
+import { scanMacroCount, scanUnknownMacros, type RegexScript } from '../core/index.ts';
+import { DEFAULT_BASE_URL, hasExternalCssReference, isExternalUrl } from '../render/index.ts';
+
+export type WarningId = 'style-attributes' | 'external-media' | 'macro-not-substituted' | 'saved-text' | 'no-placement' | 'unknown-macro';
+
+export interface ScriptWarning {
+    id: WarningId;
+    text: string;
+}
+
+export interface WarningSettings {
+    allowExternalMedia: boolean;
+}
+
+/** Display formatting runs on scripts that change the display or the saved text. */
+function reachesDisplay(script: RegexScript): boolean {
+    return !!script.markdownOnly || !script.promptOnly;
+}
+
+/**
+ * encodeStyleTags (chats.js:539) hides only a bare `<style>` from DOMPurify, which then
+ * removes the element. Any whitespace after `<style` counts, even with no attribute.
+ */
+export function hasStyleWithAttributes(text: string): boolean {
+    return /<style\s[^>]*>/i.test(text);
+}
+
+const QUOTED = String.raw`\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))`;
+
+/**
+ * Whether the text references external media that SillyTavern blocks by default: media
+ * attributes with an external URL (chats.js:2027-2140), and external references in `<style>`
+ * blocks and `style` attributes (hasExternalCssReference, chats.js:615). Links are not media.
+ */
+export function loadsExternalMedia(text: string, baseUrl = DEFAULT_BASE_URL): boolean {
+    for (const m of text.matchAll(new RegExp(String.raw`\s(?:src|srcset|poster|background|data)${QUOTED}`, 'gi'))) {
+        const value = m[1] ?? m[2] ?? m[3] ?? '';
+        const urls = value.split(',').map((part) => part.trim().split(/\s+/)[0] ?? '');
+        if (urls.some((url) => url && isExternalUrl(url, baseUrl))) return true;
+    }
+    for (const m of text.matchAll(new RegExp(String.raw`\sstyle${QUOTED}`, 'gi'))) {
+        if (hasExternalCssReference(m[1] ?? m[2] ?? m[3] ?? '', baseUrl)) return true;
+    }
+    for (const m of text.matchAll(/<style[^>]*>([\s\S]*?)(?:<\/style>|$)/gi)) {
+        if (hasExternalCssReference(m[1] ?? '', baseUrl)) return true;
+    }
+    return false;
+}
+
+/** Placements whose output SillyTavern saves to the chat when the script has neither flag. */
+const SAVED_PLACEMENTS = [1, 2, 3, 6];
+
+export function scriptWarnings(script: RegexScript, settings: WarningSettings): ScriptWarning[] {
+    const out: ScriptWarning[] = [];
+    const replace = typeof script.replaceString === 'string' ? script.replaceString : '';
+    const placement = Array.isArray(script.placement) ? script.placement : [];
+
+    if (reachesDisplay(script) && hasStyleWithAttributes(replace)) {
+        out.push({ id: 'style-attributes', text: 'SillyTavern deletes <style> tags that have attributes.' });
+    }
+    if (!settings.allowExternalMedia && reachesDisplay(script) && loadsExternalMedia(replace)) {
+        out.push({ id: 'external-media', text: 'This script loads external media, which SillyTavern blocks by default.' });
+    }
+    // engine.js:397-407: only 1 and 2 substitute. Any other value uses the pattern as written.
+    const mode = Number(script.substituteRegex);
+    if (mode !== 1 && mode !== 2 && scanMacroCount(script.findRegex) > 0) {
+        out.push({ id: 'macro-not-substituted', text: 'This pattern has a macro, but macros in the pattern are turned off.' });
+    }
+    // World info always runs with isPrompt (world-info.js:5206), so a script with neither
+    // flag never runs there. The other placements save their output.
+    if (!script.markdownOnly && !script.promptOnly && placement.some((p) => SAVED_PLACEMENTS.includes(p))) {
+        out.push({ id: 'saved-text', text: 'This script changes the saved chat text.' });
+    }
+    // `/regex name=…` runs a script whatever its placement (index.js:1424-1447).
+    if (placement.length === 0) {
+        out.push({ id: 'no-placement', text: 'This script has no placement, so it runs only from slash commands.' });
+    }
+    for (const name of scanUnknownMacros(replace)) {
+        out.push({ id: 'unknown-macro', text: `Unknown macro: {{${name}}}` });
+    }
+    return out;
+}

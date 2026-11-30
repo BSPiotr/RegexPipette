@@ -35,6 +35,12 @@ function collectMacros(node: CstNode, out: CstNode[]): void {
     }
 }
 
+/** A macro with its closing braces. The parser recovers from `{{` with no end as a macro too. */
+function isClosed(node: CstNode): boolean {
+    const end = (node.children['Macro.End'] as IToken[] | undefined)?.[0];
+    return !!end && !end.isInsertedInRecovery && typeof end.startOffset === 'number' && !Number.isNaN(end.startOffset);
+}
+
 export function scanVariableSetters(text: string): VariableSetter[] {
     const { cst } = parseMacroDocument(text);
     if (!cst) return [];
@@ -173,10 +179,20 @@ export function scanUnknownMacros(text: string): string[] {
     collectMacros(cst, macros);
     const out: string[] = [];
     for (const node of macros) {
-        if (node.children.variableExpr) continue;
+        if (!isClosed(node) || node.children.variableExpr) continue;
         const info = extractMacroInfo(node);
         if (!info || info.isClosing || !info.name) continue;
         if (!hasMacro(info.name) && !out.includes(info.name)) out.push(info.name);
     }
     return out;
+}
+
+/** The number of macros in the text, variable shorthand included, as the engine parses it. */
+export function scanMacroCount(text: string): number {
+    if (!text || typeof text !== 'string' || !text.includes('{{')) return 0;
+    const { cst } = parseMacroDocument(text);
+    if (!cst) return 0;
+    const macros: CstNode[] = [];
+    collectMacros(cst, macros);
+    return macros.filter(isClosed).length;
 }

@@ -160,6 +160,32 @@ A new user starts with `forbid_external_media: true` (`default/content/settings.
 
 Regex Pipette copies the four chat stylesheets into `src/render/st-message.css` with `scripts/extract-st-css.ts`. The frame stands in for a whole window: `Desktop` is a 1920 px window with the chat at `chat_width` percent of it, and `Narrow` is a 480 px window. The frame is clipped to the chat's width, so media queries and `vw` units compute as they do in SillyTavern.
 
+## 12. Reasoning blocks
+
+- Display: `ReasoningHandler.updateDom` (`public/scripts/reasoning.js:567-605`) takes the active swipe's `extra.reasoning_display_text`, or else `extra.reasoning`, trims it when `trim_spaces` is on (the default, `power-user.js:209`; `trimSpaces`, `utils.js:885`), and formats it with `messageFormatting(reasoning, '', false, false, mesId, {}, true)` (`reasoning.js:585`). So the reasoning runs through the scripts with placement `6`, `isMarkdown: true`, the message's depth, and an empty `characterOverride`. `{{char}}` in a trim string is then `''`, because `MacroEnvBuilder` uses `name2Override ?? name2` (`public/scripts/macros/engine/MacroEnvBuilder.js:134`). The first-message macro pass skips reasoning (`script.js:1808`).
+- The block is a `<details class="mes_reasoning_details">` above `.mes_text`, collapsed unless `reasoning.auto_expand` is on, which it isn't by default (`reasoning.js:102`, `:387`). The header reads `Thought for <duration>`, moment's English `humanize({ s: 50, ss: 3 })` of `extra.reasoning_duration`, with the exact seconds in its `title` and `data-duration`. Without a duration it reads `Thought for some time` (`reasoning.js:640-660`).
+- Prompt: each message's reasoning goes through the scripts with placement `6`, `isPrompt: true`, and the message's prompt depth (`script.js:4558-4580`), but it is added to the prompt only when `reasoning.add_to_prompts` is on, which is off by default (`power-user.js:278`, `reasoning.js:734`, `:751`). Regex Pipette shows the reasoning in `Display` and `Saved` only.
+- Saved: reasoning parsed from a reply runs with placement `6` and no flags (`script.js:5530`).
+
+## 13. A new script in the regex editor
+
+`onRegexEditorOpenClick` (`index.js:765-870`) opens an empty editor with `Alter Chat Display`, `Run On Edit`, and `User Input` checked (`index.js:799-810`). `Macros in Find Regex` starts at its first option, `Don't substitute` (`editor.html:142-146`). Saving builds the script in this key order (`index.js:850-869`): `id` (a new `uuidv4`), `scriptName`, `findRegex`, `replaceString`, `trimStrings`, `placement`, `disabled`, `markdownOnly`, `promptOnly`, `runOnEdit`, `substituteRegex`, `minDepth`, `maxDepth`. The depth fields are `parseInt` of an empty field, `NaN`, which `JSON.stringify` writes as `null`. `saveRegexScript` refuses a script with no name (`index.js:524-527`) and warns, but saves, one with no find regex or no placement (`index.js:530-537`). Regex Pipette names a new script `New script`, since an empty name can't be saved.
+
+The editor's labels, in order: `Script Name`, `Find Regex`, `Replace With`, `Trim Out`, `Affects` with `User Input`, `AI Output`, `Slash Commands`, `World Info`, and `Reasoning`, `Min Depth`, `Max Depth`, `Other Options` with `Disabled`, `Run On Edit`, and `Macros in Find Regex` (`Don't substitute`, `Substitute (raw)`, `Substitute (escaped)`), then `Ephemerality` with `Alter Chat Display` and `Alter Outgoing Prompt` (`editor.html:40-160`). SillyTavern has no description field in the editor; Regex Pipette adds one for the `description` key.
+
+## 14. Conditions behind the script warnings
+
+- `<style>` with attributes: `encodeStyleTags` matches only `/<style>(.+?)<\/style>/gims` (`chats.js:539-544`). Any other opening tag reaches DOMPurify, which removes the element and its CSS. That includes `<style >` with only a space. The warning applies to scripts that reach the display: `Alter Chat Display`, or neither flag.
+- External media: blocked by default (section 10). Only media counts: `src`, `srcset`, `poster`, `background`, and `data` attributes with an external URL, and external references in `<style>` blocks and `style` attributes. Links (`<a href>`) and relative URLs, including `$1` and macros, are not blocked. `url()` with a `data:` URL or a same-origin path is allowed.
+- Macro in the pattern: `runRegexScript` substitutes only for `substituteRegex` `1` and `2`; any other value uses the pattern as written (`engine.js:397-407`). A `{{` with no closing `}}`, such as `b{{`, is not a macro.
+- Saved text: a script with neither flag runs when a message is saved, for user input, AI output, slash commands (`/send` text, `slash-commands.js:4717`), and reasoning. World info always runs with `isPrompt: true` (`world-info.js:5206`), so a script with neither flag and only the `World Info` placement never runs. The warning skips that case.
+- No placement: `/regex name=…` runs a script by name without checking its placement (`runRegexCallback`, `index.js:1424-1447`). Nothing else runs it.
+- Unknown macro: the engine keeps any macro it doesn't support in the text (section 5). The app lists the ones in the replace string.
+
+## 15. Prompt depth for the next reply
+
+When SillyTavern builds a request, the user's new message is already in `coreChat` (section 3), so every earlier message is one deeper than it is in the chat file. Regex Pipette's `Prompt` target has a `Depth` choice: `Next reply` adds 1 to the chat depth, as SillyTavern does when it builds the next request, and `As in chat` uses the chat depth. On `continue`, SillyTavern subtracts 2 instead of 1, so the last message is depth -1; type `-1` in the depth field to see that.
+
 ## Other findings
 
 - Regex import (`index.js:1501-1562`) accepts one script or an array, requires `scriptName`, and assigns a new `id`. Export writes `JSON.stringify(script, null, 4)` for one script and the same for an array (`index.js:704`, `:1909`).
