@@ -4,6 +4,8 @@ const PORT = 5180;
 
 export default defineConfig({
     testDir: 'e2e',
+    // The GitHub Pages smoke test runs against the production build: npm run test:pages.
+    testIgnore: 'pages/**',
     timeout: 60_000,
     fullyParallel: false,
     workers: 1,

@@ -23,7 +23,7 @@ Regex Pipette writes packs with 4 spaces of indent, like SillyTavern's own files
 | `name` | the name shown in the library |
 | `description` | what the entry does |
 | `tags` | an array of strings, used by search and the tag filter |
-| `sample` | text that shows the entry's effect in the library preview |
+| `sample` | text that shows the entry's effect in the library preview. `Use as sample` in the `Variants` panel copies a message variant here. |
 | `source` | where the entry came from, or `null` |
 | `addedAt` | the date it was added, in ISO 8601, such as `"2026-11-30T00:00:00.000Z"` |
 | `scripts` | an array of SillyTavern regex scripts |
@@ -37,7 +37,7 @@ Each item in `scripts` is a regex script exactly as SillyTavern stores it in a r
 
 - A pack with another `format` or `version` is refused with a message.
 - An entry needs at least one script, and every script needs `findRegex` and `replaceString`.
-- Missing names, descriptions, tags, and samples become empty. A missing `kind` is `bundle` for more than one script.
+- A missing name becomes the first script's `scriptName`, or `Untitled`. Missing descriptions, tags, and samples become empty. A missing `kind` is `bundle` for more than one script.
 - Unknown keys in a script are kept. Unknown keys on an entry are dropped.
 
 ## Duplicates
