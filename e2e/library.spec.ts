@@ -380,3 +380,17 @@ test.describe('screenshots and timings', () => {
         console.log(`Library search over ${STARTER_COUNT}+ Sola entries: ${Date.now() - t1} ms`);
     });
 });
+
+test('the timing check flags Bride Beta 1 ledger rows in the list', async ({ page }) => {
+    const { existsSync, readdirSync } = await import('node:fs');
+    const beta1 = existsSync(PRIVATE_DIR) ? readdirSync(PRIVATE_DIR).find((f) => /bride.*beta.?1.*\.json$/i.test(f)) : undefined;
+    test.skip(!beta1 || !fluxChat, 'examples/private has no Bride Beta 1 or Flux chat');
+    await freshApp(page);
+    await openFile(page, 'Open preset', join(PRIVATE_DIR, beta1!));
+    await openFile(page, 'Open chat', fluxChat!);
+    await waitForRender(page);
+    const rows = await revealRow(page, 'FF6a5 Ledger: Rows');
+    await expect(rows.getByRole('img', { name: 'Warnings' })).toHaveAttribute('title', /slows down faster than the text grows/, { timeout: 30_000 });
+    const breaks = await revealRow(page, 'FF6a5 Ledger: Row breaks');
+    await expect(breaks.getByRole('img', { name: 'Warnings' })).toHaveAttribute('title', /starts with a lookbehind/);
+});
