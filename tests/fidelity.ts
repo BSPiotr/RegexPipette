@@ -1,34 +1,25 @@
-// Helpers for the fidelity check: find the files a capture names, render the same message,
-// and compare normalized HTML. Used by tests/fidelity.test.ts.
+// Helpers for the fidelity check: read a capture and its settings file, render the same
+// message, and compare normalized HTML. Used by tests/fidelity.test.ts.
 
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
 import { JSDOM } from 'jsdom';
 import { runPipeline, st, type ChatMessage } from '../src/core/index.ts';
-import { createFormatter, createSanitizer, DEFAULT_BASE_URL } from '../src/render/index.ts';
-import { PRIVATE_DIR } from './helpers.ts';
+import {
+    applyTheme,
+    applyThemeToDocument,
+    buildFrameDocument,
+    createFormatter,
+    createSanitizer,
+    DARK_LITE,
+    DEFAULT_BASE_URL,
+    parseThemeFile,
+    renderMessage,
+    type StTheme,
+} from '../src/render/index.ts';
+import { PRIVATE_DIR, ROOT } from './helpers.ts';
 
 export const CAPTURE_DIR = join(PRIVATE_DIR, 'captures');
-
-export interface CaptureName {
-    preset: string;
-    chat: string;
-    /** From the file name. The capture's own `mesid` attribute wins when present. */
-    messageIndex: number;
-}
-
-/**
- * Reads `<preset>__<chat>__<message index>.html`, the documented form, or
- * `<preset>-<chat>-capture <message index>.html`.
- */
-export function parseCaptureName(fileName: string): CaptureName | null {
-    const stem = fileName.replace(/\.html?$/i, '');
-    const documented = /^(.+?)__(.+?)__(\d+)$/.exec(stem);
-    if (documented) return { preset: documented[1]!, chat: documented[2]!, messageIndex: Number(documented[3]) };
-    const short = /^(.+?)-(.+)-capture\s*(\d+)$/i.exec(stem);
-    if (short) return { preset: short[1]!, chat: short[2]!, messageIndex: Number(short[3]) };
-    return null;
-}
 
 export function listCaptures(): string[] {
     if (!existsSync(CAPTURE_DIR)) return [];
@@ -37,21 +28,91 @@ export function listCaptures(): string[] {
         .sort();
 }
 
-const fold = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
+/** `<capture>.settings.json`, see docs/capturing-st-output.md. */
+export interface CaptureSettings {
+    /** Preset file, relative to examples/private/. */
+    preset: string;
+    /** Chat file, relative to examples/private/. */
+    chat: string;
+    /** Message index in the chat, the `#` number SillyTavern shows. */
+    messageIndex: number;
+    /** `Dark Lite`, or a theme file relative to examples/private/. Default `Dark Lite`. */
+    theme?: string;
+    /** SillyTavern's `Chat Width` in percent. Default 50. */
+    chatWidth?: number;
+    /** `Ext. Media` was allowed for the chat. Default false. */
+    allowExternalMedia?: boolean;
+    global?: Record<string, string>;
+    local?: Record<string, string>;
+}
+
+export interface ResolvedSettings extends CaptureSettings {
+    presetFile: string;
+    chatFile: string;
+    themeData: StTheme;
+}
+
+export function settingsFileFor(captureFile: string): string {
+    return captureFile.replace(/\.html?$/i, '.settings.json');
+}
+
+/** Reads and checks a capture's settings file. Returns the problem as text when it can't be used. */
+export function readCaptureSettings(captureFile: string): ResolvedSettings | string {
+    const file = settingsFileFor(captureFile);
+    if (!existsSync(file)) return `No settings file. Add ${basename(file)}.`;
+    let settings: CaptureSettings;
+    try {
+        settings = JSON.parse(readFileSync(file, 'utf8')) as CaptureSettings;
+    } catch (error) {
+        return `${basename(file)} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`;
+    }
+    if (typeof settings.preset !== 'string' || typeof settings.chat !== 'string') {
+        return `${basename(file)} needs "preset" and "chat" file names.`;
+    }
+    if (!Number.isInteger(settings.messageIndex) || settings.messageIndex < 0) {
+        return `${basename(file)} needs "messageIndex", a whole number.`;
+    }
+    const presetFile = resolve(PRIVATE_DIR, settings.preset);
+    const chatFile = resolve(PRIVATE_DIR, settings.chat);
+    if (!existsSync(presetFile)) return `The preset ${settings.preset} is not in examples/private.`;
+    if (!existsSync(chatFile)) return `The chat ${settings.chat} is not in examples/private.`;
+    let themeData = DARK_LITE;
+    if (settings.theme && settings.theme !== 'Dark Lite') {
+        const themeFile = resolve(PRIVATE_DIR, settings.theme);
+        if (!existsSync(themeFile)) return `The theme ${settings.theme} is not in examples/private.`;
+        themeData = parseThemeFile(readFileSync(themeFile, 'utf8'));
+    }
+    if (settings.chatWidth !== undefined && !(settings.chatWidth > 0 && settings.chatWidth <= 100)) {
+        return `${basename(file)}: "chatWidth" must be between 1 and 100.`;
+    }
+    return { ...settings, presetFile, chatFile, themeData };
+}
 
 /**
- * Finds a private file whose name contains every token, ignoring case and punctuation.
- * An exact file stem wins. Otherwise the newest file wins, so `Bride` picks the latest beta.
+ * A full preview page for a capture, with its theme and chat width, as the app's frame shows
+ * it. Open it in a browser window next to SillyTavern to compare the look.
  */
-export function findPrivateFile(tokens: string[], extension: RegExp): string | null {
-    if (!existsSync(PRIVATE_DIR)) return null;
-    const files = readdirSync(PRIVATE_DIR).filter((name) => extension.test(name));
-    const exact = files.find((name) => fold(name.replace(extension, '')) === fold(tokens[0] ?? ''));
-    if (exact) return join(PRIVATE_DIR, exact);
-    const matches = files.filter((name) => tokens.every((token) => fold(name).includes(fold(token))));
-    if (matches.length === 0) return null;
-    matches.sort((a, b) => statSync(join(PRIVATE_DIR, b)).mtimeMs - statSync(join(PRIVATE_DIR, a)).mtimeMs);
-    return join(PRIVATE_DIR, matches[0]!);
+export function previewPage(html: string, message: ChatMessage, settings: ResolvedSettings): string {
+    const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
+    const dom = new JSDOM(
+        buildFrameDocument({
+            stylesheets: [read('src/render/st-message.css'), read('src/render/frame.css')],
+            baseHref: DEFAULT_BASE_URL,
+        }),
+    );
+    const doc = dom.window.document;
+    applyThemeToDocument(doc, applyTheme({ ...settings.themeData, chat_width: settings.chatWidth ?? 50 }));
+    renderMessage(doc, {
+        index: message.index,
+        name: message.name,
+        isUser: message.isUser,
+        isSystem: message.isSystem,
+        swipeId: message.swipeId,
+        swipeCount: message.swipes.length,
+        isLast: true,
+        html,
+    });
+    return dom.serialize();
 }
 
 export interface LoadedCapture {
@@ -236,39 +297,23 @@ export interface RenderedCapture {
     unsetGlobalVariables: string[];
 }
 
-export interface CaptureSettings {
-    global?: Record<string, string>;
-    local?: Record<string, string>;
-    /** The capture was made with `Ext. Media` allowed in SillyTavern. */
-    allowExternalMedia?: boolean;
-}
-
 /**
- * Settings for a capture. Global values start from what the preset's prompts set with
- * `{{setglobalvar}}`, an enabled prompt first. `<capture>.settings.json` goes on top.
- * SillyTavern keeps globals and the media setting in its own settings, so the capture
- * can't carry them.
+ * Global values for a capture: what the preset's prompts set with `{{setglobalvar}}`, an
+ * enabled prompt first, then the settings file's `global` on top. SillyTavern keeps globals in
+ * its own settings, so the capture can't carry them.
  */
-export function captureSettings(presetFile: string, captureFile: string): CaptureSettings {
-    const preset = st.parsePreset(readFileSync(presetFile, 'utf8'));
+function captureGlobals(preset: ReturnType<typeof st.parsePreset>, settings: CaptureSettings): Record<string, string> {
     const global: Record<string, string> = {};
     const suggested = st.scanPresetVariables(preset.raw).filter((v) => v.scope === 'global');
     for (const v of [...suggested.filter((s) => s.enabled), ...suggested.filter((s) => !s.enabled)]) {
         if (!(v.name in global)) global[v.name] = v.value;
     }
-    const sidecar = captureFile.replace(/\.html?$/i, '.settings.json');
-    if (!existsSync(sidecar)) return { global };
-    const extra = JSON.parse(readFileSync(sidecar, 'utf8')) as CaptureSettings;
-    return { ...extra, global: { ...global, ...extra.global } };
+    return { ...global, ...settings.global };
 }
 
-/** Renders a message the way the app's Display target does, with default settings. */
-export function renderForCapture(
-    presetFile: string,
-    chatFile: string,
-    messageIndex: number,
-    { variables = {}, seed = 0 }: { variables?: CaptureSettings; seed?: number | string } = {},
-): RenderedCapture {
+/** Renders the capture's message the way the app's Display target does. */
+export function renderForCapture(settings: ResolvedSettings, seed: number | string = 0): RenderedCapture {
+    const { presetFile, chatFile, messageIndex } = settings;
     const preset = st.parsePreset(readFileSync(presetFile, 'utf8'));
     const chat = st.parseChat(readFileSync(chatFile, 'utf8'));
     const message = chat.messages.find((m) => m.index === messageIndex);
@@ -280,8 +325,8 @@ export function renderForCapture(
             user: chat.userName,
             char: chat.charName,
             characterOverride: message.name,
-            localVariables: { ...chat.variables, ...variables.local },
-            globalVariables: variables.global ?? {},
+            localVariables: { ...chat.variables, ...settings.local },
+            globalVariables: captureGlobals(preset, settings),
         },
         {
             target: 'display',
@@ -294,7 +339,7 @@ export function renderForCapture(
     );
     const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://localhost/' });
     const sanitizer = createSanitizer(dom.window as unknown as Window & typeof globalThis, {
-        mediaAllowed: variables.allowExternalMedia ?? false,
+        mediaAllowed: settings.allowExternalMedia ?? false,
         baseUrl: DEFAULT_BASE_URL,
     });
     const html = createFormatter(sanitizer).afterRegex(result.output, {
