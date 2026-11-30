@@ -76,7 +76,7 @@ describe('hasGreedyLookbehind', () => {
 });
 
 describe('lookbehindRewrites', () => {
-    const tracker = String.raw`/(?<=class='trk-body'(?:(?!<\/details>)[\s\S])*)\[\s*Present\s*:\s*([^\]]*?)\s*\]/gi`;
+    const tracker = String.raw`/(?<=class='note-body'(?:(?!<\/aside>)[\s\S])*)\[\s*Nearby\s*:\s*([^\]]*?)\s*\]/gi`;
 
     it('makes the lookbehind lazy, moves the literal into and in front of it, and checks ahead first', () => {
         const rewrites = lookbehindRewrites(tracker);
@@ -90,11 +90,11 @@ describe('lookbehindRewrites', () => {
             'lazy+literal-first+check-ahead',
         ]);
         const by = (id: string) => rewrites.find((r) => r.id === id)!;
-        expect(by('lazy').findRegex).toBe(String.raw`/(?<=class='trk-body'(?:(?!<\/details>)[\s\S])*?)\[\s*Present\s*:\s*([^\]]*?)\s*\]/gi`);
-        expect(by('literal-first').findRegex).toBe(String.raw`/\[(?<=class='trk-body'(?:(?!<\/details>)[\s\S])*\[)\s*Present\s*:\s*([^\]]*?)\s*\]/gi`);
-        expect(by('check-ahead').findRegex).toBe(String.raw`/(?=\[\s*Present\s*:\s*(?:[^\]]*?)\s*\])(?<=class='trk-body'(?:(?!<\/details>)[\s\S])*)\[\s*Present\s*:\s*([^\]]*?)\s*\]/gi`);
+        expect(by('lazy').findRegex).toBe(String.raw`/(?<=class='note-body'(?:(?!<\/aside>)[\s\S])*?)\[\s*Nearby\s*:\s*([^\]]*?)\s*\]/gi`);
+        expect(by('literal-first').findRegex).toBe(String.raw`/\[(?<=class='note-body'(?:(?!<\/aside>)[\s\S])*\[)\s*Nearby\s*:\s*([^\]]*?)\s*\]/gi`);
+        expect(by('check-ahead').findRegex).toBe(String.raw`/(?=\[\s*Nearby\s*:\s*(?:[^\]]*?)\s*\])(?<=class='note-body'(?:(?!<\/aside>)[\s\S])*)\[\s*Nearby\s*:\s*([^\]]*?)\s*\]/gi`);
         expect(by('lazy+literal-first+check-ahead').findRegex).toBe(
-            String.raw`/\[(?=\s*Present\s*:\s*(?:[^\]]*?)\s*\])(?<=class='trk-body'(?:(?!<\/details>)[\s\S])*?\[)\s*Present\s*:\s*([^\]]*?)\s*\]/gi`,
+            String.raw`/\[(?=\s*Nearby\s*:\s*(?:[^\]]*?)\s*\])(?<=class='note-body'(?:(?!<\/aside>)[\s\S])*?\[)\s*Nearby\s*:\s*([^\]]*?)\s*\]/gi`,
         );
         expect(by('lazy+check-ahead').label).toBe('Make the lookbehind lazy and check ahead first');
         expect(by('lazy+literal-first+check-ahead').label).toBe('Make the lookbehind lazy, move the literal first, and check ahead first');
@@ -111,7 +111,7 @@ describe('lookbehindRewrites', () => {
     });
 
     it('gives the same output on a tracker', () => {
-        const text = "<p>[skip: this]</p><details><div class='trk-body'>\n[ Present : Ann ]\n[Other: x]</div></details>[Present: outside]";
+        const text = "<p>[skip: this]</p><aside><div class='note-body'>\n[ Nearby : Ann ]\n[Other: x]</div></aside>[Nearby: outside]";
         const run = (findRegex: string) => runPipeline([script(findRegex, { replaceString: '<$1>' })], text, { user: 'U', char: 'C' }, { target: 'display', placement: 2, depth: 0, inputIsSaved: true }).output;
         const before = run(tracker);
         expect(before).toContain('<Ann>');
