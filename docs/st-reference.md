@@ -106,7 +106,7 @@ From `engine.js:419-445`, for each match:
 1. Message 0 only (not user, not system, not reasoning): `substituteParams` with the message's name as `{{char}}`, before the regex scripts (`script.js:1808-1815`). Other messages get no macro pass in display.
 2. The prompt bias prefix is stripped when `show_user_prompt_bias` is off; the default is on (`script.js:1829-1833`, `power-user.js:126`).
 3. `beforeRegex` extension hooks, the regex scripts with `isMarkdown: true`, then `afterRegex` hooks (`script.js:1857-1871`).
-4. `fixMarkdown(mes, true)` when `auto_fix_generated_markdown` is on; the default is on (`script.js:1874-1876`, `power-user.js:186`).
+4. `fixMarkdown(mes, true)` when `auto_fix_generated_markdown` is on (`script.js:1874-1876`). `power-user.js:186` says on, but a new user starts from `default/content/settings.json` (copied per `default/content/index.json:3`), which sets it off at line 134. So the effective default is off. The same file sets `"theme": "Dark Lite"` (line 128).
 5. `encode_tags`, off by default, would escape `<` and `>` (`script.js:1878-1882`, `power-user.js:302`).
 6. The first occurrence of the reasoning prefix and suffix is HTML-escaped (`script.js:1885-1893`).
 7. With `encode_tags` off, `"` inside tags is swapped for U+FFFE so the next step skips it (`script.js:1897-1901`).
@@ -143,5 +143,6 @@ A preset must be allowed. `getRegexedString` asks for `allowedOnly: true` (`engi
 
 - The `Saved` target is the "neither flag" pass. With `Input is already saved` off, `Display` and `Prompt` run that pass first, then their own scripts, as SillyTavern does when a message arrives and later renders it. The Saved pass ignores depth.
 - `{{random}}` is seeded per script, so runs repeat.
-- Macros other than `user`, `char`, `getvar`, `getglobalvar`, `random`, `trim`, `//`, `comment`, `space`, `newline`, and `noop` stay in place and are listed in the run result. That includes `{{setvar}}`, which SillyTavern would run.
-- Variable shorthand reads work. Shorthand writes such as `{{.x = 1}}` stay in place and are listed.
+- The variable macros from `public/scripts/macros/definitions/variable-macros.js` run, reads and writes, as do shorthand writes such as `{{.x = 1}}` (`MacroCstWalker.js:551-613`, `:656-800`). Writes go to a copy made for each run, so they last for that run only.
+- Other macros outside `user`, `char`, `random`, `trim`, `//`, `comment`, `space`, `newline`, and `noop` stay in place and are listed in the run result.
+- Display defaults come from `default/content/settings.json` first, then `power-user.js`.
