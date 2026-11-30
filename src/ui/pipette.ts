@@ -81,12 +81,14 @@ export interface MatchedRule {
     /** `::before` or `::after` when the rule styles a pseudo-element of the element. */
     pseudo: string | null;
     declarations: Declaration[];
+    /** A rule from SillyTavern's own stylesheet or the theme's custom CSS. */
+    sillyTavern?: boolean;
 }
 
 export interface StyledBy {
     /** The element's style attribute, when it has one. */
     inline: { declarations: Declaration[] } | null;
-    /** Matching rules from the message's style blocks, the most specific first. */
+    /** Matching rules from the message's style blocks and SillyTavern's stylesheets, the most specific first. */
     rules: MatchedRule[];
 }
 
@@ -117,16 +119,44 @@ function writtenDeclarations(rule: CSSStyleRule): Omit<Declaration, 'overridden'
 
 const PSEUDO_ELEMENT = /::?(before|after|marker|first-line|first-letter|placeholder|selection)$/i;
 
-/** Every rule in the frame's message style blocks that applies to `el`. */
+/** The longhand properties a declaration sets, read from the frame's CSSOM. Cached by declaration. */
+const longhandCache = new Map<string, string[]>();
+export function longhandsOf(doc: Document, property: string, value: string): string[] {
+    if (property.startsWith('--')) return [property];
+    const key = `${property}:${value}`;
+    let list = longhandCache.get(key);
+    if (!list) {
+        const probe = doc.createElement('div').style;
+        probe.setProperty(property, value);
+        list = Array.from({ length: probe.length }, (_, i) => probe.item(i));
+        // A value the browser rejects sets nothing. It still counts as its own property.
+        if (list.length === 0) list = [property];
+        if (longhandCache.size > 2000) longhandCache.clear();
+        longhandCache.set(key, list);
+    }
+    return list;
+}
+
+/** Stylesheets SillyTavern puts on the page: its own CSS, and the theme's custom CSS. */
+const SILLYTAVERN_SHEETS = 'style[data-sheet="1"], style#custom-style';
+
+/**
+ * Every rule in the frame's stylesheets that applies to `el`: the message's style blocks, and
+ * SillyTavern's own rules, marked `sillyTavern`.
+ */
 export function styledBy(el: Element): StyledBy {
     const doc = el.ownerDocument;
     const win = doc.defaultView;
     const rules: MatchedRule[] = [];
     let order = 0;
-    for (const style of doc.querySelectorAll<HTMLStyleElement>(`.mes style[${SOURCE_ATTRIBUTE}]`)) {
+    const sheets = [
+        ...Array.from(doc.querySelectorAll<HTMLStyleElement>(SILLYTAVERN_SHEETS)).map((style) => ({ style, st: true })),
+        ...Array.from(doc.querySelectorAll<HTMLStyleElement>(`.mes style[${SOURCE_ATTRIBUTE}]`)).map((style) => ({ style, st: false })),
+    ];
+    for (const { style, st } of sheets) {
         const sheet = style.sheet;
         if (!sheet) continue;
-        const source = parseSourceValue(style.getAttribute(SOURCE_ATTRIBUTE));
+        const source = st ? null : parseSourceValue(style.getAttribute(SOURCE_ATTRIBUTE));
         let ruleIndex = 0;
         const walk = (list: CSSRuleList, atRules: string[], active: boolean) => {
             for (const rule of Array.from(list)) {
@@ -159,6 +189,7 @@ export function styledBy(el: Element): StyledBy {
                             order,
                             pseudo: best.pseudo,
                             declarations: writtenDeclarations(rule).map((d) => ({ ...d, overridden: false })),
+                            ...(st ? { sillyTavern: true } : {}),
                         });
                     }
                 } else if (rule instanceof (win?.CSSMediaRule ?? CSSMediaRule)) {
@@ -182,27 +213,31 @@ export function styledBy(el: Element): StyledBy {
     const styleAttr = el.getAttribute('style');
     const inline = styleAttr ? { declarations: declarationsOf((el as HTMLElement).style).map((d) => ({ ...d, overridden: false })) } : null;
 
-    // The cascade among these rules and the inline style, per property and per target.
+    // The cascade among these rules and the inline style, per longhand and per target, so
+    // `border` and `border-color` are compared. A declaration is overridden when other
+    // declarations win every longhand it sets.
     rules.sort((a, b) => compareSpecificity(b.specificity, a.specificity) || b.order - a.order);
-    // Rank: !important, inline, then specificity and order. Compared item by item.
+    // Rank: !important, inline, then specificity, order, and place in the rule.
     const compareRank = (a: number[], b: number[]) => {
         for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i]! - b[i]!;
         return 0;
     };
     const winners = new Map<string, { rank: number[]; decl: Declaration }>();
     const consider = (decl: Declaration, rank: number[], pseudo: string | null) => {
-        const key = `${pseudo ?? ''}|${decl.property}`;
-        const current = winners.get(key);
-        if (!current || compareRank(rank, current.rank) > 0) {
-            if (current) current.decl.overridden = true;
-            winners.set(key, { rank, decl });
-        } else decl.overridden = true;
+        for (const longhand of longhandsOf(doc, decl.property, decl.value)) {
+            const key = `${pseudo ?? ''}|${longhand}`;
+            const current = winners.get(key);
+            if (!current || compareRank(rank, current.rank) > 0) winners.set(key, { rank, decl });
+        }
     };
-    for (const d of inline?.declarations ?? []) consider(d, [d.important ? 1 : 0, 1, 0, 0, 0, 0], null);
+    (inline?.declarations ?? []).forEach((d, i) => consider(d, [d.important ? 1 : 0, 1, 0, 0, 0, 0, i], null));
     for (const rule of rules) {
         const [a, b, c] = rule.specificity;
-        for (const d of rule.declarations) consider(d, [d.important ? 1 : 0, 0, a, b, c, rule.order], rule.pseudo);
+        rule.declarations.forEach((d, i) => consider(d, [d.important ? 1 : 0, 0, a, b, c, rule.order, i], rule.pseudo));
     }
+    const winning = new Set([...winners.values()].map((w) => w.decl));
+    for (const d of inline?.declarations ?? []) d.overridden = !winning.has(d);
+    for (const rule of rules) for (const d of rule.declarations) d.overridden = !winning.has(d);
     return { inline, rules };
 }
 

@@ -49,6 +49,8 @@ export function ElementPanel(props: ElementPanelProps) {
     const { el, runEntries, entries, runInput, results } = props;
     const source = sourceOf(el);
     const styled = useMemo(() => styledBy(el), [el]);
+    const messageRules = styled.rules.filter((r) => !r.sillyTavern);
+    const stRules = styled.rules.filter((r) => r.sillyTavern);
     const text = sampleText(el);
 
     // Knobs come from the script as it ran, since the frame's positions point into that text.
@@ -162,7 +164,7 @@ export function ElementPanel(props: ElementPanelProps) {
                         )}
                     </li>
                 )}
-                {styled.rules.map((rule, i) => {
+                {messageRules.map((rule, i) => {
                     const view = rule.source?.script != null && rule.source.tpl != null ? knobView(rule.source.script, (ks) => ruleKnobs(ks, rule.source!.tpl!, rule)) : null;
                     const overridden = new Set(rule.declarations.filter((d) => d.overridden).map((d) => d.property));
                     const scriptEntry = rule.source?.script != null ? runEntries[rule.source.script] : undefined;
@@ -192,7 +194,34 @@ export function ElementPanel(props: ElementPanelProps) {
                         </li>
                     );
                 })}
-                {!styled.inline && styled.rules.length === 0 && <li className="hint">No style attribute, and no rule from the message's style blocks.</li>}
+                {!styled.inline && messageRules.length === 0 && <li className="hint">No style attribute, and no rule from the message's style blocks.</li>}
+                {stRules.length > 0 && (
+                    <li className="styled-st">
+                        <details data-testid="sillytavern-styles">
+                            <summary>SillyTavern styles ({stRules.length})</summary>
+                            <ul className="styled-by">
+                                {stRules.map((rule, i) => (
+                                    <li key={i} className="styled-rule" data-testid="st-rule">
+                                        <div className="styled-head">
+                                            {rule.atRules.length > 0 && <span className="hint">{rule.atRules.join(' › ')} › </span>}
+                                            <code>{rule.selectorText}</code>
+                                        </div>
+                                        <ul className="knob-list">
+                                            {rule.declarations.map((d) => (
+                                                <li key={d.property} className={`knob-row${d.overridden ? ' overridden' : ''}`}>
+                                                    <span className="knob-property">{d.property}</span>
+                                                    <span className="knob-controls">
+                                                        <code>{d.value}</code>
+                                                    </span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </li>
+                                ))}
+                            </ul>
+                        </details>
+                    </li>
+                )}
             </ul>
 
             {text && (
