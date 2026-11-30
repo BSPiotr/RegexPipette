@@ -31,11 +31,17 @@ export function ExportMenu({ options, onPick }: { options: ExportOption[]; onPic
         const close = (e: Event) => {
             if (!root.current?.contains(e.target as Node)) setAt(null);
         };
+        // Only a scroll that moves the button closes the menu. Other fields scroll on their
+        // own, such as the replace string after a knob edit.
+        const scrolled = (e: Event) => {
+            const target = e.target as Node | null;
+            if (target === document || (target && button.current && target.contains(button.current))) setAt(null);
+        };
         window.addEventListener('pointerdown', close);
-        window.addEventListener('scroll', close, true);
+        window.addEventListener('scroll', scrolled, true);
         return () => {
             window.removeEventListener('pointerdown', close);
-            window.removeEventListener('scroll', close, true);
+            window.removeEventListener('scroll', scrolled, true);
         };
     }, [open]);
     return (
