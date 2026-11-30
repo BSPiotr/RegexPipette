@@ -321,7 +321,8 @@ function captureGlobals(preset: ReturnType<typeof st.parsePreset>, settings: Cap
 }
 
 /** Renders the capture's message the way the app's Display target does. */
-export function renderForCapture(settings: ResolvedSettings, seed: number | string = 0): RenderedCapture {
+/** With `inspect`, the run tracks sources and the HTML is the inspect render. */
+export function renderForCapture(settings: ResolvedSettings, seed: number | string = 0, inspect = false): RenderedCapture {
     const { presetFile, chatFile, messageIndex } = settings;
     const preset = st.parsePreset(readFileSync(presetFile, 'utf8'));
     const chat = st.parseChat(readFileSync(chatFile, 'utf8'));
@@ -339,6 +340,7 @@ export function renderForCapture(settings: ResolvedSettings, seed: number | stri
         ...options,
         placement: st.displayPlacement(message),
         isFirstMessage: message.index === 0,
+        trackSources: inspect,
     });
     const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://localhost/' });
     const sanitizer = createSanitizer(dom.window as unknown as Window & typeof globalThis, {
@@ -346,11 +348,15 @@ export function renderForCapture(settings: ResolvedSettings, seed: number | stri
         baseUrl: DEFAULT_BASE_URL,
     });
     const formatter = createFormatter(sanitizer);
-    const html = formatter.afterRegex(result.output, {
-        name: message.name,
-        isUser: message.isUser,
-        isSystem: message.isSystem,
-    });
+    const html = formatter.afterRegex(
+        result.output,
+        {
+            name: message.name,
+            isUser: message.isUser,
+            isSystem: message.isSystem,
+        },
+        inspect ? result.sourceMap : undefined,
+    );
     // Reasoning: messageFormatting(reasoning, '', false, false, mesId, {}, true), reasoning.js:585.
     const reasoning = st.reasoningForDisplay(message);
     let reasoningHtml = '';
@@ -359,9 +365,13 @@ export function renderForCapture(settings: ResolvedSettings, seed: number | stri
             preset.scripts,
             reasoning.text,
             { ...context, characterOverride: '' },
-            { ...options, placement: Placement.REASONING },
+            { ...options, placement: Placement.REASONING, trackSources: inspect },
         );
-        reasoningHtml = formatter.afterRegex(reasoningRun.output, { name: '', isUser: false, isSystem: false, isReasoning: true });
+        reasoningHtml = formatter.afterRegex(
+            reasoningRun.output,
+            { name: '', isUser: false, isSystem: false, isReasoning: true },
+            inspect ? reasoningRun.sourceMap : undefined,
+        );
     }
     return {
         presetFile,

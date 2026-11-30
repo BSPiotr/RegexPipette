@@ -8,6 +8,8 @@
 import type showdown from 'showdown';
 import { createMarkdownConverter, fixMarkdown, wrapQuotes } from './markdown.ts';
 import type { Sanitizer } from './purify.ts';
+import type { SourceSpan } from '../core/index.ts';
+import { markSources, SOURCE_ATTRIBUTE } from './inspect.ts';
 import { decodeStyleTags, encodeStyleTags } from './style-tags.ts';
 
 /** script.js:407 */
@@ -85,9 +87,11 @@ export function isSystemForDisplay(info: Pick<FormatMessageInfo, 'name' | 'isSys
 export interface Formatter {
     /**
      * Runs the steps after the regex scripts on `mes`, the text the scripts returned.
-     * Returns HTML ready for the `.mes_text` element.
+     * Returns HTML ready for the `.mes_text` element. With `sources`, the source map of `mes`,
+     * this is the inspect render: start tags carry `data-rp-src`. Without it, the HTML never
+     * has that attribute.
      */
-    afterRegex(mes: string, info: FormatMessageInfo): string;
+    afterRegex(mes: string, info: FormatMessageInfo, sources?: readonly SourceSpan[]): string;
     settings: DisplaySettings;
 }
 
@@ -96,10 +100,14 @@ export function createFormatter(sanitizer: Sanitizer, settings: Partial<DisplayS
     const converter: showdown.Converter = createMarkdownConverter(resolved.markdownEscapeStrings);
     return {
         settings: resolved,
-        afterRegex(input, info) {
+        afterRegex(input, info, sources) {
             let mes = input;
             if (!mes) return '';
             const isSystem = isSystemForDisplay(info);
+            // With encode_tags on, tags show as text, so there is nothing to mark.
+            const inspect = !!sources && !(resolved.encodeTags && !isSystem);
+            let styles: string[] | null = null;
+            if (inspect) ({ text: mes, styles } = markSources(mes, sources));
             const { name: chName, isUser } = info;
             const power = resolved;
 
@@ -145,11 +153,14 @@ export function createFormatter(sanitizer: Sanitizer, settings: Partial<DisplayS
 
             // script.js:1969-1971
             mes = encodeStyleTags(mes);
-            mes = sanitizer.sanitize(mes);
+            mes = sanitizer.sanitize(mes, inspect ? {} : { FORBID_ATTR: [SOURCE_ATTRIBUTE] });
+            // Style sources go on in order, when the blocks line up with the ones marked.
+            const styleSources = styles && styles.length === (mes.match(/<custom-style>/g)?.length ?? 0) ? styles : null;
             mes = decodeStyleTags(mes, {
                 prefix: '.mes_text ',
                 mediaAllowed: sanitizer.settings.mediaAllowed,
                 baseUrl: sanitizer.settings.baseUrl,
+                ...(styleSources ? { styleAttributes: (i: number) => ` ${SOURCE_ATTRIBUTE}="${styleSources[i]}"` } : {}),
             });
             return mes;
         },

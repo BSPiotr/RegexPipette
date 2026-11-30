@@ -13,6 +13,7 @@ export {
     type FormatMessageInfo,
     type Formatter,
 } from './format.ts';
+export { markSources, parseSourceValue, sourceValue, SOURCE_ATTRIBUTE, type MarkedText, type ParsedSource } from './inspect.ts';
 export { createMarkdownConverter, fixMarkdown, wrapQuotes } from './markdown.ts';
 export { decodeStyleTags, encodeStyleTags, sanitizeSelector } from './style-tags.ts';
 export { hasExternalCssReference, isExternalUrl } from './external-media.ts';

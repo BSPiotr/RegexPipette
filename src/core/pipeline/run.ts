@@ -16,6 +16,7 @@ import {
 } from './macros/env.ts';
 import { createRandom } from './random.ts';
 import { runRegexScript, type MatchInfo } from './run-script.ts';
+import { buildSourceMap, type SourceEdit, type SourceSpan } from './sources.ts';
 
 export type ScriptStatus = 'ran' | 'skipped' | 'error' | 'timed out';
 
@@ -53,6 +54,8 @@ export interface ScriptResult {
     unsetGlobalVariables: string[];
     /** All variables after this script, when the script changed any of them. */
     variables?: VariableSnapshot;
+    /** What each match wrote, when the run tracks sources and the script matched. */
+    edits?: SourceEdit[];
 }
 
 export interface VariableSnapshot {
@@ -105,6 +108,11 @@ export interface PipelineOptions {
     /** Seed for {{random}}. */
     seed?: string | number;
     /**
+     * Record which script wrote each part of the output, as `sourceMap`. The text is the
+     * same with or without it.
+     */
+    trackSources?: boolean;
+    /**
      * The message is the chat's first message, from the character. In Display, SillyTavern
      * replaces macros in it before the regex scripts, with `{{char}}` set to the message's name.
      */
@@ -129,6 +137,8 @@ export interface PipelineResult {
     output: string;
     /** The text after the first-message macro pass, when it ran. The scripts start from it. */
     macroPassOutput?: string;
+    /** Which script wrote each part of `output`, when the run tracks sources. */
+    sourceMap?: SourceSpan[];
     /** All variables at the end of the run, including writes made during it. */
     variables: VariableSnapshot;
     /** One result per script, in the order the scripts ran. */
@@ -300,6 +310,8 @@ export function runPipeline(
 
     let text = input;
     let step = 0;
+    /** The step before which the macro pass ran, and its output length, for the source map. */
+    let macroReset: { step: number; length: number } | undefined;
 
     const runMacroPass = () => {
         activeReport.current = totals;
@@ -307,6 +319,7 @@ export function runPipeline(
         const env = makeEnvs(context, stores, totals, createRandom(`${seed}|first message`)).trim;
         text = evaluateMacros(text, env);
         macroPassOutput = text;
+        macroReset = { step, length: text.length };
     };
 
     // Reuse cached results for every step that runs before script fromIndex.
@@ -320,6 +333,8 @@ export function runPipeline(
             const { index, pass } = order[step]!;
             const cached = cache[step];
             if (!canUseCache(cached, index, pass) || cached.input !== text) break;
+            // A result from a run without source tracking has no edits to replay.
+            if (options.trackSources && cached.status === 'ran' && cached.matchCount > 0 && !cached.edits) break;
             results.push(cached);
             mergeReport(totals, cached);
             if (cached.variables) restore(stores, cached.variables);
@@ -365,7 +380,8 @@ export function runPipeline(
             const t0 = now();
             try {
                 const onMatch = options.onMatch;
-                const out = runRegexScript(script, text, envs, onMatch ? (m) => onMatch(index, m) : undefined);
+                const edits: SourceEdit[] | null = options.trackSources ? [] : null;
+                const out = runRegexScript(script, text, envs, onMatch ? (m) => onMatch(index, m) : undefined, edits ? (e) => edits.push(e) : undefined);
                 result = {
                     ...base,
                     status: out.error ? 'error' : 'ran',
@@ -373,6 +389,7 @@ export function runPipeline(
                     output: out.error ? text : out.output,
                     regexSource: out.regexSource,
                     ...(out.error ? { error: out.error } : {}),
+                    ...(edits && edits.length && !out.error ? { edits } : {}),
                 };
             } catch (error) {
                 result = { ...base, status: 'error', error: error instanceof Error ? error.message : String(error) };
@@ -392,10 +409,19 @@ export function runPipeline(
     }
     if (macroStep === order.length && macroPassOutput === undefined) runMacroPass();
 
+    const sourceMap = options.trackSources
+        ? buildSourceMap(
+              input.length,
+              results.map((r) => ({ script: r.index, inputLength: r.input.length, edits: r.edits })),
+              macroReset,
+          )
+        : undefined;
+
     return {
         input,
         output: text,
         ...(macroPassOutput !== undefined ? { macroPassOutput } : {}),
+        ...(sourceMap ? { sourceMap } : {}),
         variables: snapshot(stores),
         results,
         totalMs: now() - start,

@@ -16,6 +16,8 @@ export type {
     SkipReason,
     Pass,
 } from './pipeline/run.ts';
+export { applyEdits, buildSourceMap, FROM_MESSAGE, spanAt, spanIndexAt } from './pipeline/sources.ts';
+export type { EditPiece, SourceEdit, SourceSpan } from './pipeline/sources.ts';
 export { evaluateMacros } from './pipeline/macros/engine.ts';
 export { scanMacroCount, scanSuiteVariables, scanUnknownMacros, scanVariableReads, scanVariableSetters } from './pipeline/macros/scan.ts';
 export { findDependency, inspectScript, probeScript, probeScripts } from './pipeline/inspect.ts';

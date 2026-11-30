@@ -18,6 +18,8 @@ export interface DecodeStyleOptions {
     mediaAllowed: boolean;
     /** Base URL for the external media check. */
     baseUrl: string;
+    /** Attributes for the nth `<style>` written, such as ` data-rp-src="s1.0"`. Regex Pipette's inspect render only. */
+    styleAttributes?: (index: number) => string;
 }
 
 interface RuleLike {
@@ -55,7 +57,8 @@ export function sanitizeSelector(selector: string): string {
 }
 
 /** decodeStyleTags, chats.js:641 */
-export function decodeStyleTags(text: string, { prefix, mediaAllowed, baseUrl }: DecodeStyleOptions): string {
+export function decodeStyleTags(text: string, { prefix, mediaAllowed, baseUrl, styleAttributes }: DecodeStyleOptions): string {
+    let styleIndex = 0;
     const styleDecodeRegex = /<custom-style>(.+?)<\/custom-style>/gms;
 
     function sanitizeRule(rule: RuleLike): void {
@@ -87,7 +90,7 @@ export function decodeStyleTags(text: string, { prefix, mediaAllowed, baseUrl }:
             const sheet = ast?.stylesheet;
             if (sheet) sanitizeRuleSet(sheet as unknown as RuleLike);
             const styleText = css.stringify(ast).replace(/<\//g, '<\\/');
-            return `<style>${styleText}</style>`;
+            return `<style${styleAttributes?.(styleIndex++) ?? ''}>${styleText}</style>`;
         } catch (error) {
             return `CSS ERROR: ${error}`;
         }
