@@ -15,7 +15,7 @@ import {
     type VariableValue,
 } from './macros/env.ts';
 import { createRandom } from './random.ts';
-import { runRegexScript } from './run-script.ts';
+import { runRegexScript, type MatchInfo } from './run-script.ts';
 
 export type ScriptStatus = 'ran' | 'skipped' | 'error' | 'timed out';
 
@@ -116,6 +116,8 @@ export interface PipelineOptions {
     onScriptStart?: (index: number) => void;
     /** Called after each new script result is ready. Not called for results taken from `resume`. */
     onScriptResult?: (result: ScriptResult) => void;
+    /** Called for each match of each script that runs. Used to list matches. */
+    onMatch?: (index: number, match: MatchInfo) => void;
     /** Called once with the number of results taken from `resume`. */
     onCacheReused?: (count: number) => void;
     /** Clock for durations, in milliseconds. */
@@ -362,7 +364,8 @@ export function runPipeline(
             const envs = makeEnvs(context, stores, report, createRandom(`${seed}|${index}`));
             const t0 = now();
             try {
-                const out = runRegexScript(script, text, envs);
+                const onMatch = options.onMatch;
+                const out = runRegexScript(script, text, envs, onMatch ? (m) => onMatch(index, m) : undefined);
                 result = {
                     ...base,
                     status: out.error ? 'error' : 'ran',

@@ -16,7 +16,9 @@ export type {
     Pass,
 } from './pipeline/run.ts';
 export { evaluateMacros } from './pipeline/macros/engine.ts';
-export { scanSuiteVariables, scanVariableReads, scanVariableSetters } from './pipeline/macros/scan.ts';
+export { scanSuiteVariables, scanUnknownMacros, scanVariableReads, scanVariableSetters } from './pipeline/macros/scan.ts';
+export { findDependency, inspectScript, probeScript } from './pipeline/inspect.ts';
+export type { DependencyResult, InspectResult, MatchInfo, SingleScriptOptions } from './pipeline/inspect.ts';
 export type { ScannedVariable, VariableRead, VariableSetter } from './pipeline/macros/scan.ts';
 export type { VariableSnapshot } from './pipeline/run.ts';
 export { SUPPORTED_MACROS } from './pipeline/macros/registry.ts';

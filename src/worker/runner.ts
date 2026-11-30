@@ -1,8 +1,8 @@
 // Runs one pipeline request inside a worker and reports progress after each script.
 
-import { evaluateMacros, runPipeline } from '../core/index.ts';
+import { evaluateMacros, findDependency, inspectScript, probeScript, runPipeline } from '../core/index.ts';
 import { createMacroReport, createVariableStore } from '../core/pipeline/macros/env.ts';
-import { compactResult, type RunRequest, type WorkerMessage } from './protocol.ts';
+import { compactResult, type RunRequest, type TaskRequest, type WorkerMessage, type WorkerRequest } from './protocol.ts';
 
 /**
  * Builds the macro parser once at worker startup, so its setup time isn't charged to the
@@ -33,4 +33,28 @@ export function handleRequest(request: RunRequest, post: (message: WorkerMessage
     } catch (error) {
         post({ type: 'error', message: error instanceof Error ? error.message : String(error) });
     }
+}
+
+export function handleTask({ task }: TaskRequest, post: (message: WorkerMessage) => void): void {
+    try {
+        switch (task.kind) {
+            case 'probe':
+                post({ type: 'taskDone', value: probeScript(task.script, task.input, task.context, task.options) });
+                break;
+            case 'inspect':
+                post({ type: 'taskDone', value: inspectScript(task.script, task.input, task.context, task.options, task.limit) });
+                break;
+            case 'dependsOn':
+                post({ type: 'taskDone', value: findDependency(task.script, task.inputs, task.current, task.context, task.options) });
+                break;
+        }
+    } catch (error) {
+        post({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+    }
+}
+
+/** Handles any request a worker receives. */
+export function handleMessage(request: WorkerRequest, post: (message: WorkerMessage) => void): void {
+    if (request?.type === 'run') handleRequest(request, post);
+    else if (request?.type === 'task') handleTask(request, post);
 }

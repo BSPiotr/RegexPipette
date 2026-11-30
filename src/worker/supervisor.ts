@@ -10,13 +10,14 @@ import {
     type RunRequest,
     type WorkerMessage,
     type WorkerPipelineOptions,
+    type WorkerRequest,
 } from './protocol.ts';
 
 export const DEFAULT_TIME_LIMIT_MS = 1000;
 
 /** The parts of a worker the supervisor needs. Browser and Node workers both fit. */
 export interface WorkerHandle {
-    post(request: RunRequest): void;
+    post(request: WorkerRequest): void;
     onMessage(listener: (message: WorkerMessage) => void): void;
     onError(listener: (error: unknown) => void): void;
     terminate(): void;

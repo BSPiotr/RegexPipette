@@ -5,13 +5,27 @@
 // starts in the background.
 
 import type { PipelineContext, RegexScript, ScriptResult } from '../core/index.ts';
-import { expandResult, type RunRequest, type WorkerMessage, type WorkerPipelineOptions } from './protocol.ts';
+import {
+    expandResult,
+    type RunRequest,
+    type TaskSpec,
+    type TaskValues,
+    type WorkerMessage,
+    type WorkerPipelineOptions,
+} from './protocol.ts';
 import { DEFAULT_TIME_LIMIT_MS, type SupervisedResult, type WorkerFactory, type WorkerHandle } from './supervisor.ts';
 
 export class RunCancelledError extends Error {
     override name = 'RunCancelledError';
     constructor() {
         super('A newer run replaced this one.');
+    }
+}
+
+export class TaskTimeoutError extends Error {
+    override name = 'TaskTimeoutError';
+    constructor(ms: number) {
+        super(`The script hit the ${ms} ms time limit.`);
     }
 }
 
@@ -173,6 +187,63 @@ export class PipelineWorkerPool {
                 timedOut.push(outcome.index);
                 resume = { fromIndex: outcome.index, results };
             }
+        } finally {
+            if (this.current === token) this.current = null;
+        }
+    }
+
+    /**
+     * Runs one task, such as a single script on one input. A newer run or task on this pool
+     * cancels it. Rejects with TaskTimeoutError after `timeoutMs`.
+     */
+    async task<K extends TaskSpec['kind']>(task: Extract<TaskSpec, { kind: K }>, timeoutMs = this.timeLimitMs): Promise<TaskValues[K]> {
+        this.current?.cancel();
+        let cancelled = false;
+        let cancelAttempt: (() => void) | null = null;
+        const token = {
+            cancel: () => {
+                cancelled = true;
+                cancelAttempt?.();
+            },
+        };
+        this.current = token;
+        try {
+            const worker = this.active;
+            await worker.ready;
+            if (cancelled) throw new RunCancelledError();
+            return await new Promise<TaskValues[K]>((resolve, reject) => {
+                const finish = () => {
+                    clearTimeout(timer);
+                    worker.listener = null;
+                    worker.failed = null;
+                    cancelAttempt = null;
+                };
+                const timer = setTimeout(() => {
+                    finish();
+                    this.replaceActive();
+                    reject(new TaskTimeoutError(timeoutMs));
+                }, timeoutMs);
+                cancelAttempt = () => {
+                    finish();
+                    this.replaceActive();
+                    reject(new RunCancelledError());
+                };
+                worker.failed = (error) => {
+                    finish();
+                    this.replaceActive();
+                    reject(error instanceof Error ? error : new Error(String(error)));
+                };
+                worker.listener = (message) => {
+                    if (message.type === 'taskDone') {
+                        finish();
+                        resolve(message.value as TaskValues[K]);
+                    } else if (message.type === 'error') {
+                        finish();
+                        reject(new Error(message.message));
+                    }
+                };
+                worker.handle.post({ type: 'task', task });
+            });
         } finally {
             if (this.current === token) this.current = null;
         }

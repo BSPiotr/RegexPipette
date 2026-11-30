@@ -46,6 +46,17 @@ export interface ScriptEnvs {
     trim: MacroEnv;
 }
 
+/** One match, as the Matches tab shows it. */
+export interface MatchInfo {
+    /** Position of the match in the input. */
+    offset: number;
+    text: string;
+    /** Numbered groups as `$1`, `$2`, then named groups as `$<name>`. Unmatched groups are undefined. */
+    groups: { name: string; value: string | undefined }[];
+    /** What the match was replaced with. */
+    replacement: string;
+}
+
 export interface ScriptRunOutput {
     output: string;
     matchCount: number;
@@ -88,7 +99,12 @@ function filterString(rawString: unknown, trimStrings: string[], env: MacroEnv):
  * runRegexScript, engine.js:391. The caller checks `disabled`, `findRegex`, and empty input,
  * since those are reported as skip reasons.
  */
-export function runRegexScript(script: RegexScript, rawString: string, envs: ScriptEnvs): ScriptRunOutput {
+export function runRegexScript(
+    script: RegexScript,
+    rawString: string,
+    envs: ScriptEnvs,
+    onMatch?: (match: MatchInfo) => void,
+): ScriptRunOutput {
     const regexString = getRegexString(script, envs.base);
     const findRegex = regexFromString(regexString);
     if (!findRegex) {
@@ -119,8 +135,24 @@ export function runRegexScript(script: RegexScript, rawString: string, envs: Scr
                 return filterString(match, script.trimStrings, envs.trim) as string;
             },
         );
-        return substitute(replaceWithGroups, envs.base);
+        const replacement = substitute(replaceWithGroups, envs.base);
+        if (onMatch) onMatch(describeMatch(args, replacement));
+        return replacement;
     });
 
     return { output, matchCount, regexSource: regexString };
+}
+
+/** Reads a String.replace callback's arguments: match, groups, offset, input, named groups. */
+function describeMatch(args: unknown[], replacement: string): MatchInfo {
+    const named = typeof args[args.length - 1] === 'object' ? (args[args.length - 1] as Record<string, unknown> | undefined) : undefined;
+    const numbered = args.length - (named ? 4 : 3);
+    const groups: MatchInfo['groups'] = [];
+    for (let i = 1; i <= numbered; i++) {
+        groups.push({ name: `$${i}`, value: args[i] === undefined ? undefined : String(args[i]) });
+    }
+    for (const [name, value] of Object.entries(named ?? {})) {
+        groups.push({ name: `$<${name}>`, value: value === undefined ? undefined : String(value) });
+    }
+    return { offset: Number(args[numbered + 1]), text: String(args[0]), groups, replacement };
 }

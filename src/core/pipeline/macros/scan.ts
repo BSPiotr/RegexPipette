@@ -3,6 +3,7 @@
 
 import type { CstNode, IToken } from 'chevrotain';
 import { parseMacroDocument } from './parser.ts';
+import { hasMacro } from './registry.ts';
 import { extractMacroInfo, getArgumentLocation, getMacroRange } from './walker.ts';
 
 export interface VariableSetter {
@@ -158,4 +159,24 @@ export function scanSuiteVariables(
         }
     });
     return [...found.values()].sort((a, b) => a.scope.localeCompare(b.scope) || a.name.localeCompare(b.name));
+}
+
+/**
+ * Names of the macros in the text that the engine doesn't support, in text order without
+ * repeats. The engine leaves these in place. Variable shorthand and closing tags don't count.
+ */
+export function scanUnknownMacros(text: string): string[] {
+    if (!text || !text.includes('{{')) return [];
+    const { cst } = parseMacroDocument(text);
+    if (!cst) return [];
+    const macros: CstNode[] = [];
+    collectMacros(cst, macros);
+    const out: string[] = [];
+    for (const node of macros) {
+        if (node.children.variableExpr) continue;
+        const info = extractMacroInfo(node);
+        if (!info || info.isClosing || !info.name) continue;
+        if (!hasMacro(info.name) && !out.includes(info.name)) out.push(info.name);
+    }
+    return out;
 }

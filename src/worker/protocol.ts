@@ -2,10 +2,19 @@
 // Script results leave out text the supervisor already has, since outputs can be hundreds
 // of kilobytes and every step would otherwise copy them twice.
 
-import type { PipelineContext, PipelineOptions, PipelineResult, RegexScript, ScriptResult } from '../core/index.ts';
+import type {
+    DependencyResult,
+    InspectResult,
+    PipelineContext,
+    PipelineOptions,
+    PipelineResult,
+    RegexScript,
+    ScriptResult,
+    SingleScriptOptions,
+} from '../core/index.ts';
 
 /** Pipeline options that can cross a worker boundary (no callbacks). */
-export type WorkerPipelineOptions = Omit<PipelineOptions, 'onScriptStart' | 'onScriptResult' | 'onCacheReused' | 'now'>;
+export type WorkerPipelineOptions = Omit<PipelineOptions, 'onScriptStart' | 'onScriptResult' | 'onCacheReused' | 'onMatch' | 'now'>;
 
 export interface RunRequest {
     type: 'run';
@@ -14,6 +23,32 @@ export interface RunRequest {
     context: PipelineContext;
     options: WorkerPipelineOptions;
 }
+
+/** One script run alone, for the editor and for drag previews. */
+export type TaskSpec =
+    | { kind: 'probe'; script: RegexScript; input: string; context: PipelineContext; options: SingleScriptOptions }
+    | { kind: 'inspect'; script: RegexScript; input: string; context: PipelineContext; options: SingleScriptOptions; limit?: number }
+    | {
+          kind: 'dependsOn';
+          script: RegexScript;
+          inputs: string[];
+          current: string;
+          context: PipelineContext;
+          options: SingleScriptOptions;
+      };
+
+export interface TaskValues {
+    probe: ScriptResult;
+    inspect: InspectResult;
+    dependsOn: DependencyResult;
+}
+
+export interface TaskRequest {
+    type: 'task';
+    task: TaskSpec;
+}
+
+export type WorkerRequest = RunRequest | TaskRequest;
 
 /** A script result without its input, and without its output when the text didn't change. */
 export type CompactResult = Omit<ScriptResult, 'input' | 'output'> & { output?: string };
@@ -26,6 +61,7 @@ export type WorkerMessage =
     | { type: 'start'; index: number }
     | { type: 'result'; result: CompactResult }
     | { type: 'done'; summary: PipelineSummary }
+    | { type: 'taskDone'; value: TaskValues[keyof TaskValues] }
     | { type: 'error'; message: string };
 
 export function compactResult(result: ScriptResult): CompactResult {
