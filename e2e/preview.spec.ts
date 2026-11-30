@@ -81,6 +81,7 @@ test.describe('Bride on the Flux chat', () => {
 
     test('9. a rerun updates the preview within 300 ms', async ({ page }) => {
         await loadBride(page);
+        await page.getByRole('tab', { name: 'Variables' }).click();
         const before = await renderedRun(page);
         // Time it inside the page, from the input event to the end of the frame render, so the
         // test's own polling doesn't count.

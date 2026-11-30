@@ -23,6 +23,9 @@ export const publicFile = (name: string) => join(PUBLIC_DIR, name);
 
 /** Opens the app on an empty session. */
 export async function freshApp(page: Page): Promise<void> {
+    // The app asks before the tab closes with changes that aren't exported. Reloads in the
+    // tests leave the page on purpose.
+    page.on('dialog', (dialog) => void (dialog.type() === 'beforeunload' ? dialog.accept() : dialog.dismiss()));
     await page.goto('/');
     await page.getByRole('button', { name: 'Clear session' }).click();
     await page.reload();
@@ -78,8 +81,14 @@ export async function revealRow(page: Page, name: string): Promise<Locator> {
     await list.evaluate((el) => (el.scrollTop = 0));
     for (let i = 0; i < 200; i++) {
         if ((await row.count()) > 0) {
-            await row.scrollIntoViewIfNeeded();
-            return row;
+            // The row can re-render while the list settles, so try again on a detached element.
+            try {
+                await row.scrollIntoViewIfNeeded({ timeout: 2000 });
+                return row;
+            } catch {
+                await page.waitForTimeout(100);
+                continue;
+            }
         }
         const done = await list.evaluate((el) => {
             const before = el.scrollTop;
