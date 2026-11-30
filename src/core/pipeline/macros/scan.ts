@@ -1,0 +1,74 @@
+// Finds variable setters in prompt text without running them.
+// Uses the ported macro parser, so the arguments split the same way SillyTavern splits them.
+
+import type { CstNode, IToken } from 'chevrotain';
+import { parseMacroDocument } from './parser.ts';
+import { extractMacroInfo, getArgumentLocation, getMacroRange } from './walker.ts';
+
+export interface VariableSetter {
+    scope: 'local' | 'global';
+    name: string;
+    /** The value as written, with any nested macros left unresolved. */
+    value: string;
+    /** Offset of the macro in the scanned text. */
+    offset: number;
+}
+
+const SETTERS: Record<string, 'local' | 'global'> = { setvar: 'local', setglobalvar: 'global' };
+
+function argumentNodes(macroNode: CstNode): CstNode[] {
+    const body = (macroNode.children.macroBody?.[0] as CstNode | undefined)?.children;
+    const args = (body?.arguments?.[0] as CstNode | undefined)?.children;
+    return (args?.argument ?? []) as CstNode[];
+}
+
+/** Collects macro nodes at every nesting level, in text order. */
+function collectMacros(node: CstNode, out: CstNode[]): void {
+    for (const elements of Object.values(node.children)) {
+        for (const element of elements ?? []) {
+            if ('children' in element) {
+                if (element.name === 'macro') out.push(element);
+                collectMacros(element, out);
+            }
+        }
+    }
+}
+
+export function scanVariableSetters(text: string): VariableSetter[] {
+    const { cst } = parseMacroDocument(text);
+    if (!cst) return [];
+    const macros: CstNode[] = [];
+    collectMacros(cst, macros);
+    macros.sort((a, b) => getMacroRange(a).startOffset - getMacroRange(b).startOffset);
+
+    const out: VariableSetter[] = [];
+    for (let i = 0; i < macros.length; i++) {
+        const node = macros[i]!;
+        const end = node.children['Macro.End']?.[0] as IToken | undefined;
+        if (!end || end.isInsertedInRecovery) continue;
+        const info = extractMacroInfo(node);
+        if (!info || info.isClosing) continue;
+        const scope = SETTERS[info.name.toLowerCase()];
+        if (!scope) continue;
+
+        const rawArgs = argumentNodes(node).map((arg) => {
+            const loc = getArgumentLocation(arg);
+            return loc ? text.slice(loc.startOffset, loc.endOffset + 1) : '';
+        });
+        const name = rawArgs[0]?.trim() ?? '';
+        if (!name) continue;
+
+        let value: string | undefined = rawArgs.length >= 2 ? rawArgs.slice(1).join('::') : undefined;
+        if (value === undefined) {
+            // Scoped form: {{setvar::name}}value{{/setvar}}
+            const closing = macros.slice(i + 1).find((m) => {
+                const mi = extractMacroInfo(m);
+                return mi?.isClosing && mi.name.toLowerCase() === info.name.toLowerCase();
+            });
+            if (!closing) continue;
+            value = text.slice(info.endOffset + 1, getMacroRange(closing).startOffset).trim();
+        }
+        out.push({ scope, name, value, offset: info.startOffset });
+    }
+    return out;
+}
