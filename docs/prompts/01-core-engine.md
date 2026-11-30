@@ -1,6 +1,6 @@
 # Phase 1: core engine
 
-Read `CLAUDE.md` and `docs/style-guide.md` first. This phase builds the engine, the file formats, and a CLI. The UI stays a placeholder page.
+Read `CLAUDE.md` and `docs/readme-style-guide.md` first. This phase builds the engine, the file formats, and a CLI. The UI stays a placeholder page.
 
 The example files are in `examples/private/`.
 

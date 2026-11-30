@@ -94,6 +94,7 @@ Phase 1 tests check the regex output. This step compares the rendered result wit
   4. Save it in `examples/private/captures/` as `<preset>__<chat>__<message index>.html`.
   5. Note the theme in use.
 - Add a test that renders the same preset, chat and message, then compares the result with each capture. Normalize whitespace and attribute order first. On a mismatch, write a diff file next to the capture. The test skips when no captures exist.
+- A capture can be the whole `.mes` element. In that case, compare its `.mes_text` element.
 
 ## 6. Tests
 

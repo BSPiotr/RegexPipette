@@ -16,7 +16,7 @@ This file holds the project rules for Claude Code. Read it at the start of every
 ```
 CLAUDE.md
 LICENSE                    AGPL-3.0 text
-docs/style-guide.md        style guide for all user-facing text
+docs/readme-style-guide.md style guide for all user-facing text
 docs/st-reference.md       findings from the SillyTavern source, with file and line references
 docs/prompts/              one prompt per phase
 examples/public/           original fixtures written for this project, committed
@@ -25,6 +25,7 @@ reference/sillytavern/     clone of SillyTavern staging, gitignored
 src/core/                  pure TypeScript, no DOM or framework imports
 src/core/formats/st/       SillyTavern parsers and serializers
 src/core/pipeline/         regex engine, macros, depth, placement
+src/render/                display rendering after the scripts: markdown, sanitizing, <style> handling; needs a DOM
 src/worker/                web worker that runs the pipeline with time limits
 src/cli/                   `npm run pipette`, runs the pipeline from the command line
 src/ui/                    React app
@@ -37,11 +38,16 @@ tests/
 
 | File | Contents | Useful for |
 |---|---|---|
-| `Frankenstein_s_Bride_Beta_1.json` | preset, 39 scripts | ledger chain, `substituteRegex: 2`, depth, user-input placement |
+| `Frankensteins-Bride_Beta_1.json` | preset, 39 scripts | ledger chain, `substituteRegex: 2`, depth, user-input placement |
 | `Shiro-Mixtape.json` | preset, 19 scripts | hover tags, tracker chain, `--SmartThemeQuoteColor` |
-| `ST._.Tavo.Vexa.v1.0.json` | preset, 143 scripts | `{{getglobalvar}}`, `{{random}}`, radio-button tabs, a 280 KB replace string |
-| `______Sola_V5_Flame_ST_-_Complete______.json` | preset, 491 scripts | scale, multi-pass scripts, 109 lookbehinds |
-| `Flux_the_Cat_-_2026-11-29_19h18m22s630ms__-Bride.jsonl` | chat made with Bride | a real reply with header, ledger, reasoning, chat variables |
+| `ST.+.Tavo.Vexa.v1.0.json` | preset, 143 scripts | `{{getglobalvar}}`, `{{random}}`, radio-button tabs, a 280 KB replace string |
+| `☀️ 🧡 Sola V5 Flame ST - Complete 🧡 ☀️.json` | preset, 491 scripts | scale, multi-pass scripts, 109 lookbehinds |
+| `Flux the Cat - 2026-11-29@19h18m22s630ms  -Bride.jsonl` | chat made with Bride | a real reply with header, ledger, reasoning, chat variables |
+| `Flux the Cat-Bride.jsonl` | the same chat, same bytes | |
+| `Flux the Cat - Shiro.jsonl` | chat made with Shiro | Shiro's tracker on a real reply |
+| `Flux the Cat - Sola.jsonl` | chat made with Sola | Sola's output on a real reply |
+| `Flux the Cat - Vexa.jsonl` | chat made with Vexa | Vexa's tabs on a real reply |
+| `captures/` | HTML copied from SillyTavern's `.mes_text` or `.mes` elements | the fidelity check, see `docs/capturing-st-output.md` |
 
 Tests that read these files skip when the folder is missing, so a fresh clone still passes.
 
@@ -118,7 +124,7 @@ Preset scripts live in the preset's `extensions.regex_scripts`. SillyTavern runs
 
 ## Writing rules
 
-All user-facing text follows `docs/style-guide.md`. That covers the README, UI labels, tooltips, error messages, release notes, and comments that users read. Run the guide's final check before you commit any of it. UI labels in this file and in the prompts appear in `backticks` and are the text to use, unless the guide requires a change.
+All user-facing text follows `docs/readme-style-guide.md`. That covers the README, UI labels, tooltips, error messages, release notes, and comments that users read. Run the guide's final check before you commit any of it. UI labels in this file and in the prompts appear in `backticks` and are the text to use, unless the guide requires a change.
 
 ## Roadmap
 
