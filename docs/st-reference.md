@@ -186,6 +186,24 @@ The editor's labels, in order: `Script Name`, `Find Regex`, `Replace With`, `Tri
 
 When SillyTavern builds a request, the user's new message is already in `coreChat` (section 3), so every earlier message is one deeper than it is in the chat file. Regex Pipette's `Prompt` target has a `Depth` choice: `Next reply` adds 1 to the chat depth, as SillyTavern does when it builds the next request, and `As in chat` uses the chat depth. On `continue`, SillyTavern subtracts 2 instead of 1, so the last message is depth -1; type `-1` in the depth field to see that.
 
+## 16. Export file names and import
+
+Export (`index.js` is the regex extension's):
+
+- One script: `regex-<name>.json`, where `<name>` goes through `sanitizeFileName` (`index.js:19`): whitespace, dots, and `< > : " / \ | ? *` and control characters become `_`, and the name is lowercased. The file is `JSON.stringify(script, null, 4)` (`index.js:702-706`).
+- Several selected scripts: `regex-<ISO date>.json`, an array written the same way, in global, preset, then scoped order (`index.js:1902-1912`, `getSelectedScripts` at `:1579-1586`).
+- A preset: `<preset name>.json`, written with `JSON.stringify(preset, null, 4)` (`public/scripts/preset-manager.js:1085-1099`). `download` (`public/scripts/utils.js:422-429`) saves the text as it is, with no trailing newline.
+
+Import:
+
+- The file input takes several files at once (`accept="*.json" multiple`, `public/scripts/extensions/regex/dropdown.html:27`). A popup asks for the target, global, scoped, or preset, then each file is imported in turn (`index.js:1752-1765`).
+- `onRegexImportFileChange` (`index.js:1542-1563`) parses the file. An array imports each item, and anything else imports as one script.
+- `onRegexImportObjectChange` (`index.js:1500-1535`) refuses an item without `scriptName`, gives it a new `uuidv4` id, and adds it to the end of the target list. A failed item shows `Invalid regex object.` and the rest of the array still imports.
+
+So SillyTavern accepts the array files Regex Pipette writes for `Selected scripts`, `This group`, and `Suite`, and no zip of single files is needed. Import replaces every id, so the ids in an exported file don't have to be unique across lists.
+
+Regex Pipette names exports after the loaded file with ` (edited)` added: `Full preset` uses the preset's file name, a `Suite` from one regex file uses that file's name, and `This script` uses SillyTavern's `regex-<name>` form unless the script came from a one-script regex file. Character card export, with the scripts in `data.extensions.regex_scripts`, is a later task.
+
 ## Other findings
 
 - Regex import (`index.js:1501-1562`) accepts one script or an array, requires `scriptName`, and assigns a new `id`. Export writes `JSON.stringify(script, null, 4)` for one script and the same for an array (`index.js:704`, `:1909`).

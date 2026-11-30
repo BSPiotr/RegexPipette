@@ -18,6 +18,9 @@ CLAUDE.md
 LICENSE                    AGPL-3.0 text
 docs/readme-style-guide.md style guide for all user-facing text
 docs/st-reference.md       findings from the SillyTavern source, with file and line references
+docs/library-format.md     the library pack format
+library/starter.json       the starter library, original entries, CC0-1.0
+library/LICENSE            CC0-1.0 text for the starter library
 docs/prompts/              one prompt per phase
 examples/public/           original fixtures written for this project, committed
 examples/private/          third-party presets and chats for local testing, gitignored
