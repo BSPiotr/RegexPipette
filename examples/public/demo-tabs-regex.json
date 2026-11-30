@@ -1,0 +1,17 @@
+{
+    "id": "0b6c1e8a-0005-4c3e-9a51-000000000005",
+    "scriptName": "Tabs: Shop panel",
+    "findRegex": "/\\[shop tabs\\]/g",
+    "replaceString": "<style>.tabs input { display: none; } .tabs .panel { display: none; } .tabs label { cursor: pointer; padding: 2px 8px; border: 1px solid; } #tab-a:checked ~ .panels .panel-a, #tab-b:checked ~ .panels .panel-b { display: block; }</style><div class=\"tabs\"><input type=\"radio\" name=\"demo-tab\" id=\"tab-a\" checked><input type=\"radio\" name=\"demo-tab\" id=\"tab-b\"><label for=\"tab-a\" class=\"tab-a\">Weather</label><label for=\"tab-b\" class=\"tab-b\">Stock</label><div class=\"panels\"><div class=\"panel panel-a\">Light rain, {{getvar::weather}}.</div><div class=\"panel panel-b\">Umbrellas: 12 left.</div></div></div>",
+    "trimStrings": [],
+    "placement": [
+        2
+    ],
+    "disabled": false,
+    "markdownOnly": true,
+    "promptOnly": false,
+    "runOnEdit": true,
+    "substituteRegex": 0,
+    "minDepth": null,
+    "maxDepth": null
+}

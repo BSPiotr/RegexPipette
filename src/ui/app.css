@@ -1,0 +1,324 @@
+/* The app's own look. Dark, to sit next to SillyTavern's Dark Lite theme. */
+:root {
+    color-scheme: dark;
+    --bg: #161616;
+    --panel: #1e1e1e;
+    --line: #333;
+    --text: #dcdcd2;
+    --muted: #919191;
+    --accent: #e18a24;
+    --error: #ff6b6b;
+    font-family: system-ui, sans-serif;
+    font-size: 14px;
+    color: var(--text);
+    background: var(--bg);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+}
+
+button,
+select,
+input,
+textarea {
+    font: inherit;
+    color: var(--text);
+    background: #2a2a2a;
+    border: 1px solid #444;
+    border-radius: 4px;
+    padding: 3px 8px;
+}
+
+button {
+    cursor: pointer;
+}
+
+button[aria-pressed='true'] {
+    background: var(--accent);
+    color: #111;
+    border-color: var(--accent);
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+}
+
+.top-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+    flex-wrap: wrap;
+}
+
+.app-name {
+    margin-right: 8px;
+}
+
+.loaded {
+    color: var(--muted);
+}
+
+.notice {
+    background: #3a2a10;
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    padding: 2px 4px 2px 8px;
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.notice button {
+    padding: 0 6px;
+}
+
+.spacer {
+    flex: 1;
+}
+
+.error-banner {
+    margin: 0;
+    padding: 6px 12px;
+    background: #401818;
+    color: var(--error);
+}
+
+.columns {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr) 440px;
+    flex: 1;
+    min-height: 0;
+}
+
+.left,
+.right,
+.center {
+    overflow: auto;
+    min-height: 0;
+}
+
+.left,
+.right {
+    background: var(--panel);
+    padding: 8px 12px;
+}
+
+.left {
+    border-right: 1px solid var(--line);
+}
+
+.right {
+    border-left: 1px solid var(--line);
+}
+
+h2 {
+    font-size: 15px;
+    margin: 8px 0;
+}
+
+h3 {
+    font-size: 13px;
+    margin: 12px 0 4px;
+    color: var(--muted);
+}
+
+label {
+    display: block;
+    margin: 4px 0;
+}
+
+label input:not([type='checkbox'], [type='radio']) {
+    width: 100%;
+}
+
+.message-list {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 8px;
+    max-height: 40vh;
+    overflow: auto;
+}
+
+.message-list button {
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border-color: transparent;
+    padding: 4px 6px;
+}
+
+.message-list button.selected {
+    border-color: var(--accent);
+    background: #2a2216;
+}
+
+.message-list .index,
+.message-list .depth {
+    color: var(--muted);
+}
+
+.message-list .first-line {
+    display: block;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.hint {
+    color: var(--muted);
+    margin: 2px 0;
+}
+
+.not-set {
+    color: var(--accent);
+    font-size: 12px;
+}
+
+.global {
+    margin-bottom: 6px;
+}
+
+.paste-dialog {
+    padding: 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+}
+
+.paste-dialog textarea {
+    width: 100%;
+    font-family: ui-monospace, monospace;
+}
+
+.paste-dialog .row,
+.results .row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+.paste-dialog label {
+    display: inline-block;
+}
+
+.preview {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.preview-controls {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+}
+
+.preview-controls label {
+    display: inline-block;
+}
+
+.segmented {
+    display: inline-flex;
+}
+
+.segmented button {
+    border-radius: 0;
+}
+
+.segmented button:first-child {
+    border-radius: 4px 0 0 4px;
+}
+
+.segmented button:last-child {
+    border-radius: 0 4px 4px 0;
+}
+
+.theme-name {
+    color: var(--muted);
+}
+
+.pane {
+    overflow: auto;
+    padding: 12px;
+    min-height: 0;
+}
+
+.pane.single {
+    flex: 1;
+}
+
+.split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    flex: 1;
+    min-height: 0;
+}
+
+.split .pane {
+    border-right: 1px solid var(--line);
+}
+
+.text-output {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-family: ui-monospace, 'Noto Sans Mono', monospace;
+    font-size: 13px;
+}
+
+.empty {
+    padding: 24px;
+    color: var(--muted);
+}
+
+.results table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.results th,
+.results td {
+    text-align: left;
+    padding: 3px 4px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+}
+
+.results .total {
+    color: var(--muted);
+}
+
+.results tr.skipped {
+    color: var(--muted);
+}
+
+.results tr.failed {
+    color: var(--error);
+}
+
+.results .error-message {
+    font-size: 12px;
+}
+
+.results .pass {
+    color: var(--muted);
+}

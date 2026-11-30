@@ -1,0 +1,30 @@
+// Timings the end-to-end tests read from window.__pipette.
+
+export interface PipetteTimings {
+    /** Runs finished so far. */
+    runs: number;
+    /** Wall time of the last run in the worker, in ms. */
+    lastWallMs: number;
+    /** The last run whose preview finished rendering. */
+    renderedRun: number;
+    /** Display formatting of the last run, in ms. */
+    formatMs?: number;
+    /** performance.now() when the last preview finished rendering. */
+    renderedAt?: number;
+    /** Putting the last run into the frame, including style and layout, in ms. */
+    frameMs?: number;
+}
+
+declare global {
+    interface Window {
+        __pipette?: PipetteTimings;
+    }
+}
+
+/** Runs fn and records its time on window.__pipette. */
+export function timed<T>(key: 'formatMs' | 'frameMs', fn: () => T): T {
+    const t0 = performance.now();
+    const value = fn();
+    if (window.__pipette) window.__pipette[key] = performance.now() - t0;
+    return value;
+}

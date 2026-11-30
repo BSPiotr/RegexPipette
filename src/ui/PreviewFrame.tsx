@@ -18,6 +18,7 @@ import {
 import frameCss from '../render/frame.css?raw';
 import stCss from '../render/st-message.css?raw';
 import fontsCss from './frame-fonts.css?inline';
+import { timed } from './timing.ts';
 
 export interface PreviewFrameProps {
     message: FrameMessage | null;
@@ -42,9 +43,12 @@ export function PreviewFrame({ message, theme, width, onRendered }: PreviewFrame
         const doc = frameRef.current?.contentDocument;
         if (!loaded || !doc?.body) return;
         applyThemeToDocument(doc, theme);
-        const mesText = message
-            ? renderMessage(doc, message)
-            : (doc.getElementById('chat')!.replaceChildren(), null);
+        const mesText = timed('frameMs', () => {
+            const element = message ? renderMessage(doc, message) : (doc.getElementById('chat')!.replaceChildren(), null);
+            // Reading a size forces style and layout, so the timing includes them.
+            void doc.body.offsetHeight;
+            return element;
+        });
         if (mesText?.querySelector('pre code')) {
             void loadHighlighter().then((hljs) => {
                 if (mesText.isConnected) addCopyToCodeBlocks(mesText.closest('.mes') ?? mesText, hljs);
@@ -64,9 +68,11 @@ export function PreviewFrame({ message, theme, width, onRendered }: PreviewFrame
             const bottom = sheld ? sheld.getBoundingClientRect().bottom + (doc.defaultView?.scrollY ?? 0) : 0;
             setHeight(Math.max(40, Math.ceil(Math.max(bottom, doc.body.scrollHeight))));
         };
-        const observer = new ResizeObserver(measure);
-        observer.observe(doc.documentElement);
-        observer.observe(doc.body);
+        // Resizing the frame inside the observer callback would start a new observer loop, so
+        // the height is set on the next frame.
+        const observer = new ResizeObserver(() => requestAnimationFrame(measure));
+        // The root element takes the frame's own height, so only the content is observed.
+        observer.observe(doc.getElementById('sheld') ?? doc.body);
         doc.addEventListener('load', measure, true);
         doc.addEventListener('toggle', measure, true);
         doc.addEventListener('change', measure, true);

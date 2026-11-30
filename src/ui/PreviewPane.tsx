@@ -1,0 +1,130 @@
+// The preview: target selector, Raw / Modified switch, Split, widths, and the output itself.
+
+import { useRef, type ReactNode } from 'react';
+import type { Target } from '../core/index.ts';
+import type { AppliedTheme, FrameMessage } from '../render/index.ts';
+import type { Session } from './model.ts';
+import { FileButton } from './panels.tsx';
+import { PreviewFrame } from './PreviewFrame.tsx';
+
+const TARGETS: { id: Target; label: string }[] = [
+    { id: 'display', label: 'Display' },
+    { id: 'prompt', label: 'Prompt' },
+    { id: 'saved', label: 'Saved' },
+];
+
+function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void; label: string }) {
+    return (
+        <div className="segmented" role="group" aria-label={label}>
+            {options.map((o) => (
+                <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}>
+                    {o.label}
+                </button>
+            ))}
+        </div>
+    );
+}
+
+export function PreviewPane({
+    session,
+    update,
+    rawText,
+    modifiedText,
+    frameMessage,
+    theme,
+    onImportTheme,
+    runId,
+    onRendered,
+}: {
+    session: Session;
+    update: (patch: Partial<Session>) => void;
+    rawText: string;
+    modifiedText: string | null;
+    frameMessage: FrameMessage | null;
+    theme: AppliedTheme;
+    onImportTheme: (file: File) => void;
+    runId: number;
+    onRendered: (doc: Document) => void;
+}) {
+    const left = useRef<HTMLDivElement>(null);
+    const right = useRef<HTMLDivElement>(null);
+    const syncing = useRef(false);
+    const sync = (from: HTMLDivElement | null, to: HTMLDivElement | null) => {
+        if (!from || !to || syncing.current) return;
+        syncing.current = true;
+        const max = from.scrollHeight - from.clientHeight;
+        to.scrollTop = max > 0 ? (from.scrollTop / max) * (to.scrollHeight - to.clientHeight) : 0;
+        requestAnimationFrame(() => (syncing.current = false));
+    };
+
+    const isDisplay = session.target === 'display';
+    const text = (value: string, testId: string): ReactNode => (
+        <pre className="text-output" data-testid={testId}>
+            {value}
+        </pre>
+    );
+    const raw = text(rawText, 'raw-output');
+    const modified = isDisplay ? (
+        <PreviewFrame message={frameMessage} theme={theme} width={session.width} onRendered={onRendered} />
+    ) : (
+        text(modifiedText ?? '', 'modified-output')
+    );
+
+    return (
+        <section className="preview" aria-label="Preview" data-run-id={runId}>
+            <div className="preview-controls">
+                <Segmented label="Target" value={session.target} options={TARGETS} onChange={(target) => update({ target })} />
+                <Segmented
+                    label="View"
+                    value={session.view}
+                    options={[
+                        { id: 'raw', label: 'Raw' },
+                        { id: 'modified', label: 'Modified' },
+                    ]}
+                    onChange={(view) => update({ view, split: false })}
+                />
+                <button type="button" aria-pressed={session.split} onClick={() => update({ split: !session.split })}>
+                    Split
+                </button>
+                <button type="button" disabled={modifiedText === null} onClick={() => void navigator.clipboard.writeText(modifiedText ?? '')}>
+                    Copy output
+                </button>
+                {isDisplay && (
+                    <>
+                        <Segmented
+                            label="Width"
+                            value={session.width}
+                            options={[
+                                { id: 'desktop', label: 'Desktop' },
+                                { id: 'narrow', label: 'Narrow' },
+                            ]}
+                            onChange={(width) => update({ width })}
+                        />
+                        <FileButton label="Import theme" onFile={onImportTheme} accept=".json" />
+                        <span className="theme-name">{session.theme?.name ?? 'Dark Lite'}</span>
+                        <label>
+                            <input
+                                type="checkbox"
+                                checked={session.allowExternalMedia}
+                                onChange={(e) => update({ allowExternalMedia: e.target.checked })}
+                            />{' '}
+                            Allow external media
+                        </label>
+                    </>
+                )}
+            </div>
+            {session.split ? (
+                <div className="split">
+                    <div className="pane" ref={left} data-testid="split-raw" onScroll={() => sync(left.current, right.current)}>
+                        {raw}
+                    </div>
+                    <div className="pane" ref={right} data-testid="split-modified" onScroll={() => sync(right.current, left.current)}>
+                        {modified}
+                    </div>
+                </div>
+            ) : (
+                <div className="pane single">{session.view === 'raw' ? raw : modified}</div>
+            )}
+        </section>
+    );
+}
