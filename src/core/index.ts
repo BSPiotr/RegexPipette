@@ -35,3 +35,4 @@ export * from './knobs.ts';
 export { parseDeclarations, parseStyleSheet, splitSelectorList, type CssDeclaration, type CssRule } from './css/parse.ts';
 export { compareSpecificity, specificity, unreachableName, type Specificity } from './css/selectors.ts';
 export { colorKey, formatColor, formatNumber, KEYWORDS, LENGTH_UNITS, NAMED_COLORS, parseColor, rgbToHsl, sliderRange, tokenizeValue, toHex, type LengthUnit, type Rgba, type ValueToken } from './css/values.ts';
+export { endlessAnimations, findAnimations, limitLoops, type AnimationOwner, type AnimationUse, type LoopTarget } from './css/animations.ts';

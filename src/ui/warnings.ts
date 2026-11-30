@@ -1,7 +1,7 @@
 // Warnings for one script, shown in the editor and as an icon on its row.
 // Each check was confirmed against SillyTavern 1.19.1; see docs/st-reference.md, section 12.
 
-import { hasGreedyLookbehind, hasSlowLookbehind, scanMacroCount, scanUnknownMacros, unreachableSelectors, type RegexScript, type ScalingResult } from '../core/index.ts';
+import { endlessAnimations, hasGreedyLookbehind, hasSlowLookbehind, scanMacroCount, scanUnknownMacros, unreachableSelectors, type RegexScript, type ScalingResult } from '../core/index.ts';
 import { DEFAULT_BASE_URL, hasExternalCssReference, isExternalUrl } from '../render/index.ts';
 
 export type WarningId =
@@ -100,6 +100,16 @@ export function scriptWarnings(script: RegexScript, settings: WarningSettings): 
                 id: 'unreachable-selector',
                 text: `This selector refers to ${name}, which SillyTavern's CSS rewriting makes unreachable.`,
                 detail: selectors,
+            });
+        }
+    }
+    // Endless animations keep the browser drawing while the chat sits idle.
+    if (reachesDisplay(script)) {
+        const endless = endlessAnimations(replace).length;
+        if (endless > 0) {
+            out.push({
+                id: 'endless-animations',
+                text: endless === 1 ? 'This script starts 1 animation that never stops.' : `This script starts ${endless} animations that never stop.`,
             });
         }
     }
