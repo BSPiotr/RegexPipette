@@ -24,7 +24,8 @@ export const CAPTURE_DIR = join(PRIVATE_DIR, 'captures');
 export function listCaptures(): string[] {
     if (!existsSync(CAPTURE_DIR)) return [];
     return readdirSync(CAPTURE_DIR)
-        .filter((name) => /\.html?$/i.test(name))
+        // .preview.html files are written by the check itself.
+        .filter((name) => /\.html?$/i.test(name) && !/\.preview\.html$/i.test(name))
         .sort();
 }
 

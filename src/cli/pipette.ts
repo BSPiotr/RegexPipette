@@ -99,6 +99,7 @@ async function main(): Promise<void> {
     let input: string;
     let placement: number = Placement.AI_OUTPUT;
     let depth: number | null = 0;
+    let isFirstMessage = false;
     let inputIsSaved = !values.unsaved;
     let context: PipelineContext;
     let label: string;
@@ -109,7 +110,9 @@ async function main(): Promise<void> {
         const index = parseNumber(values.message, '--message') ?? chat.messages.length - 1;
         const message = chat.messages[index];
         if (!message) fail(`--message must be between 0 and ${chat.messages.length - 1}.`);
-        input = message.text;
+        // Display shows extra.display_text when it is set (script.js:2532).
+        input = target === 'display' ? message.displayText || message.text : message.text;
+        isFirstMessage = message.index === 0 && !message.isUser && !message.isSystem;
         placement = target === 'prompt' ? st.promptPlacement(message) : st.displayPlacement(message);
         depth = message.depth;
         context = {
@@ -136,7 +139,7 @@ async function main(): Promise<void> {
         scripts,
         input,
         context,
-        { target, placement, depth, inputIsSaved, seed: values.seed },
+        { target, placement, depth, inputIsSaved, isFirstMessage, seed: values.seed },
         { timeLimitMs: parseNumber(values.timeout, '--timeout') ?? DEFAULT_TIME_LIMIT_MS },
     );
 
