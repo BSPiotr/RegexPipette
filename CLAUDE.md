@@ -94,6 +94,8 @@ The message's reasoning runs through the scripts with placement `6`, in `Display
 
 Chat files contain saved text, because permanent scripts already ran when each message arrived. The setting `Input is already saved` skips permanent scripts. It is on by default for chat files and off for pasted text. When it is off, `Display` and `Prompt` first run the permanent scripts, then their own.
 
+Editing the `Raw` text makes a test copy of the message for the session; the chat file never changes. An edit replaces the message's text in every target. When a user saves an edit in SillyTavern, only the permanent scripts with `runOnEdit` run, without depth, then the text is trimmed and its macros replaced; see `docs/st-reference.md`, section 17. The setting `Run edit scripts` does that on an edited message in place of the Saved pass, then runs the target's scripts.
+
 In `Display`, macro substitution runs only on the first message of the chat, and before the regex scripts. After the regex scripts, display text goes through markdown auto-fix, `<q>` wrapping of quoted text, showdown, DOMPurify, and `<style>` handling. DOMPurify adds a `custom-` prefix to class names, and `<style>` selectors get `.mes_text ` and the same prefix. So selectors that name the page around the message, such as `:root`, `body`, `#chat`, or `.mes`, never match; see `docs/st-reference.md`, section 9. The exact order and options are in `docs/st-reference.md`, question 7.
 
 ### Macros

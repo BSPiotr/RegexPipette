@@ -32,9 +32,13 @@ import {
     currentMessages,
     detectFile,
     EMPTY_SESSION,
+    isEdited,
+    keepOtherSources,
     loadChat,
     loadScripts,
     loadScriptsFile,
+    messageKey,
+    originalText,
     restoreSession,
     variableText,
     type RunInput,
@@ -53,6 +57,8 @@ import { PreviewPane } from './PreviewPane.tsx';
 import { ScriptEditor, type AsyncValue } from './ScriptEditor.tsx';
 import { ElementPanel } from './ElementPanel.tsx';
 import { AnimationsPanel } from './AnimationsPanel.tsx';
+import { VariantsPanel } from './VariantsPanel.tsx';
+import type { VariantRuns } from './variants.ts';
 import { applyPause } from './animations.ts';
 import { StepView, type Step } from './StepView.tsx';
 import { colorsOf, knobsOf, type ColorScope, type EditPhase } from './knob-list.ts';
@@ -235,6 +241,9 @@ export function App() {
     const checkPoolRef = useRef<PipelineWorkerPool | null>(null);
     const fixPoolRef = useRef<PipelineWorkerPool | null>(null);
     const stepPoolRef = useRef<PipelineWorkerPool | null>(null);
+    /** Runs for the Variants panel. Made the first time the panel runs, since each pool starts two workers. */
+    const variantPoolRef = useRef<PipelineWorkerPool | null>(null);
+    const [variantRuns, setVariantRuns] = useState<AsyncValue<VariantRuns>>({ state: 'idle' });
     /** The step view's script, by its place in the run. */
     const [stepScript, setStepScript] = useState<number | null>(null);
     const [stepDiff, setStepDiff] = useState<AsyncValue<StepDiff>>({ state: 'idle' });
@@ -337,6 +346,8 @@ export function App() {
             fixPool.dispose();
             stepPool.dispose();
             libraryPool.dispose();
+            variantPoolRef.current?.dispose();
+            variantPoolRef.current = null;
         };
     }, []);
 
@@ -817,6 +828,109 @@ export function App() {
         [entries, setDragTarget],
     );
 
+    // ---- Message edits and variants ----
+    useEffect(() => {
+        if (window.__pipette) window.__pipette.chatFileText = session.chatFile?.text;
+    }, [session.chatFile]);
+    const selectedKey = selected ? messageKey(session, selected) : null;
+    const selectedVariants = useMemo(() => (selectedKey ? (session.variants[selectedKey] ?? []) : []), [selectedKey, session.variants]);
+    const onEditRaw = (text: string) => {
+        if (!selected) return;
+        setSession((s) => {
+            const key = messageKey(s, selected);
+            const edits = { ...s.edits };
+            // Typing the file's text back counts as no edit.
+            if (text === originalText(s, selected)) delete edits[key];
+            else edits[key] = text;
+            return { ...s, edits };
+        });
+    };
+    const resetMessage = () => {
+        if (!selected) return;
+        setSession((s) => {
+            const prefix = `${s.source}:${selected.index}:`;
+            return { ...s, edits: Object.fromEntries(Object.entries(s.edits).filter(([k]) => !k.startsWith(prefix))) };
+        });
+    };
+    const saveVariant = (name: string) => {
+        if (!selected) return;
+        setSession((s) => {
+            const key = messageKey(s, selected);
+            const text = s.edits[key];
+            if (text === undefined) return s;
+            const list = (s.variants[key] ?? []).filter((v) => v.name !== name);
+            return { ...s, variants: { ...s.variants, [key]: [...list, { name, text }] }, variantsOpen: true };
+        });
+    };
+    /** Shows a Variants column in the message: 0 is the text from the file. */
+    const openVariant = (column: number, uid: string | null) => {
+        if (!selected) return;
+        setSession((s) => {
+            const key = messageKey(s, selected);
+            const edits = { ...s.edits };
+            const variant = (s.variants[key] ?? [])[column - 1];
+            if (column === 0 || !variant) delete edits[key];
+            else edits[key] = variant.text;
+            return { ...s, edits };
+        });
+        if (uid) openScript(uid);
+    };
+    const deleteVariant = (i: number) => {
+        if (!selectedKey) return;
+        setSession((s) => ({ ...s, variants: { ...s.variants, [selectedKey]: (s.variants[selectedKey] ?? []).filter((_, k) => k !== i) } }));
+    };
+    const copyVariantToSample = (entryId: string, i: number) => {
+        const entry = lib.library.find((e) => e.id === entryId);
+        const variant = selectedVariants[i];
+        if (!entry || !variant) return;
+        void lib.save({ ...entry, sample: variant.text }).then(() => setNotice(`The sample text of ${entry.name} is now ${variant.name}.`));
+    };
+    // The suite's match counts on the message and each variant, while the panel is open.
+    const variantInputs = useMemo(() => {
+        if (!session.variantsOpen || !selected || selectedVariants.length === 0) return null;
+        return [buildRunInput(session, chat.value, selected, null), ...selectedVariants.map((v) => buildRunInput(session, chat.value, selected, v.text))];
+        // runKey covers every session field the runs read.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [session.variantsOpen, selectedVariants, runKey]);
+    useEffect(() => {
+        if (!variantInputs) return;
+        let cancelled = false;
+        const scripts = runScripts;
+        const ranEntries = entries;
+        const timer = setTimeout(() => {
+            setVariantRuns({ state: 'running' });
+            const pool = (variantPoolRef.current ??= new PipelineWorkerPool(createBrowserWorker));
+            void (async () => {
+                try {
+                    const counts: Map<number, number>[] = [];
+                    for (const run of variantInputs) {
+                        const { input, context, ...options } = run;
+                        const result = await pool.run(scripts, input, context, options);
+                        if (cancelled) return;
+                        counts.push(new Map(result.results.filter((r) => r.status === 'ran').map((r) => [r.index, r.matchCount])));
+                    }
+                    if (!cancelled) setVariantRuns({ state: 'done', value: { entries: ranEntries, counts } });
+                } catch (e) {
+                    if (!cancelled && !(e instanceof RunCancelledError)) setVariantRuns({ state: 'failed', error: errorText(e) });
+                }
+            })();
+        }, RERUN_DELAY_MS);
+        return () => {
+            cancelled = true;
+            clearTimeout(timer);
+        };
+        // entries and runScripts change together.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [variantInputs, runScripts]);
+    /** Which Variants column the message shows now, or -1. */
+    const currentVariant = (() => {
+        if (!selectedKey) return -1;
+        const edit = session.edits[selectedKey];
+        if (edit === undefined) return 0;
+        const i = selectedVariants.findIndex((v) => v.text === edit);
+        return i === -1 ? -1 : i + 1;
+    })();
+
     // ---- Editing ----
     const onSelect = (uid: string, mode: 'single' | 'toggle' | 'range', order: string[]) => {
         if (mode === 'toggle') {
@@ -1181,6 +1295,7 @@ export function App() {
                     break;
                 case 'chat':
                     update({
+                        ...keepOtherSources(session, 'chat'),
                         chatFile: { fileName: dropped.fileName, text: dropped.text },
                         source: 'chat',
                         messageIndex: null,
@@ -1512,7 +1627,7 @@ export function App() {
                 <PasteDialog
                     onCancel={() => setPasting(false)}
                     onDone={(pasted) => {
-                        update({ pasted, source: 'paste', inputIsSaved: false, messageIndex: null, depthOverride: null });
+                        update({ ...keepOtherSources(session, 'paste'), pasted, source: 'paste', inputIsSaved: false, messageIndex: null, depthOverride: null });
                         setPasting(false);
                     }}
                 />
@@ -1584,6 +1699,10 @@ export function App() {
                             session={session}
                             update={update}
                             rawText={runInput?.input ?? ''}
+                            edited={isEdited(session, selected)}
+                            onEditRaw={onEditRaw}
+                            onResetMessage={resetMessage}
+                            onSaveVariant={saveVariant}
                             modifiedText={run?.output ?? null}
                             reasoningText={session.target !== 'display' ? (run?.reasoningOutput ?? null) : null}
                             frameMessage={frameMessage}
@@ -1628,6 +1747,20 @@ export function App() {
                             onPickElement={pickElement}
                             onOpenScript={openScript}
                             onLimitLoops={onLimitLoops}
+                        />
+                    )}
+                    {selected && (
+                        <VariantsPanel
+                            variants={selectedVariants}
+                            open={session.variantsOpen}
+                            onToggle={() => update({ variantsOpen: !session.variantsOpen })}
+                            runs={variantInputs ? variantRuns : { state: 'idle' }}
+                            current={currentVariant}
+                            onOpen={openVariant}
+                            onDelete={deleteVariant}
+                            library={lib.library}
+                            libraryEntryId={session.libraryEntryId}
+                            onUseAsSample={copyVariantToSample}
                         />
                     )}
                 </main>

@@ -308,6 +308,56 @@ label input:not([type='checkbox'], [type='radio']) {
     color: var(--muted);
 }
 
+/* ---- Message editing ---- */
+
+.raw-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.raw-tools .spacer {
+    flex: 1;
+}
+
+.raw-tools input {
+    width: 16em;
+}
+
+.raw-text {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    resize: none;
+    overflow: hidden;
+    color: var(--text);
+    background: transparent;
+    border: 1px dashed var(--line);
+    border-radius: 4px;
+    padding: 6px;
+}
+
+.raw-text:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.edited-badge {
+    display: inline-block;
+    padding: 0 5px;
+    border: 1px solid var(--accent);
+    border-radius: 3px;
+    color: var(--accent);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.message-list .edited-badge {
+    margin-left: 4px;
+}
+
 .total {
     color: var(--muted);
 }
@@ -1375,7 +1425,8 @@ button.link {
     height: auto;
 }
 
-.animations-panel {
+.animations-panel,
+.variants-panel {
     flex: 0 0 auto;
     max-height: 45%;
     overflow: auto;
@@ -1397,21 +1448,25 @@ button.link {
     font-weight: 600;
 }
 
-.animations-table {
+.animations-table,
+.variants-table {
     width: 100%;
     border-collapse: collapse;
     margin-top: 4px;
 }
 
 .animations-table th,
-.animations-table td {
+.animations-table td,
+.variants-table th,
+.variants-table td {
     text-align: left;
     padding: 2px 6px;
     border-bottom: 1px solid var(--line);
     vertical-align: top;
 }
 
-.animations-table th {
+.animations-table th,
+.variants-table th {
     color: var(--muted);
     font-weight: normal;
 }
@@ -1568,4 +1623,29 @@ mark.diff-char-removed {
 .diff-elided {
     color: var(--muted);
     font-style: italic;
+}
+
+/* ---- Variants ---- */
+
+.variant-list {
+    list-style: none;
+    margin: 4px 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+}
+
+.variant-list button[aria-current='true'],
+.variants-table th[aria-current='true'] {
+    color: var(--accent);
+}
+
+.variants-table td.dropped {
+    background: #4a2020;
+}
+
+.variants-table td.dropped button {
+    color: var(--error);
+    font-weight: 600;
 }

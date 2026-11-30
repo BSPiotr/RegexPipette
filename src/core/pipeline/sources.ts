@@ -174,14 +174,19 @@ export function realignPieces(pieces: readonly EditPiece[], before: string, afte
 export function buildSourceMap(
     inputLength: number,
     steps: readonly { script: number; inputLength: number; edits?: readonly SourceEdit[] | undefined }[],
-    resetAt?: { step: number; length: number },
+    resets: readonly { step: number; length: number }[] = [],
 ): SourceSpan[] {
     let spans = messageSpans(inputLength);
+    // A macro pass rewrites the whole text. Its output counts as the message. Several can run
+    // before the same step, so the last one before it gives the length.
+    const resetBefore = (i: number) => {
+        const last = resets.filter((r) => r.step === i).at(-1);
+        if (last) spans = messageSpans(last.length);
+    };
     steps.forEach((step, i) => {
-        // The first-message macro pass rewrites the whole text. Its output counts as the message.
-        if (resetAt && resetAt.step === i) spans = messageSpans(resetAt.length);
+        resetBefore(i);
         if (step.edits && step.edits.length) spans = applyEdits(spans, step.inputLength, step.edits, step.script);
     });
-    if (resetAt && resetAt.step >= steps.length) spans = messageSpans(resetAt.length);
+    for (const r of resets) if (r.step >= steps.length) spans = messageSpans(r.length);
     return spans;
 }

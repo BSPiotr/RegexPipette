@@ -33,6 +33,12 @@ export type EditorTab = 'settings' | 'knobs' | 'matches' | 'input';
 
 export type LeftTab = 'messages' | 'variables' | 'library';
 
+/** A saved version of a message's text, to test how the suite handles a delimiter the model got wrong. */
+export interface MessageVariant {
+    name: string;
+    text: string;
+}
+
 export interface Session {
     version: 2;
     /** Loaded preset and regex files, in the order they were opened. At most one preset. */
@@ -82,6 +88,17 @@ export interface Session {
     libraryTag: string | null;
     /** The library entry shown in the Library tab. */
     libraryEntryId: string | null;
+    /**
+     * Edited message text for this session, by messageKey. The loaded chat file stays as it is.
+     * An edit replaces the message's text in every target.
+     */
+    edits: Record<string, string>;
+    /** Saved variants of each message, by messageKey. */
+    variants: Record<string, MessageVariant[]>;
+    /** `Run edit scripts`: an edited message first goes through the scripts marked `Run On Edit`. */
+    runEditScripts: boolean;
+    /** The `Variants` panel is open. */
+    variantsOpen: boolean;
 }
 
 export function newSeed(): string {
@@ -124,6 +141,10 @@ export const EMPTY_SESSION: Session = {
     librarySearch: '',
     libraryTag: null,
     libraryEntryId: null,
+    edits: {},
+    variants: {},
+    runEditScripts: false,
+    variantsOpen: false,
 };
 
 /** Reads a saved session, including one saved by phase 2 with a single scripts file. */
@@ -252,6 +273,24 @@ export function currentMessages(session: Session, chat: LoadedChat | null): Chat
     return chat?.messages ?? [];
 }
 
+/** The key of a message's edits and variants: the source, the message, and the swipe shown. */
+export function messageKey(session: Session, message: ChatMessage): string {
+    const swipe = session.swipes[message.index] ?? message.swipeId;
+    return `${session.source}:${message.index}:${swipe}`;
+}
+
+/** Whether any swipe of the message has an edit. */
+export function isEdited(session: Session, message: ChatMessage): boolean {
+    const prefix = `${session.source}:${message.index}:`;
+    return Object.keys(session.edits).some((k) => k.startsWith(prefix));
+}
+
+/** Edits and variants with keys from other sources than `source`, for when a new chat or pasted text replaces it. */
+export function keepOtherSources(session: Session, source: Session['source']): Pick<Session, 'edits' | 'variants'> {
+    const keep = <T,>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).filter(([k]) => !k.startsWith(`${source}:`)));
+    return { edits: keep(session.edits), variants: keep(session.variants) };
+}
+
 export interface RunInput {
     input: string;
     context: PipelineContext;
@@ -263,6 +302,8 @@ export interface RunInput {
     seed: string;
     /** Record which script wrote each part of the output, for the pipette. */
     trackSources?: boolean;
+    /** The input is an edit, and `Run edit scripts` is on. */
+    editPass?: boolean;
 }
 
 export function variableText(value: unknown): string {
@@ -276,14 +317,24 @@ export function effectiveDepth(session: Session, message: ChatMessage): number |
     return session.target === 'prompt' && session.promptDepth === 'next' ? message.depth + 1 : message.depth;
 }
 
-/** Everything one pipeline run needs, from the session and the selected message. */
-export function buildRunInput(session: Session, chat: LoadedChat | null, message: ChatMessage): RunInput {
+/** The message's text from the file, as the target reads it. */
+export function originalText(session: Session, message: ChatMessage): string {
     const swipe = session.swipes[message.index] ?? message.swipeId;
     const swipeText = message.swipes[swipe] ?? message.text;
     const isActiveSwipe = swipe === message.swipeId;
-    const { target } = session;
     // Display shows extra.display_text when it is set (script.js:2532).
-    const input = target === 'display' && isActiveSwipe && message.displayText ? message.displayText : swipeText;
+    return session.target === 'display' && isActiveSwipe && message.displayText ? message.displayText : swipeText;
+}
+
+/**
+ * Everything one pipeline run needs, from the session and the selected message. For the
+ * `Variants` panel, `text` runs in place of the message's text as an edit does, and null runs
+ * the text from the file.
+ */
+export function buildRunInput(session: Session, chat: LoadedChat | null, message: ChatMessage, text?: string | null): RunInput {
+    const { target } = session;
+    const edited = text === null ? undefined : (text ?? session.edits[messageKey(session, message)]);
+    const input = edited ?? originalText(session, message);
     const placement =
         target === 'display'
             ? st.displayPlacement(message)
@@ -309,6 +360,7 @@ export function buildRunInput(session: Session, chat: LoadedChat | null, message
         inputIsSaved: session.inputIsSaved,
         isFirstMessage: session.source === 'chat' && message.index === 0 && !message.isUser && !message.isSystem,
         seed: session.seed,
+        ...(edited !== undefined && session.runEditScripts ? { editPass: true } : {}),
     };
 }
 
@@ -326,8 +378,10 @@ export function buildReasoningRunInput(
     const swipe = session.swipes[message.index] ?? message.swipeId;
     const reasoning = st.reasoningForDisplay(message, swipe);
     if (!reasoning.text) return null;
+    // Edits change the message text only, so the reasoning has no edit pass.
+    const { editPass: _editPass, ...rest } = run;
     return {
-        ...run,
+        ...rest,
         input: reasoning.text,
         context: { ...run.context, characterOverride: '' },
         placement: Placement.REASONING,

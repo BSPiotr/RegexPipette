@@ -221,6 +221,20 @@ So SillyTavern accepts the array files Regex Pipette writes for `Selected script
 
 Regex Pipette names exports after the loaded file with ` (edited)` added: `Full preset` uses the preset's file name, a `Suite` from one regex file uses that file's name, and `This script` uses SillyTavern's `regex-<name>` form unless the script came from a one-script regex file. Character card export, with the scripts in `data.extensions.regex_scripts`, is a later task.
 
+## 17. What runs when a message is edited
+
+`messageEditDone` (`script.js:8431`) calls `updateMessage` (`script.js:8167-8222`), which does this to the edited text:
+
+1. It picks the placement as display does, without reasoning: `1` for a user message, `3` for a narrator message, and `2` otherwise (`script.js:8180-8187`).
+2. It calls `getRegexedString(text, placement, { characterOverride: mes.name, isEdit: true })`, with no `characterOverride` for a narrator message (`script.js:8189-8196`). It passes neither `isMarkdown` nor `isPrompt`, and no depth. So only scripts with neither flag set run, in the usual global, preset, then scoped order (section 4), and `getRegexedString` skips each one without `runOnEdit` (`engine.js:356-359`). Depth limits don't apply.
+3. With `trim_spaces` on, the default, the text is trimmed (`script.js:8199-8201`).
+4. `substituteParams(text)` replaces the macros in the whole text, with `{{char}}` as the current character (`script.js:8203-8207`). When the text has a `{{bias}}` block, macros left after that are removed.
+5. The result is saved as `mes` and as the current swipe (`script.js:8208-8212`). `messageFormatting` then renders it for display, as any saved message (`script.js:8448-8458`).
+
+Editing a reasoning block runs the scripts with placement `6` the same way, with `isEdit: true` and no override (`updateReasoningFromValue`, `public/scripts/reasoning.js:1219-1223`).
+
+Regex Pipette's `Run edit scripts` does steps 2 to 4 on an edited message before the target's scripts. The edit takes the place of the Saved pass: for the `Saved` target it is all that runs, and `Input is already saved` doesn't apply. It uses the target's placement, which matches step 1 except for a narrator message in `Prompt`. Edits in the app change the message text and leave the reasoning as loaded.
+
 ## Other findings
 
 - Regex import (`index.js:1501-1562`) accepts one script or an array, requires `scriptName`, and assigns a new `id`. Export writes `JSON.stringify(script, null, 4)` for one script and the same for an array (`index.js:704`, `:1909`).

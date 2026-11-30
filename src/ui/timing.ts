@@ -1,4 +1,4 @@
-// Timings the end-to-end tests read from window.__pipette.
+// Timings and state the end-to-end tests read from window.__pipette.
 
 export interface PipetteTimings {
     /** Runs finished so far. */
@@ -23,6 +23,8 @@ export interface PipetteTimings {
     knobMs?: number[];
     /** Each step the step view showed: the diff's time in the worker, the time until it arrived, and whether it gave the note. */
     stepMs?: { step: number; diffMs: number; roundTripMs: number; note: boolean }[];
+    /** The loaded chat file's text, which message edits never change. */
+    chatFileText?: string;
 }
 
 declare global {

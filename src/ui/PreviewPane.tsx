@@ -1,6 +1,6 @@
 // The preview: target selector, Raw / Modified switch, Split, widths, and the output itself.
 
-import { useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Target } from '../core/index.ts';
 import type { AppliedTheme, FrameMessage } from '../render/index.ts';
 import type { Session } from './model.ts';
@@ -25,6 +25,69 @@ function Segmented<T extends string>({ value, options, onChange, label }: { valu
     );
 }
 
+/** The editable `Raw` text: a test copy of the message, kept for this session. */
+function RawEditor({
+    text,
+    edited,
+    onEdit,
+    onReset,
+    onSaveVariant,
+}: {
+    text: string;
+    edited: boolean;
+    onEdit: (text: string) => void;
+    onReset: () => void;
+    onSaveVariant: (name: string) => void;
+}) {
+    const area = useRef<HTMLTextAreaElement>(null);
+    const [name, setName] = useState('');
+    // The field grows with its text, so the pane scrolls it, and Split keeps both sides in step.
+    useLayoutEffect(() => {
+        const el = area.current;
+        if (!el) return;
+        el.style.height = 'auto';
+        el.style.height = `${el.scrollHeight + 2}px`;
+    }, [text]);
+    return (
+        <div className="raw-editor">
+            <div className="raw-tools">
+                {edited ? (
+                    <span className="edited-badge" data-testid="raw-edited">
+                        Edited
+                    </span>
+                ) : (
+                    <span className="hint">Type to change a test copy of this message. The chat file stays as it is.</span>
+                )}
+                <button type="button" disabled={!edited} title="Restore the text from the file" onClick={onReset}>
+                    Reset message
+                </button>
+                <span className="spacer" />
+                <input aria-label="Variant name" placeholder="Variant name, such as Day with #" value={name} onChange={(e) => setName(e.target.value)} />
+                <button
+                    type="button"
+                    disabled={!edited || !name.trim()}
+                    title="Keep this text as a variant of the message, to compare in the Variants panel"
+                    onClick={() => {
+                        onSaveVariant(name.trim());
+                        setName('');
+                    }}
+                >
+                    Save as variant
+                </button>
+            </div>
+            <textarea
+                ref={area}
+                className="text-output raw-text"
+                data-testid="raw-output"
+                aria-label="Message text"
+                spellCheck={false}
+                value={text}
+                onChange={(e) => onEdit(e.target.value)}
+            />
+        </div>
+    );
+}
+
 export function PreviewPane({
     session,
     update,
@@ -43,6 +106,10 @@ export function PreviewPane({
     pauseAnimations,
     onPauseAnimations,
     stepView,
+    edited,
+    onEditRaw,
+    onResetMessage,
+    onSaveVariant,
 }: {
     session: Session;
     update: (patch: Partial<Session>) => void;
@@ -66,6 +133,11 @@ export function PreviewPane({
     onPauseAnimations: (on: boolean) => void;
     /** The step view, shown for the `Steps` view. */
     stepView: ReactNode;
+    /** The message has an edit in this session. */
+    edited: boolean;
+    onEditRaw: (text: string) => void;
+    onResetMessage: () => void;
+    onSaveVariant: (name: string) => void;
 }) {
     const left = useRef<HTMLDivElement>(null);
     const right = useRef<HTMLDivElement>(null);
@@ -84,7 +156,7 @@ export function PreviewPane({
             {value}
         </pre>
     );
-    const raw = text(rawText, 'raw-output');
+    const raw = <RawEditor text={rawText} edited={edited} onEdit={onEditRaw} onReset={onResetMessage} onSaveVariant={onSaveVariant} />;
     const modified = isDisplay ? (
         <PreviewFrame message={frameMessage} theme={theme} width={session.width} onRendered={onRendered} pipette={pipette} />
     ) : (

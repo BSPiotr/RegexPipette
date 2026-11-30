@@ -43,7 +43,7 @@ test.describe('Bride on the Flux chat', () => {
     test('2. Raw shows the input text', async ({ page }) => {
         await loadBride(page);
         await page.getByRole('button', { name: 'Raw', exact: true }).click();
-        const raw = await page.getByTestId('raw-output').textContent();
+        const raw = await page.getByTestId('raw-output').inputValue();
         expect(raw?.startsWith('[ 🕰️ Time')).toBe(true);
     });
 
@@ -64,7 +64,7 @@ test.describe('Bride on the Flux chat', () => {
         await page.getByRole('button', { name: 'Split', exact: true }).click();
         await expect(page.getByTestId('split-raw')).toBeVisible();
         await expect(page.getByTestId('split-modified')).toBeVisible();
-        await expect(page.getByTestId('split-raw').getByTestId('raw-output')).toContainText('🕰️');
+        await expect(page.getByTestId('split-raw').getByTestId('raw-output')).toHaveValue(/🕰️/);
         await expect(page.getByTestId('split-modified').locator('iframe')).toBeVisible();
     });
 

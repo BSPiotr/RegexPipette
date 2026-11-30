@@ -141,6 +141,36 @@ describe('placement and depth', () => {
     });
 });
 
+describe('the edit pass', () => {
+    const edit = script({ scriptName: 'Edit', findRegex: '/q/g', replaceString: 'z', minDepth: 5 });
+    const noEdit = script({ scriptName: 'No edit', findRegex: '/z/g', replaceString: 'c', runOnEdit: false });
+    const display = script({ scriptName: 'Display', findRegex: '/z/g', replaceString: 'y', markdownOnly: true });
+
+    it('runs permanent Run On Edit scripts without depth, then trims and replaces macros, then the target', () => {
+        const r = runPipeline([display, noEdit, edit], '  q {{char}} ', context, { target: 'display', placement: 2, depth: 0, editPass: true, inputIsSaved: false });
+        expect(r.results.map((x) => [x.scriptName, x.pass, x.status, x.skipReason ?? null])).toEqual([
+            ['No edit', 'edit', 'skipped', 'not run on edit'],
+            ['Edit', 'edit', 'ran', null],
+            ['Display', 'display', 'ran', null],
+        ]);
+        expect(r.editPassOutput).toBe(`z ${chat.charName}`);
+        expect(r.output).toBe(`y ${chat.charName.replace(/z/g, 'y')}`);
+    });
+
+    it('is all that runs for the Saved target', () => {
+        const r = runPipeline([display, noEdit, edit], 'q', context, { target: 'saved', placement: 2, editPass: true });
+        expect(r.output).toBe('z');
+        expect(r.results.find((x) => x.scriptName === 'Display')!.skipReason).toBe('wrong target');
+    });
+
+    it('tracks sources from the text after its macro pass', () => {
+        const r = runPipeline([edit, display], ' q{{char}}', context, { target: 'display', placement: 2, editPass: true, trackSources: true });
+        expect(r.output).toBe(`y${chat.charName.replace(/z/g, 'y')}`);
+        expect(r.sourceMap!.at(-1)!.end).toBe(r.output.length);
+        expect(r.sourceMap!.find((x) => x.start === 0)!.script).toBe(1);
+    });
+});
+
 describe('substituteRegex', () => {
     it('mode 2 escapes macro values before they enter the regex', () => {
         const r = runPipeline(scripts, 'Mx. Vale and Mxx Vale', context, {

@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { formatColor, parseColor, type ChatMessage, type ScannedVariable } from '../core/index.ts';
 import { ColorPicker } from './Knobs.tsx';
-import { effectiveDepth, newSeed, type LoadedScripts, type PasteRole, type Session } from './model.ts';
+import { effectiveDepth, isEdited, newSeed, type LoadedScripts, type PasteRole, type Session } from './model.ts';
 import { SOURCE_LABELS, SOURCES, type Source } from './suite.ts';
 
 type Update = (patch: Partial<Session>) => void;
@@ -137,6 +137,11 @@ export function MessagesPanel({
                         >
                             <span className="index">#{m.index}</span> <span className="name">{m.name}</span>{' '}
                             <span className="depth">{m.depth === null ? 'hidden' : `depth ${m.depth}`}</span>
+                            {isEdited(session, m) && (
+                                <span className="edited-badge" data-testid="message-edited">
+                                    Edited
+                                </span>
+                            )}
                             <span className="first-line">{m.text.split('\n').find((line) => line.trim()) ?? ''}</span>
                         </button>
                     </li>
@@ -172,6 +177,10 @@ export function MessagesPanel({
             <label>
                 <input type="checkbox" checked={session.inputIsSaved} onChange={(e) => update({ inputIsSaved: e.target.checked })} /> Input is
                 already saved
+            </label>
+            <label title="For an edited message, run the scripts marked Run On Edit first, as SillyTavern does when you save an edit. They run in place of the permanent scripts.">
+                <input type="checkbox" checked={session.runEditScripts} onChange={(e) => update({ runEditScripts: e.target.checked })} /> Run edit
+                scripts
             </label>
         </section>
     );

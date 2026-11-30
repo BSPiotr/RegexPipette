@@ -3,6 +3,7 @@
 // AGPL-3.0. Regex Pipette adds a result for every script, the Saved pass for unsaved input,
 // resuming from a script index, and seeded {{random}}.
 // The macro pass on the first message follows messageFormatting, public/script.js:1808-1815.
+// The edit pass follows updateMessage, public/script.js:8167-8210.
 
 import type { RegexScript, Target, Variables } from '../model.ts';
 import { evaluateMacros } from './macros/engine.ts';
@@ -30,8 +31,11 @@ export type SkipReason =
     | 'no find regex'
     | 'empty input';
 
-/** Which pass ran the script. `saved` runs scripts with neither flag on unsaved input. */
-export type Pass = 'saved' | 'display' | 'prompt';
+/**
+ * Which pass ran the script. `saved` runs scripts with neither flag on unsaved input. `edit`
+ * runs them on an edited message, as SillyTavern does when the edit is saved.
+ */
+export type Pass = 'saved' | 'edit' | 'display' | 'prompt';
 
 export interface ScriptResult {
     /** Index of the script in the input list. */
@@ -105,6 +109,13 @@ export interface PipelineOptions {
     inputIsSaved?: boolean;
     /** The text comes from a message edit. Scripts without runOnEdit are skipped. */
     isEdit?: boolean;
+    /**
+     * The input is an edited message. The scripts with neither flag set and `runOnEdit` run
+     * first, without depth, then the text is trimmed and its macros replaced, as SillyTavern
+     * does when it saves an edit. The target's own scripts follow. For the Saved target, the
+     * edit pass is all that runs. `inputIsSaved` doesn't apply.
+     */
+    editPass?: boolean;
     /** Seed for {{random}}. */
     seed?: string | number;
     /**
@@ -137,6 +148,8 @@ export interface PipelineResult {
     output: string;
     /** The text after the first-message macro pass, when it ran. The scripts start from it. */
     macroPassOutput?: string;
+    /** The text after the edit pass, its trim, and its macro pass, when the run had an edit pass. */
+    editPassOutput?: string;
     /** Which script wrote each part of `output`, when the run tracks sources. */
     sourceMap?: SourceSpan[];
     /** All variables at the end of the run, including writes made during it. */
@@ -163,16 +176,16 @@ function isPermanent(script: RegexScript): boolean {
  */
 export function getExecutionOrder(
     scripts: RegexScript[],
-    options: Pick<PipelineOptions, 'target' | 'inputIsSaved'>,
+    options: Pick<PipelineOptions, 'target' | 'inputIsSaved' | 'editPass'>,
 ): { index: number; pass: Pass }[] {
     const all = scripts.map((_, index) => index);
-    if (options.target === 'saved') return all.map((index) => ({ index, pass: 'saved' as const }));
     const pass: Pass = options.target;
-    if (options.inputIsSaved) return all.map((index) => ({ index, pass }));
+    const first: Pass | null = options.editPass ? 'edit' : options.target === 'saved' || options.inputIsSaved ? null : 'saved';
+    if (!first) return all.map((index) => ({ index, pass }));
     const permanent = all.filter((i) => isPermanent(scripts[i]!));
     const rest = all.filter((i) => !isPermanent(scripts[i]!));
     return [
-        ...permanent.map((index) => ({ index, pass: 'saved' as const })),
+        ...permanent.map((index) => ({ index, pass: first })),
         ...rest.map((index) => ({ index, pass })),
     ];
 }
@@ -192,11 +205,11 @@ function getSkipReason(
         (script.promptOnly && isPrompt) ||
         (!script.markdownOnly && !script.promptOnly && !isMarkdown && !isPrompt);
     if (!targetMatches) {
-        return isPermanent(script) && options.inputIsSaved ? 'input is saved' : 'wrong target';
+        return isPermanent(script) && (options.inputIsSaved || options.editPass) ? 'input is saved' : 'wrong target';
     }
-    if (options.isEdit && !script.runOnEdit) return 'not run on edit';
-    // SillyTavern passes no depth when a message arrives, so the Saved pass ignores depth limits.
-    const depth = pass === 'saved' ? undefined : options.depth;
+    if ((options.isEdit || pass === 'edit') && !script.runOnEdit) return 'not run on edit';
+    // SillyTavern passes no depth when a message arrives or an edit is saved, so these passes ignore depth limits.
+    const depth = pass === 'saved' || pass === 'edit' ? undefined : options.depth;
     if (typeof depth === 'number') {
         const { minDepth, maxDepth } = script;
         if (
@@ -288,6 +301,13 @@ function macroPassStep(order: { pass: Pass }[], options: PipelineOptions): numbe
     return first === -1 ? order.length : first;
 }
 
+/** Where the edit pass's trim and macro pass run: after the last edit step. -1 without an edit pass. */
+function editMacroStep(order: { pass: Pass }[], options: PipelineOptions): number {
+    if (!options.editPass) return -1;
+    const after = order.findIndex((s) => s.pass !== 'edit');
+    return after === -1 ? order.length : after;
+}
+
 /** Runs each script in order on the input and returns a result for every script. */
 export function runPipeline(
     scripts: RegexScript[],
@@ -306,12 +326,14 @@ export function runPipeline(
     const activeReport = { current: totals };
     const stores = makeStores(context, activeReport);
     const macroStep = macroPassStep(order, options);
+    const editStep = editMacroStep(order, options);
     let macroPassOutput: string | undefined;
+    let editPassOutput: string | undefined;
 
     let text = input;
     let step = 0;
-    /** The step before which the macro pass ran, and its output length, for the source map. */
-    let macroReset: { step: number; length: number } | undefined;
+    /** The steps before which a macro pass rewrote the whole text, and its output length, for the source map. */
+    const resets: { step: number; length: number }[] = [];
 
     const runMacroPass = () => {
         activeReport.current = totals;
@@ -319,7 +341,20 @@ export function runPipeline(
         const env = makeEnvs(context, stores, totals, createRandom(`${seed}|first message`)).trim;
         text = evaluateMacros(text, env);
         macroPassOutput = text;
-        macroReset = { step, length: text.length };
+        resets.push({ step, length: text.length });
+    };
+    const runEditMacroPass = () => {
+        activeReport.current = totals;
+        // updateMessage trims (trim_spaces is on by default), then calls substituteParams(text),
+        // so {{char}} is the current character.
+        const env = makeEnvs(context, stores, totals, createRandom(`${seed}|edit`)).base;
+        text = evaluateMacros(text.trim(), env);
+        editPassOutput = text;
+        resets.push({ step, length: text.length });
+    };
+    const beforeStep = () => {
+        if (step === editStep && editPassOutput === undefined) runEditMacroPass();
+        if (step === macroStep && macroPassOutput === undefined) runMacroPass();
     };
 
     // Reuse cached results for every step that runs before script fromIndex.
@@ -329,7 +364,7 @@ export function runPipeline(
         const stopAt = order.findIndex((s) => s.index === fromIndex);
         const limit = stopAt === -1 ? order.length : stopAt;
         while (step < limit) {
-            if (step === macroStep && macroPassOutput === undefined) runMacroPass();
+            beforeStep();
             const { index, pass } = order[step]!;
             const cached = cache[step];
             if (!canUseCache(cached, index, pass) || cached.input !== text) break;
@@ -345,7 +380,7 @@ export function runPipeline(
     options.onCacheReused?.(step);
 
     for (; step < order.length; step++) {
-        if (step === macroStep && macroPassOutput === undefined) runMacroPass();
+        beforeStep();
         const { index, pass } = order[step]!;
         const script = scripts[index]!;
         const base = {
@@ -407,13 +442,13 @@ export function runPipeline(
         options.onScriptResult?.(result);
         text = result.output;
     }
-    if (macroStep === order.length && macroPassOutput === undefined) runMacroPass();
+    beforeStep();
 
     const sourceMap = options.trackSources
         ? buildSourceMap(
               input.length,
               results.map((r) => ({ script: r.index, inputLength: r.input.length, edits: r.edits })),
-              macroReset,
+              resets,
           )
         : undefined;
 
@@ -421,6 +456,7 @@ export function runPipeline(
         input,
         output: text,
         ...(macroPassOutput !== undefined ? { macroPassOutput } : {}),
+        ...(editPassOutput !== undefined ? { editPassOutput } : {}),
         ...(sourceMap ? { sourceMap } : {}),
         variables: snapshot(stores),
         results,
