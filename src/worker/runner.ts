@@ -1,6 +1,6 @@
 // Runs one pipeline request inside a worker and reports progress after each script.
 
-import { evaluateMacros, findDependency, inspectScript, probeScript, runPipeline } from '../core/index.ts';
+import { evaluateMacros, findDependency, inspectScript, probeScripts, runPipeline } from '../core/index.ts';
 import { createMacroReport, createVariableStore } from '../core/pipeline/macros/env.ts';
 import { compactResult, type RunRequest, type TaskRequest, type WorkerMessage, type WorkerRequest } from './protocol.ts';
 
@@ -39,7 +39,7 @@ export function handleTask({ task }: TaskRequest, post: (message: WorkerMessage)
     try {
         switch (task.kind) {
             case 'probe':
-                post({ type: 'taskDone', value: probeScript(task.script, task.input, task.context, task.options) });
+                post({ type: 'taskDone', value: probeScripts(task.scripts, task.input, task.context, task.options) });
                 break;
             case 'inspect':
                 post({ type: 'taskDone', value: inspectScript(task.script, task.input, task.context, task.options, task.limit) });

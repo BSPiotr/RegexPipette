@@ -58,9 +58,21 @@ function runAlone(
     return run.results[0]!;
 }
 
+/** Options for a probe. `inputIsSaved` works as it does in a full run. */
+export type ProbeOptions = SingleScriptOptions & { inputIsSaved?: boolean };
+
+/**
+ * Runs scripts on an input the way the full run would at another position: in the same
+ * target, and with `inputIsSaved` on, scripts with neither flag skip as `input is saved`.
+ * Returns one result per script.
+ */
+export function probeScripts(scripts: RegexScript[], input: string, context: PipelineContext, options: ProbeOptions): ScriptResult[] {
+    return runPipeline(scripts, input, context, { ...options, inputIsSaved: options.inputIsSaved ?? false }).results;
+}
+
 /** Runs one script on an input, as it would run at another position. Returns its result. */
-export function probeScript(script: RegexScript, input: string, context: PipelineContext, options: SingleScriptOptions): ScriptResult {
-    return runAlone(script, input, context, options, false);
+export function probeScript(script: RegexScript, input: string, context: PipelineContext, options: ProbeOptions): ScriptResult {
+    return probeScripts([script], input, context, options)[0]!;
 }
 
 /**

@@ -61,6 +61,13 @@ describe('probeScript', () => {
         const promptOnly = script('P', '/a/g', 'b', { markdownOnly: false, promptOnly: true });
         expect(probeScript(promptOnly, 'aaa', context, options).skipReason).toBe('wrong target');
     });
+
+    it('skips a script with neither flag when the input is already saved', () => {
+        const permanent = script('S', '/a/g', 'b', { markdownOnly: false, promptOnly: false });
+        const display = { ...options, target: 'display' as const };
+        expect(probeScript(permanent, 'aaa', context, display).matchCount).toBe(3);
+        expect(probeScript(permanent, 'aaa', context, { ...display, inputIsSaved: true }).skipReason).toBe('input is saved');
+    });
 });
 
 describe('findDependency', () => {
@@ -95,8 +102,8 @@ describe('pool tasks', () => {
     it('runs a task and times out a slow one', async () => {
         const pool = new PipelineWorkerPool(createNodeWorker, 300);
         try {
-            const probe = await pool.task({ kind: 'probe', script: script('A', '/a/g', 'b'), input: 'aa', context, options });
-            expect(probe.matchCount).toBe(2);
+            const probe = await pool.task({ kind: 'probe', scripts: [script('A', '/a/g', 'b')], input: 'aa', context, options });
+            expect(probe[0]!.matchCount).toBe(2);
             const slow = script('Slow', '/(a+)+$/', 'x');
             await expect(pool.task({ kind: 'inspect', script: slow, input: 'a'.repeat(40) + '!', context, options })).rejects.toBeInstanceOf(
                 TaskTimeoutError,

@@ -8,6 +8,7 @@ import type {
     PipelineContext,
     PipelineOptions,
     PipelineResult,
+    ProbeOptions,
     RegexScript,
     ScriptResult,
     SingleScriptOptions,
@@ -26,7 +27,7 @@ export interface RunRequest {
 
 /** One script run alone, for the editor and for drag previews. */
 export type TaskSpec =
-    | { kind: 'probe'; script: RegexScript; input: string; context: PipelineContext; options: SingleScriptOptions }
+    | { kind: 'probe'; scripts: RegexScript[]; input: string; context: PipelineContext; options: ProbeOptions }
     | { kind: 'inspect'; script: RegexScript; input: string; context: PipelineContext; options: SingleScriptOptions; limit?: number }
     | {
           kind: 'dependsOn';
@@ -38,7 +39,7 @@ export type TaskSpec =
       };
 
 export interface TaskValues {
-    probe: ScriptResult;
+    probe: ScriptResult[];
     inspect: InspectResult;
     dependsOn: DependencyResult;
 }

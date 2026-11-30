@@ -68,6 +68,8 @@ interface RunState {
     totalMs: number;
     wallMs: number;
     reasoningOutput: string | null;
+    /** Results of the reasoning run, when the message has reasoning. */
+    reasoningResults: ScriptResult[] | null;
     reasoningDurationMs: number | null;
 }
 
@@ -83,6 +85,27 @@ function safe<T>(fn: () => T): { value: T | null; error: string } {
     } catch (error) {
         return { value: null, error: error instanceof Error ? error.message : String(error) };
     }
+}
+
+/** A result as the drag preview shows it: the match count, or why the script didn't run. */
+function resultText(r: ScriptResult): string {
+    return r.status === 'ran' ? String(r.matchCount) : r.status === 'skipped' ? (r.skipReason ?? 'skipped') : r.status;
+}
+
+/**
+ * The drag preview's line. A script with neither flag skips when the input is already saved,
+ * as in the full run, and the line says so in place of a count. `results` is null while the
+ * probe is still running.
+ */
+function probeLine(results: ScriptResult[] | null, now: string | null): string {
+    const nowPart = now === null ? '' : ` (now ${now})`;
+    if (!results) return `Matches here: …${nowPart}`;
+    if (results.length > 0 && results.every((r) => r.status === 'skipped' && r.skipReason === 'input is saved')) {
+        return 'Skipped: input is already saved';
+    }
+    const ran = results.filter((r) => r.status === 'ran');
+    const here = ran.length ? String(ran.reduce((n, r) => n + r.matchCount, 0)) : results[0] ? resultText(results[0]) : '0';
+    return `Matches here: ${here}${nowPart}`;
 }
 
 function errorText(e: unknown): string {
@@ -251,9 +274,12 @@ export function App() {
                 try {
                     const result = await runCached(pool, messageCache, runScripts, runInput);
                     let reasoningOutput: string | null = null;
+                    let reasoningResults: ScriptResult[] | null = null;
                     if (reasoningInput) {
                         const { durationMs: _durationMs, ...reasoningRun } = reasoningInput;
-                        reasoningOutput = (await runCached(pool, reasoningCache, runScripts, reasoningRun)).output;
+                        const reasoning = await runCached(pool, reasoningCache, runScripts, reasoningRun);
+                        reasoningOutput = reasoning.output;
+                        reasoningResults = reasoning.results;
                     }
                     setRun({
                         entries: ranEntries,
@@ -262,6 +288,7 @@ export function App() {
                         totalMs: result.totalMs,
                         wallMs: result.wallMs,
                         reasoningOutput,
+                        reasoningResults,
                         reasoningDurationMs: reasoningInput?.durationMs ?? null,
                     });
                     runIdRef.current += 1;
@@ -288,6 +315,16 @@ export function App() {
         for (const r of run.results) {
             const uid = run.entries[r.index]?.uid;
             if (uid) map.set(uid, r);
+        }
+        return map;
+    }, [run]);
+
+    /** Results on the message's reasoning, for scripts that ran on it. */
+    const reasoningByUid = useMemo(() => {
+        const map = new Map<string, ScriptResult>();
+        for (const r of run?.reasoningResults ?? []) {
+            const uid = run!.entries[r.index]?.uid;
+            if (uid && r.status === 'ran') map.set(uid, r);
         }
         return map;
     }, [run]);
@@ -424,19 +461,18 @@ export function App() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [selectedEntry?.script, selectedResult, run, runInput, inspectNonce]);
 
-    // ---- Drag preview: matches the dragged script would get at the position under the pointer ----
+    // ---- Drag preview: matches the dragged scripts would get at the position under the pointer ----
     const dragBase = useRef<{ key: string; inputs: Map<string, string>; output: string } | null>(null);
-    const dragState = useRef<{ uids: string[]; target: DropTarget | null } | null>(null);
+    /** `uids` are the dragged rows. A drag from the library has none, only `scripts`. */
+    const dragState = useRef<{ key: string; uids: string[]; scripts: RegexScript[]; target: DropTarget | null } | null>(null);
 
     const probeDrag = useCallback(() => {
         const state = dragState.current;
         const pool = editorPoolRef.current;
-        if (!state || !state.target || !run || !runInput || !pool) return;
+        if (!state || !state.target || !run || !runInput || !pool || state.scripts.length === 0) return;
         const { uids, target } = state;
-        const primary = entries.find((e) => e.uid === uids[0]);
-        if (!primary) return;
-        const now = resultsByUid.get(primary.uid);
-        const nowText = !now ? '…' : now.status === 'ran' ? String(now.matchCount) : now.status === 'skipped' ? (now.skipReason ?? 'skipped') : now.status;
+        const primary = uids.length ? resultsByUid.get(uids[0]!) : undefined;
+        const nowText = uids.length ? (primary ? resultText(primary) : '…') : null;
         const firstIndex = Math.min(...uids.map((uid) => entries.findIndex((e) => e.uid === uid)));
         // Above the dragged rows, the current run has the right input. Below them, the input
         // must come from a run without the dragged scripts.
@@ -446,8 +482,8 @@ export function App() {
             input = atUid ? resultsByUid.get(atUid)?.input : run.output;
         } else {
             const base = dragBase.current;
-            if (!base || base.key !== uids.join(',')) {
-                setDragProbe(`Matches here: … (now ${nowText})`);
+            if (!base || base.key !== state.key) {
+                setDragProbe(probeLine(null, nowText));
                 return;
             }
             let k = target.index;
@@ -456,19 +492,22 @@ export function App() {
             input = uid ? base.inputs.get(uid) : base.output;
         }
         if (input === undefined) return;
-        const { context, placement, depth, seed } = runInput;
+        const { context, placement, depth, seed, inputIsSaved } = runInput;
+        // A drag moves one script, or a selection or group. The probe runs the first one, as the
+        // label names it. A library bundle runs whole, since its scripts work together.
+        const scripts = uids.length ? state.scripts.slice(0, 1) : state.scripts;
         void pool
-            .task({ kind: 'probe', script: primary.script, input, context, options: { target: runInput.target, placement, depth, seed } })
-            .then((r) => {
+            .task({ kind: 'probe', scripts, input, context, options: { target: runInput.target, placement, depth, seed, inputIsSaved } })
+            .then((results) => {
                 if (dragState.current !== state) return;
-                const here = r.status === 'ran' ? String(r.matchCount) : r.status === 'skipped' ? (r.skipReason ?? 'skipped') : r.status;
-                setDragProbe(`Matches here: ${here} (now ${nowText})`);
+                setDragProbe(probeLine(results, nowText));
             })
             .catch(() => {});
     }, [entries, run, runInput, resultsByUid]);
 
-    const onDragTarget = useCallback(
-        (uids: string[], target: DropTarget | null) => {
+    /** Starts, updates, or ends the probe for a drag. `uids` are rows in the list, or none for a library entry. */
+    const setDragTarget = useCallback(
+        (key: string, uids: string[], scripts: RegexScript[], target: DropTarget | null) => {
             if (!target) {
                 dragState.current = null;
                 setDragProbe('');
@@ -476,10 +515,9 @@ export function App() {
                 setInspectNonce((n) => n + 1);
                 return;
             }
-            const key = uids.join(',');
-            const starting = !dragState.current || dragState.current.uids.join(',') !== key;
-            dragState.current = { uids, target };
-            if (starting && runInput && dragPoolRef.current) {
+            const starting = !dragState.current || dragState.current.key !== key;
+            dragState.current = { key, uids, scripts, target };
+            if (starting && uids.length && runInput && dragPoolRef.current) {
                 dragBase.current = null;
                 const remaining = entries.filter((e) => !uids.includes(e.uid));
                 const { input, context, ...options } = runInput;
@@ -491,7 +529,7 @@ export function App() {
                         options,
                     )
                     .then((result) => {
-                        if (dragState.current?.uids.join(',') !== key) return;
+                        if (dragState.current?.key !== key) return;
                         const inputs = new Map<string, string>();
                         for (const r of result.results) inputs.set(remaining[r.index]!.uid, r.input);
                         dragBase.current = { key, inputs, output: result.output };
@@ -502,6 +540,14 @@ export function App() {
             probeDrag();
         },
         [entries, runInput, probeDrag],
+    );
+
+    const onDragTarget = useCallback(
+        (uids: string[], target: DropTarget | null) => {
+            const scripts = uids.map((uid) => entries.find((e) => e.uid === uid)?.script).filter((x): x is RegexScript => !!x);
+            setDragTarget(`rows:${uids.join(',')}`, uids, scripts, target);
+        },
+        [entries, setDragTarget],
     );
 
     // ---- Editing ----
@@ -768,6 +814,7 @@ export function App() {
                             entries={entries}
                             baseline={baseline}
                             results={resultsByUid}
+                            reasoningResults={reasoningByUid}
                             warnings={warnings}
                             session={session}
                             update={update}

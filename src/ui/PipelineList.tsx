@@ -40,6 +40,8 @@ export interface PipelineListProps {
     entries: Entry[];
     baseline: Baseline;
     results: Map<string, ScriptResult>;
+    /** Results on the message's reasoning, only for scripts that ran on it. */
+    reasoningResults: Map<string, ScriptResult>;
     warnings: Map<string, ScriptWarning[]>;
     session: Session;
     update: (patch: Partial<Session>) => void;
@@ -183,8 +185,21 @@ export function PipelineList(props: PipelineListProps) {
         return Math.max(1, Math.min(rows.length, Math.round(y / ROW_HEIGHT)));
     };
 
+    const [dragBlocked, setDragBlocked] = useState(false);
+    useEffect(() => {
+        if (!dragBlocked) return;
+        const timer = setTimeout(() => setDragBlocked(false), 4000);
+        return () => clearTimeout(timer);
+    }, [dragBlocked]);
+
     const startDrag = (e: ReactPointerEvent, uids: string[], label: string) => {
-        if (filtering || e.button !== 0) return;
+        if (e.button !== 0) return;
+        if (filtering) {
+            // Rows outside the search are hidden, so a drop position would be unclear.
+            e.preventDefault();
+            setDragBlocked(true);
+            return;
+        }
         e.preventDefault();
         e.stopPropagation();
         viewport.current?.setPointerCapture(e.pointerId);
@@ -275,7 +290,11 @@ export function PipelineList(props: PipelineListProps) {
                         {f.label}
                     </button>
                 ))}
-                {filtering && <span className="hint">Clear the search and filters to drag scripts.</span>}
+                {dragBlocked && filtering && (
+                    <span className="hint drag-blocked" role="status">
+                        Clear the search to reorder.
+                    </span>
+                )}
             </div>
             {props.moveNotice && (
                 <div className="move-notice" role="status">
@@ -365,6 +384,7 @@ export function PipelineList(props: PipelineListProps) {
                         }
                         const { entry } = row;
                         const result = results.get(entry.uid);
+                        const reasoning = props.reasoningResults.get(entry.uid);
                         const change = entryChange(entry, baseline);
                         const rowWarnings = warnings.get(entry.uid) ?? [];
                         const status = statusOf(entry, result);
@@ -428,6 +448,11 @@ export function PipelineList(props: PipelineListProps) {
                                 <span className={`badge ${result?.status === 'ran' ? '' : 'muted'}`} data-testid="match-count" title={result?.error}>
                                     {badgeText(entry, result)}
                                 </span>
+                                {reasoning && (
+                                    <span className="badge reasoning-badge" data-testid="reasoning-count" title="Matches in the reasoning">
+                                        {reasoning.matchCount}
+                                    </span>
+                                )}
                             </div>
                         );
                     })}
