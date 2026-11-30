@@ -18,6 +18,7 @@ import {
     type RewriteCheck,
     type RewriteInput,
     type SourceSpan,
+    type StepDiff,
     type ScannedVariable,
     type ScriptResult,
     type VariableRead,
@@ -53,6 +54,7 @@ import { ScriptEditor, type AsyncValue } from './ScriptEditor.tsx';
 import { ElementPanel } from './ElementPanel.tsx';
 import { AnimationsPanel } from './AnimationsPanel.tsx';
 import { applyPause } from './animations.ts';
+import { StepView, type Step } from './StepView.tsx';
 import { colorsOf, knobsOf, type ColorScope, type EditPhase } from './knob-list.ts';
 import { ColorsPanel } from './ColorsPanel.tsx';
 import { elementPath, resolvePath, sourceOf } from './pipette.ts';
@@ -232,6 +234,11 @@ export function App() {
     const dragPoolRef = useRef<PipelineWorkerPool | null>(null);
     const checkPoolRef = useRef<PipelineWorkerPool | null>(null);
     const fixPoolRef = useRef<PipelineWorkerPool | null>(null);
+    const stepPoolRef = useRef<PipelineWorkerPool | null>(null);
+    /** The step view's script, by its place in the run. */
+    const [stepScript, setStepScript] = useState<number | null>(null);
+    const [stepDiff, setStepDiff] = useState<AsyncValue<StepDiff>>({ state: 'idle' });
+    const [stepMessage, setStepMessage] = useState<FrameMessage | null>(null);
     const [rewriteChecks, setRewriteChecks] = useState<AsyncValue<RewriteCheck[]> | null>(null);
     /** Timing check results per script, with the input they were measured on. */
     const scalingChecks = useRef(new WeakMap<RegexScript, { input: string; check: ScalingCheck }>());
@@ -314,6 +321,8 @@ export function App() {
         checkPoolRef.current = checkPool;
         const fixPool = new PipelineWorkerPool(createBrowserWorker);
         fixPoolRef.current = fixPool;
+        const stepPool = new PipelineWorkerPool(createBrowserWorker);
+        stepPoolRef.current = stepPool;
         const libraryPool = new PipelineWorkerPool(createBrowserWorker);
         libraryPoolRef.current = libraryPool;
         poolRef.current = pool;
@@ -326,6 +335,7 @@ export function App() {
             dragPool.dispose();
             checkPool.dispose();
             fixPool.dispose();
+            stepPool.dispose();
             libraryPool.dispose();
         };
     }, []);
@@ -580,6 +590,8 @@ export function App() {
         if (session.target !== 'display') update({ target: 'display' });
     }, [pipette, leavePipette, session.target, update]);
 
+    /** Moves the step view by one step, when it's shown. Read by the key handler below. */
+    const stepKeys = useRef<((by: -1 | 1) => void) | null>(null);
     // Undo and redo for the suite, and moving rows by keyboard.
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
@@ -599,6 +611,11 @@ export function App() {
             }
             if (e.key === 'Escape' && pipette && !isTextInput(e.target) && !document.querySelector('[role="dialog"]')) {
                 leavePipette();
+                return;
+            }
+            if (stepKeys.current && !e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !isTextInput(e.target)) {
+                e.preventDefault();
+                stepKeys.current(e.key === 'ArrowLeft' ? -1 : 1);
                 return;
             }
             if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && !isTextInput(e.target)) {
@@ -876,6 +893,90 @@ export function App() {
     }, [run, selected, session.target, session.swipes, messages, formatter, inspecting]);
     /** `Copy HTML` always takes the normal render. */
     const copyHtml = () => (run && selected ? formatter.afterRegex(run.output, selected) : '');
+
+    // ---- Step view: each script that changed the text ----
+    const steps = useMemo<Step[]>(
+        () =>
+            (run?.results ?? [])
+                .filter((r) => r.status === 'ran' && r.output !== r.input)
+                .map((r) => ({ index: r.index, uid: run!.entries[r.index]?.uid, name: r.scriptName, input: r.input, output: r.output })),
+        [run],
+    );
+    // The asked-for script, or the next one that changed the text, or the last step.
+    const stepAt = (() => {
+        if (!steps.length) return 0;
+        if (stepScript === null) return 0;
+        const k = steps.findIndex((st) => st.index >= stepScript);
+        return k === -1 ? steps.length - 1 : k;
+    })();
+    const currentStep = session.view === 'steps' ? (steps[stepAt] ?? null) : null;
+    const stepUnchanged =
+        currentStep && stepScript !== null && currentStep.index !== stepScript && run?.entries[stepScript]
+            ? { index: stepScript, name: run.entries[stepScript]!.script.scriptName }
+            : null;
+    const moveStep = useCallback(
+        (at: number) => {
+            const target = steps[Math.max(0, Math.min(steps.length - 1, at))];
+            if (target) setStepScript(target.index);
+        },
+        [steps],
+    );
+    // The diff, computed in a worker. A newer step cancels one still being compared.
+    useEffect(() => {
+        const pool = stepPoolRef.current;
+        if (!currentStep || !pool) {
+            setStepDiff({ state: 'idle' });
+            return;
+        }
+        let cancelled = false;
+        setStepDiff({ state: 'running' });
+        const t0 = performance.now();
+        pool.task({ kind: 'diff', before: currentStep.input, after: currentStep.output, budgetMs: 200 }, 5000)
+            .then((value) => {
+                if (cancelled) return;
+                setStepDiff({ state: 'done', value });
+                if (window.__pipette) (window.__pipette.stepMs ??= []).push({ step: currentStep.index, diffMs: value.ms, roundTripMs: performance.now() - t0, note: !value.rows });
+            })
+            .catch((e: unknown) => {
+                if (cancelled || e instanceof RunCancelledError) return;
+                setStepDiff(e instanceof TaskTimeoutError ? { state: 'done', value: { rows: null, added: 0, removed: 0, ms: 5000 } } : { state: 'failed', error: errorText(e) });
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [currentStep]);
+    // The render at that step follows the scrubber after a pause, since Sola's text takes a while to format.
+    useEffect(() => {
+        if (!currentStep || !selected || session.target !== 'display') return;
+        const timer = setTimeout(() => {
+            setStepMessage({
+                index: selected.index,
+                name: selected.name,
+                isUser: selected.isUser,
+                isSystem: selected.isSystem,
+                swipeId: session.swipes[selected.index] ?? selected.swipeId,
+                swipeCount: selected.swipes.length,
+                isLast: selected === messages.at(-1),
+                html: formatter.afterRegex(currentStep.output, selected),
+            });
+        }, 150);
+        return () => clearTimeout(timer);
+    }, [currentStep, selected, session.target, session.swipes, messages, formatter]);
+
+    useEffect(() => {
+        stepKeys.current = session.view === 'steps' && !session.split && steps.length ? (by) => moveStep(stepAt + by) : null;
+    });
+
+    /** `Show step` in a row's menu: the step view at that script. */
+    const showStep = useCallback(
+        (uid: string) => {
+            const index = run?.entries.findIndex((e) => e.uid === uid) ?? -1;
+            if (index === -1) return;
+            setStepScript(index);
+            update({ view: 'steps', split: false });
+        },
+        [run, update],
+    );
 
     const pickRef = useRef({ path: pickPath, inspecting });
     useEffect(() => {
@@ -1496,6 +1597,20 @@ export function App() {
                             onPipette={togglePipette}
                             pauseAnimations={pauseAll}
                             onPauseAnimations={setPauseAll}
+                            stepView={
+                                <StepView
+                                    steps={steps}
+                                    at={stepAt}
+                                    onMove={moveStep}
+                                    unchanged={stepUnchanged}
+                                    diff={stepDiff}
+                                    message={currentStep && session.target === 'display' ? stepMessage : null}
+                                    showRender={session.target === 'display'}
+                                    theme={theme}
+                                    width={session.width}
+                                    onOpenScript={openScript}
+                                />
+                            }
                         />
                     ) : (
                         <p className="empty">Open a chat or paste text to see a message. Open a preset or regex file to run its scripts.</p>
@@ -1616,6 +1731,7 @@ export function App() {
                             onCloseNotice={() => setMoveNotice(null)}
                             onAddToLibrary={addRowsToLibrary}
                             externalDrag={libraryDrag?.id ?? null}
+                            onShowStep={showStep}
                             onExternalTarget={onLibraryTarget}
                         />
                     </section>

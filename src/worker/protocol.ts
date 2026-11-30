@@ -15,6 +15,7 @@ import type {
     ScalingResult,
     ScriptResult,
     SingleScriptOptions,
+    StepDiff,
 } from '../core/index.ts';
 
 /** Pipeline options that can cross a worker boundary (no callbacks). */
@@ -41,7 +42,8 @@ export type TaskSpec =
           options: SingleScriptOptions;
       }
     | { kind: 'scaling'; script: RegexScript; input: string; context: PipelineContext; options: SingleScriptOptions }
-    | { kind: 'rewrites'; scripts: RegexScript[]; index: number; current: RewriteInput; messages: RewriteInput[] };
+    | { kind: 'rewrites'; scripts: RegexScript[]; index: number; current: RewriteInput; messages: RewriteInput[] }
+    | { kind: 'diff'; before: string; after: string; budgetMs: number };
 
 export interface TaskValues {
     probe: ScriptResult[];
@@ -49,6 +51,7 @@ export interface TaskValues {
     dependsOn: DependencyResult;
     scaling: ScalingResult;
     rewrites: RewriteCheck[];
+    diff: StepDiff;
 }
 
 export interface TaskRequest {

@@ -21,6 +21,8 @@ export interface PipetteTimings {
     libraryAddMs?: number;
     /** From each knob change to the preview showing it, in ms. */
     knobMs?: number[];
+    /** Each step the step view showed: the diff's time in the worker, the time until it arrived, and whether it gave the note. */
+    stepMs?: { step: number; diffMs: number; roundTripMs: number; note: boolean }[];
 }
 
 declare global {

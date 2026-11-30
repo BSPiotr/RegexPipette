@@ -36,3 +36,4 @@ export { parseDeclarations, parseStyleSheet, splitSelectorList, type CssDeclarat
 export { compareSpecificity, specificity, unreachableName, type Specificity } from './css/selectors.ts';
 export { colorKey, formatColor, formatNumber, KEYWORDS, LENGTH_UNITS, NAMED_COLORS, parseColor, rgbToHsl, sliderRange, tokenizeValue, toHex, type LengthUnit, type Rgba, type ValueToken } from './css/values.ts';
 export { endlessAnimations, findAnimations, limitLoops, type AnimationOwner, type AnimationUse, type LoopTarget } from './css/animations.ts';
+export { diffText, type DiffRow, type Segment, type StepDiff } from './diff.ts';

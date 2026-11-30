@@ -1,6 +1,6 @@
 // Runs one pipeline request inside a worker and reports progress after each script.
 
-import { checkRewrites, evaluateMacros, findDependency, inspectScript, measureScaling, probeScripts, runPipeline } from '../core/index.ts';
+import { checkRewrites, diffText, evaluateMacros, findDependency, inspectScript, measureScaling, probeScripts, runPipeline } from '../core/index.ts';
 import { createMacroReport, createVariableStore } from '../core/pipeline/macros/env.ts';
 import { compactResult, type RunRequest, type TaskRequest, type WorkerMessage, type WorkerRequest } from './protocol.ts';
 
@@ -49,6 +49,9 @@ export function handleTask({ task }: TaskRequest, post: (message: WorkerMessage)
                 break;
             case 'scaling':
                 post({ type: 'taskDone', value: measureScaling(task.script, task.input, task.context, task.options, () => performance.now()) });
+                break;
+            case 'diff':
+                post({ type: 'taskDone', value: diffText(task.before, task.after, () => performance.now(), task.budgetMs) });
                 break;
             case 'rewrites':
                 post({ type: 'taskDone', value: checkRewrites(task.scripts, task.index, task.current, task.messages, () => performance.now()) });

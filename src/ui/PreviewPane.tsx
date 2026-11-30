@@ -42,6 +42,7 @@ export function PreviewPane({
     onPipette,
     pauseAnimations,
     onPauseAnimations,
+    stepView,
 }: {
     session: Session;
     update: (patch: Partial<Session>) => void;
@@ -63,6 +64,8 @@ export function PreviewPane({
     /** `Pause animations`: pauses endless animations and finishes one-time ones, in the preview only. */
     pauseAnimations: boolean;
     onPauseAnimations: (on: boolean) => void;
+    /** The step view, shown for the `Steps` view. */
+    stepView: ReactNode;
 }) {
     const left = useRef<HTMLDivElement>(null);
     const right = useRef<HTMLDivElement>(null);
@@ -114,6 +117,7 @@ export function PreviewPane({
                     options={[
                         { id: 'raw', label: 'Raw' },
                         { id: 'modified', label: 'Modified' },
+                        { id: 'steps', label: 'Steps' },
                     ]}
                     onChange={(view) => update({ view, split: false })}
                 />
@@ -189,7 +193,7 @@ export function PreviewPane({
                     </div>
                 </div>
             ) : (
-                <div className="pane single">{session.view === 'raw' ? raw : modified}</div>
+                <div className="pane single">{session.view === 'raw' ? raw : session.view === 'steps' ? stepView : modified}</div>
             )}
         </section>
     );

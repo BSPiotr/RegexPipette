@@ -1,11 +1,11 @@
 // Phase 6: the Animations panel, Pause animations, Find the costly animation, the fixes,
 // Styled by with longhands, and the step view.
 
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { PRIVATE_DIR } from '../tests/helpers.ts';
-import { frame, freshApp, openFile, pasteText, publicFile, solaChat, solaPreset, waitForRender } from './helpers.ts';
+import { bridePreset, fluxChat, frame, freshApp, openFile, pasteText, publicFile, revealRow, solaChat, solaPreset, waitForRender } from './helpers.ts';
 
 const hasSola = !!solaPreset && !!solaChat;
 const panel = (page: Page) => page.getByRole('region', { name: 'Animations' });
@@ -204,3 +204,57 @@ test.describe('Sola on its capture chat', () => {
 function existsPrivate(): boolean {
     return hasSola;
 }
+
+test.describe('the step view', () => {
+    test('8. Bride on the Flux chat shows <details class="ffl" added at FF6a5 Ledger: Frame, from Show step', async ({ page }) => {
+        test.skip(!bridePreset || !fluxChat, 'examples/private has no Bride preset or Flux chat');
+        await freshApp(page);
+        await openFile(page, 'Open preset', bridePreset!);
+        await openFile(page, 'Open chat', fluxChat!);
+        await waitForRender(page);
+        const ledger = await revealRow(page, 'FF6a5 Ledger: Frame');
+        await ledger.hover();
+        await ledger.getByRole('button', { name: 'More for FF6a5 Ledger: Frame' }).click();
+        await page.getByRole('menuitem', { name: 'Show step' }).click();
+        const view = page.getByTestId('step-view');
+        await expect(view.getByTestId('step-script')).toHaveText(/FF6a5 Ledger: Frame$/);
+        const added = view.locator('.step-diff mark.diff-char-added');
+        await expect.poll(async () => (await added.allTextContents()).join('')).toContain('<details class="ffl"');
+        await expect(page.frameLocator('iframe[title="Step preview"]').locator('details.custom-ffl')).toBeAttached();
+
+        // The arrow keys move one step, and the script link selects the script in the list.
+        const position = view.getByTestId('step-position');
+        const at = Number((await position.textContent())!.match(/Step (\d+)/)![1]);
+        await page.locator('body').press('ArrowRight');
+        await expect(position).toContainText(`Step ${at + 1} of`);
+        await page.locator('body').press('ArrowLeft');
+        await expect(position).toContainText(`Step ${at} of`);
+        await view.getByTestId('step-script').click();
+        await expect(page.getByRole('region', { name: 'Script editor' }).locator('.editor-title')).toHaveText('FF6a5 Ledger: Frame');
+        if (existsSync(PRIVATE_DIR)) {
+            mkdirSync(join(PRIVATE_DIR, 'screenshots'), { recursive: true });
+            await page.screenshot({ path: join(PRIVATE_DIR, 'screenshots', 'phase6-steps-bride.png') });
+        }
+    });
+
+    test('9. scrubbing through every step of Sola keeps each diff under 200 ms or shows the note', async ({ page }) => {
+        test.skip(!hasSola, 'examples/private has no Sola preset or Sola chat');
+        await openSola(page);
+        await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Steps' }).click();
+        const view = page.getByTestId('step-view');
+        const total = Number((await view.getByTestId('step-position').textContent())!.match(/of (\d+)/)![1]);
+        expect(total).toBeGreaterThan(20);
+        await expect.poll(() => page.evaluate(() => window.__pipette?.stepMs?.length ?? 0)).toBe(1);
+        for (let k = 1; k < total; k++) {
+            await page.locator('body').press('ArrowRight');
+            await expect.poll(() => page.evaluate(() => window.__pipette?.stepMs?.length ?? 0)).toBe(k + 1);
+        }
+        const timings = await page.evaluate(() => window.__pipette!.stepMs!);
+        expect(timings.length).toBe(total);
+        for (const t of timings) expect(t.note || t.diffMs < 200, `step #${t.step}: ${t.diffMs.toFixed(1)} ms`).toBe(true);
+        const sorted = timings.map((t) => t.roundTripMs).sort((a, b) => a - b);
+        console.log(
+            `Sola steps: ${total}, diff max ${Math.max(...timings.map((t) => t.diffMs)).toFixed(1)} ms, round trip median ${sorted[Math.floor(sorted.length / 2)]!.toFixed(1)} ms, max ${sorted.at(-1)!.toFixed(1)} ms, notes ${timings.filter((t) => t.note).length}`,
+        );
+    });
+});

@@ -1449,3 +1449,100 @@ button.link {
 .animation-fixes input[type='number'] {
     width: 4em;
 }
+
+/* ---- Row menu ---- */
+
+.row-more {
+    padding: 0 5px;
+    line-height: 1.2;
+    opacity: 0;
+}
+
+.script-row:hover .row-more,
+.script-row.selected .row-more,
+.row-more[aria-expanded='true'],
+.row-more:focus-visible {
+    opacity: 1;
+}
+
+.row-menu {
+    position: absolute;
+    right: 40px;
+    top: 26px;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    background: #262626;
+    border: 1px solid #444;
+    border-radius: 4px;
+    padding: 2px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+.row-menu button {
+    border: 0;
+    text-align: left;
+    background: none;
+}
+
+.row-menu button:hover:not(:disabled) {
+    background: #333;
+}
+
+/* ---- Step view ---- */
+
+.step-view {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+}
+
+.step-bar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.step-bar input[type='range'] {
+    flex: 1 1 200px;
+}
+
+.step-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+}
+
+.step-body.text-only {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.step-diff .diff {
+    margin: 0;
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+.step-render {
+    overflow: auto;
+}
+
+mark.diff-char-added {
+    background: #1f5f2c;
+    color: inherit;
+}
+
+mark.diff-char-removed {
+    background: #6b2222;
+    color: inherit;
+    text-decoration: line-through;
+}
+
+.diff-elided {
+    color: var(--muted);
+    font-style: italic;
+}

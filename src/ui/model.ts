@@ -58,7 +58,8 @@ export interface Session {
     globalVariables: Record<string, string>;
     seed: string;
     target: Target;
-    view: 'raw' | 'modified';
+    /** `steps` is the step view: each script that changed the text, one at a time. */
+    view: 'raw' | 'modified' | 'steps';
     split: boolean;
     width: WidthPreset;
     theme: StTheme | null;

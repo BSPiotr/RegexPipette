@@ -63,10 +63,28 @@ export interface PipelineListProps {
     externalDrag: string | null;
     /** Called when the drop position of a library drag changes, and with null off the list. */
     onExternalTarget: (target: DropTarget | null) => void;
+    /** `Show step` in a row's menu: the step view at that script. */
+    onShowStep: (uid: string) => void;
 }
 
 export function PipelineList(props: PipelineListProps) {
     const { entries, baseline, results, warnings, session, update, selection } = props;
+    /** The row whose menu is open. */
+    const [menuUid, setMenuUid] = useState<string | null>(null);
+    useEffect(() => {
+        if (!menuUid) return;
+        const close = (e: Event) => {
+            if (e.type === 'keydown' && (e as globalThis.KeyboardEvent).key !== 'Escape') return;
+            if (e.type === 'pointerdown' && (e.target as Element | null)?.closest?.('.row-menu')) return;
+            setMenuUid(null);
+        };
+        window.addEventListener('pointerdown', close, true);
+        window.addEventListener('keydown', close, true);
+        return () => {
+            window.removeEventListener('pointerdown', close, true);
+            window.removeEventListener('keydown', close, true);
+        };
+    }, [menuUid]);
     const filtering = session.search.trim() !== '' || session.statusFilters.length > 0;
 
     const groups = useMemo(() => (session.groupByPrefix ? findGroups(entries) : []), [entries, session.groupByPrefix]);
@@ -483,6 +501,35 @@ export function PipelineList(props: PipelineListProps) {
                                 >
                                     +
                                 </button>
+                                <button
+                                    type="button"
+                                    className="row-more"
+                                    aria-label={`More for ${s.scriptName}`}
+                                    aria-haspopup="menu"
+                                    aria-expanded={menuUid === entry.uid}
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setMenuUid(menuUid === entry.uid ? null : entry.uid);
+                                    }}
+                                >
+                                    ⋯
+                                </button>
+                                {menuUid === entry.uid && (
+                                    <div className="row-menu" role="menu" aria-label={`Menu for ${s.scriptName}`} onClick={(e) => e.stopPropagation()}>
+                                        <button
+                                            type="button"
+                                            role="menuitem"
+                                            disabled={result?.status !== 'ran'}
+                                            title={result?.status === 'ran' ? 'Open the step view at this script' : "This script didn't run on this message"}
+                                            onClick={() => {
+                                                setMenuUid(null);
+                                                props.onShowStep(entry.uid);
+                                            }}
+                                        >
+                                            Show step
+                                        </button>
+                                    </div>
+                                )}
                                 <span className="chips">
                                     {s.markdownOnly && <span className="chip">Display</span>}
                                     {s.promptOnly && <span className="chip">Prompt</span>}
