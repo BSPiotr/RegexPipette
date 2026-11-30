@@ -142,5 +142,6 @@ Each phase has a prompt in `docs/prompts/`. Finish and test a phase before you s
 2. Preview: rendering that matches SillyTavern, `Raw` / `Modified` switch, `Split` view, target selector, message and swipe picker
 3. Pipeline list: on/off switches, groups by name prefix, search, drag and drop, script editor, dependency warnings
 4. Library and export: a starter library of original scripts, `Add to library` on import, export of one script, a selection, a suite, or a full preset
-5. Knobs: controls for CSS values and variables
-6. Inspection and release: click a rendered element to select its script, step view with diffs, README, GitHub Pages deployment
+5. Pipette and knobs: click a rendered element to see the scripts that made and styled it, controls for CSS values and variables, the `Colors` panel
+6. Render cost and step view: the `Pause animations` switch, `Measure render cost`, warnings for endless animations and slow patterns, and the step view with diffs
+7. Release: README, docs and GitHub Pages deployment
