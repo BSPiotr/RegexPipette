@@ -1,0 +1,17 @@
+{
+    "id": "0b6c1e8a-0004-4c3e-9a51-000000000004",
+    "scriptName": "Name: Bold {{char}}",
+    "findRegex": "/{{char}}/g",
+    "replaceString": "<b>{{match}}</b>",
+    "trimStrings": [],
+    "placement": [
+        2
+    ],
+    "disabled": false,
+    "markdownOnly": true,
+    "promptOnly": false,
+    "runOnEdit": true,
+    "substituteRegex": 2,
+    "minDepth": null,
+    "maxDepth": null
+}

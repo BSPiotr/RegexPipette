@@ -1,0 +1,118 @@
+// SillyTavern .jsonl chats. Line 1 is a header with user_name, character_name, and
+// chat_metadata. Each later line is one message. SillyTavern writes each line with
+// JSON.stringify and no indent.
+
+import type { ChatMessage, Variables } from '../../model.ts';
+
+export interface StChatFile {
+    kind: 'chat';
+    header: Record<string, unknown> | null;
+    /** Parsed message objects, untouched. */
+    rawMessages: Record<string, unknown>[];
+    messages: ChatMessage[];
+    /** {{user}}: the name on the last user message, then the header's user_name. */
+    userName: string;
+    /** {{char}}: the name on the last character message, then the header's character_name. */
+    charName: string;
+    /** chat_metadata.variables */
+    variables: Variables;
+    eol: '\n' | '\r\n';
+    trailingNewline: boolean;
+}
+
+function isHeader(value: Record<string, unknown>): boolean {
+    return 'chat_metadata' in value || ('user_name' in value && 'character_name' in value && !('mes' in value));
+}
+
+function str(value: unknown): string {
+    return typeof value === 'string' ? value : '';
+}
+
+export function isChatText(text: string): boolean {
+    const body = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+    const firstLine = body.split(/\r?\n/, 1)[0] ?? '';
+    try {
+        const value = JSON.parse(firstLine) as unknown;
+        if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+        const v = value as Record<string, unknown>;
+        return isHeader(v) || ('mes' in v && 'name' in v);
+    } catch {
+        return false;
+    }
+}
+
+export function parseChat(text: string): StChatFile {
+    const eol = text.includes('\r\n') ? '\r\n' : '\n';
+    const trailingNewline = text.endsWith('\n');
+    const lines = text.split(/\r?\n/).filter((line) => line.trim() !== '');
+    const objects = lines.map((line, i) => {
+        try {
+            return JSON.parse(line) as Record<string, unknown>;
+        } catch (error) {
+            throw new Error(
+                `Line ${i + 1} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+                {
+                    cause: error,
+                },
+            );
+        }
+    });
+
+    const header = objects[0] && isHeader(objects[0]) ? objects[0] : null;
+    const rawMessages = header ? objects.slice(1) : objects;
+
+    // Depth counts non-system messages only, last one at 0 (script.js:1851-1853, :4524-4531).
+    const usable = rawMessages.filter((m) => !m.is_system).length;
+    let seen = 0;
+    const messages: ChatMessage[] = rawMessages.map((m, index) => {
+        const extra = (m.extra ?? {}) as Record<string, unknown>;
+        const swipes = Array.isArray(m.swipes) ? m.swipes.map(str) : [str(m.mes)];
+        const swipeInfo = Array.isArray(m.swipe_info) ? (m.swipe_info as Record<string, unknown>[]) : [];
+        const swipeReasoning = swipes.map((_, i) =>
+            str(((swipeInfo[i]?.extra ?? {}) as Record<string, unknown>).reasoning),
+        );
+        const isSystem = !!m.is_system;
+        let depth: number | null = null;
+        if (!isSystem) {
+            depth = usable - seen - 1;
+            seen++;
+        }
+        return {
+            index,
+            name: str(m.name),
+            isUser: !!m.is_user,
+            isSystem,
+            isNarrator: extra.type === 'narrator',
+            text: str(m.mes),
+            swipes,
+            swipeId: typeof m.swipe_id === 'number' ? m.swipe_id : 0,
+            reasoning: str(extra.reasoning),
+            swipeReasoning,
+            depth,
+        };
+    });
+
+    const lastUser = [...messages].reverse().find((m) => m.isUser && !m.isSystem && m.name);
+    const lastChar = [...messages].reverse().find((m) => !m.isUser && !m.isSystem && !m.isNarrator && m.name);
+    const metadata = (header?.chat_metadata ?? {}) as Record<string, unknown>;
+    const variables = (
+        metadata.variables && typeof metadata.variables === 'object' ? metadata.variables : {}
+    ) as Variables;
+
+    return {
+        kind: 'chat',
+        header,
+        rawMessages,
+        messages,
+        userName: lastUser?.name || str(header?.user_name),
+        charName: lastChar?.name || str(header?.character_name),
+        variables,
+        eol,
+        trailingNewline,
+    };
+}
+
+export function serializeChat(chat: StChatFile): string {
+    const lines = [...(chat.header ? [chat.header] : []), ...chat.rawMessages].map((o) => JSON.stringify(o));
+    return lines.join(chat.eol) + (chat.trailingNewline ? chat.eol : '');
+}

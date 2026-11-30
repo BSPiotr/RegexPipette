@@ -1,0 +1,176 @@
+{
+    "temperature": 0.7,
+    "openai_max_tokens": 400,
+    "prompts": [
+        {
+            "identifier": "main",
+            "name": "Main Prompt",
+            "system_prompt": true,
+            "role": "system",
+            "content": "Write the next reply. End with a [mood: word] tag.{{setvar::weather::light rain}}",
+            "enabled": true
+        },
+        {
+            "identifier": "theme",
+            "name": "Theme switch",
+            "system_prompt": false,
+            "role": "system",
+            "content": "{{setglobalvar::demo.theme::dusk}}",
+            "enabled": true
+        },
+        {
+            "identifier": "notes",
+            "name": "Notes format",
+            "system_prompt": false,
+            "role": "system",
+            "content": "Put private notes in <notes></notes>.{{setvar::notesOn}}yes{{/setvar}}",
+            "enabled": false
+        }
+    ],
+    "prompt_order": [
+        {
+            "character_id": 100001,
+            "order": [
+                {
+                    "identifier": "main",
+                    "enabled": true
+                },
+                {
+                    "identifier": "theme",
+                    "enabled": true
+                },
+                {
+                    "identifier": "notes",
+                    "enabled": false
+                }
+            ]
+        }
+    ],
+    "extensions": {
+        "regex_scripts": [
+            {
+                "id": "0b6c1e8a-0001-4c3e-9a51-000000000001",
+                "scriptName": "Mood: Save tag",
+                "findRegex": "/\\[mood:\\s*(\\w+)\\]/gi",
+                "replaceString": "<mood>$1</mood>",
+                "trimStrings": [],
+                "placement": [
+                    2
+                ],
+                "disabled": false,
+                "markdownOnly": false,
+                "promptOnly": false,
+                "runOnEdit": true,
+                "substituteRegex": 0,
+                "minDepth": null,
+                "maxDepth": null
+            },
+            {
+                "id": "0b6c1e8a-0002-4c3e-9a51-000000000002",
+                "scriptName": "Mood: Badge",
+                "findRegex": "/<mood>(\\w+)<\\/mood>/g",
+                "replaceString": "<span class=\"mood\" title=\"{{getvar::weather}}\">$1</span>",
+                "trimStrings": [],
+                "placement": [
+                    2
+                ],
+                "disabled": false,
+                "markdownOnly": true,
+                "promptOnly": false,
+                "runOnEdit": true,
+                "substituteRegex": 0,
+                "minDepth": null,
+                "maxDepth": null
+            },
+            {
+                "id": "0b6c1e8a-0003-4c3e-9a51-000000000003",
+                "scriptName": "Notes: Drop old notes from prompt",
+                "findRegex": "/<notes>[\\s\\S]*?<\\/notes>\\n?/g",
+                "replaceString": "",
+                "trimStrings": [],
+                "placement": [
+                    2
+                ],
+                "disabled": false,
+                "markdownOnly": false,
+                "promptOnly": true,
+                "runOnEdit": true,
+                "substituteRegex": 0,
+                "minDepth": 2,
+                "maxDepth": null
+            },
+            {
+                "id": "0b6c1e8a-0004-4c3e-9a51-000000000004",
+                "scriptName": "Name: Bold {{char}}",
+                "findRegex": "/{{char}}/g",
+                "replaceString": "<b>{{match}}</b>",
+                "trimStrings": [],
+                "placement": [
+                    2
+                ],
+                "disabled": false,
+                "markdownOnly": true,
+                "promptOnly": false,
+                "runOnEdit": true,
+                "substituteRegex": 2,
+                "minDepth": null,
+                "maxDepth": null
+            },
+            {
+                "id": "0b6c1e8a-0005-4c3e-9a51-000000000005",
+                "scriptName": "Ellipsis: Both targets",
+                "findRegex": "/\\.\\.\\./g",
+                "replaceString": "…",
+                "trimStrings": [],
+                "placement": [
+                    2
+                ],
+                "disabled": false,
+                "markdownOnly": true,
+                "promptOnly": true,
+                "runOnEdit": true,
+                "substituteRegex": 0,
+                "minDepth": null,
+                "maxDepth": null
+            },
+            {
+                "id": "0b6c1e8a-0006-4c3e-9a51-000000000006",
+                "scriptName": "User: Trim edges",
+                "findRegex": "/^\\s+|\\s+$/g",
+                "replaceString": "",
+                "trimStrings": [],
+                "placement": [
+                    1
+                ],
+                "disabled": false,
+                "markdownOnly": false,
+                "promptOnly": false,
+                "runOnEdit": true,
+                "substituteRegex": 0,
+                "minDepth": null,
+                "maxDepth": null
+            },
+            {
+                "id": "0b6c1e8a-0007-4c3e-9a51-000000000007",
+                "scriptName": "Debug: Show raw tags",
+                "findRegex": "/</g",
+                "replaceString": "&lt;",
+                "trimStrings": [],
+                "placement": [
+                    2
+                ],
+                "disabled": true,
+                "markdownOnly": true,
+                "promptOnly": false,
+                "runOnEdit": true,
+                "substituteRegex": 0,
+                "minDepth": null,
+                "maxDepth": null
+            }
+        ],
+        "custom_field": {
+            "kept": true
+        }
+    },
+    "wrap_in_quotes": false
+}
