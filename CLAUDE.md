@@ -1,0 +1,125 @@
+# Regex Pipette
+
+Regex Pipette is a browser app for SillyTavern users who write or tune regex scripts. You load a preset or regex file and an optional chat. The app shows how each script changes a message as you edit or reorder the scripts, then exports the edited scripts or the full preset.
+
+This file holds the project rules for Claude Code. Read it at the start of every session.
+
+## Scope
+
+- Target SillyTavern 1.19.1 on the `staging` branch. Behavior must match that version. Don't target the stable branch.
+- Other frontends (Tavo, Lumiverse, Marinara Engine) are out of scope for now. Keep format code behind an adapter interface in `src/core/formats/`, so a frontend can be added later without changes to the engine.
+- Desktop browsers only.
+- License: AGPL-3.0. Code ported from SillyTavern keeps a header comment that names the source file and commit hash.
+
+## Repository layout
+
+```
+CLAUDE.md
+LICENSE                    AGPL-3.0 text
+docs/style-guide.md        style guide for all user-facing text
+docs/st-reference.md       findings from the SillyTavern source, with file and line references
+docs/prompts/              one prompt per phase
+examples/public/           original fixtures written for this project, committed
+examples/private/          third-party presets and chats for local testing, gitignored
+reference/sillytavern/     clone of SillyTavern staging, gitignored
+src/core/                  pure TypeScript, no DOM or framework imports
+src/core/formats/st/       SillyTavern parsers and serializers
+src/core/pipeline/         regex engine, macros, depth, placement
+src/worker/                web worker that runs the pipeline with time limits
+src/ui/                    React app
+tests/
+```
+
+## Private examples
+
+`examples/private/` holds the files below. They are GPL-3.0 works by other authors, kept for local testing. Never commit them, copy their scripts into the starter library, or quote more than a line of them in docs or commit messages.
+
+| File | Contents | Useful for |
+|---|---|---|
+| `Frankenstein_s_Bride_Beta_1.json` | preset, 39 scripts | ledger chain, `substituteRegex: 2`, depth, user-input placement |
+| `Shiro-Mixtape.json` | preset, 19 scripts | hover tags, tracker chain, `--SmartThemeQuoteColor` |
+| `ST._.Tavo.Vexa.v1.0.json` | preset, 143 scripts | `{{getglobalvar}}`, `{{random}}`, radio-button tabs, a 280 KB replace string |
+| `______Sola_V5_Flame_ST_-_Complete______.json` | preset, 491 scripts | scale, multi-pass scripts, 109 lookbehinds |
+| `Flux_the_Cat_-_2026-11-29_19h18m22s630ms__-Bride.jsonl` | chat made with Bride | a real reply with header, ledger, reasoning, chat variables |
+
+Tests that read these files skip when the folder is missing, so a fresh clone still passes.
+
+## SillyTavern regex model
+
+Confirm every point in this section against `reference/sillytavern/` and record the source location in `docs/st-reference.md`. When the source disagrees, the source wins. Update this section in the same commit.
+
+### Script fields
+
+| Field | Meaning |
+|---|---|
+| `scriptName` | label shown in the list |
+| `findRegex` | `/pattern/flags` string, JavaScript regex syntax |
+| `replaceString` | replacement text; supports `{{match}}` and `$1`, `$2` |
+| `trimStrings` | strings removed from each match before replacement |
+| `placement` | where it runs: `1` user input, `2` AI output, `3` slash commands, `5` world info, `6` reasoning |
+| `disabled` | the script is off |
+| `markdownOnly` | UI label `Alter Chat Display` |
+| `promptOnly` | UI label `Alter Outgoing Prompt` |
+| `runOnEdit` | runs when a message is edited |
+| `substituteRegex` | macros in `findRegex`: `0` none, `1` raw, `2` escaped |
+| `minDepth`, `maxDepth` | message depth limits; `0` is the last message, `null` means no limit |
+| `id`, `description` | kept as they are |
+
+### Targets
+
+The app has three targets. Each one runs a different set of scripts.
+
+| Target | Scripts that run | Input |
+|---|---|---|
+| `Saved` | scripts with neither flag set | text as it arrives from the model or user |
+| `Display` | scripts with `markdownOnly` set | saved text |
+| `Prompt` | scripts with `promptOnly` set | saved text |
+
+A script with both flags set runs in `Display` and `Prompt`.
+
+Chat files contain saved text, because permanent scripts already ran when each message arrived. The setting `Input is already saved` skips permanent scripts. It is on by default for chat files and off for pasted text.
+
+After the regex scripts, the `Display` target goes through the same steps SillyTavern uses for message text: macro substitution, showdown markdown, DOMPurify, and `<style>` handling. Record the exact order and options in `docs/st-reference.md`.
+
+### Macros
+
+The examples use these macros:
+
+- `{{user}}` and `{{char}}`
+- `{{getvar::name}}`, read from the chat's `chat_metadata.variables`
+- `{{getglobalvar::name}}`, entered in the app. Preset prompts that call `{{setglobalvar::name::value}}` supply suggested values.
+- `{{random::a::b}}`, seeded so the same inputs give the same output
+- `{{trim}}` and `{{// comment}}`
+
+The engine leaves unknown macros in place and lists them in the run result.
+
+### Order
+
+Scripts run in list order within a source. Record SillyTavern's order across global, preset, and scoped sources.
+
+## Engineering rules
+
+- `src/core` is deterministic and has no DOM, React, or browser globals. The CLI and the worker both import it.
+- Every pipeline run returns a result for each script: status, skip reason, match count, duration, error, and output text. The step view and dependency warnings are built from these results.
+- A run can resume from script index n, using cached results for the scripts before n.
+- Each script runs with a time limit, 1000 ms by default. A script that hits the limit is marked `timed out`, and the run continues with that script's input unchanged.
+- Performance target: the full Sola suite on the Flux reply in under 500 ms on a desktop.
+- Export round-trip: an import followed by an export with no edits gives identical bytes where possible. Preserve unknown fields and key order, and indent with 4 spaces like SillyTavern. An edit changes only the fields the user changed.
+- The preview renders in a sandboxed iframe with scripts blocked. Form inputs and CSS `:checked` tabs must keep working.
+- Tests: Vitest for `src/core`, Playwright for the UI from phase 2. Run `npm test` before every commit.
+- Commits are small, with one topic each and an imperative message.
+
+## Writing rules
+
+All user-facing text follows `docs/style-guide.md`. That covers the README, UI labels, tooltips, error messages, release notes, and comments that users read. Run the guide's final check before you commit any of it. UI labels in this file and in the prompts appear in `backticks` and are the text to use, unless the guide requires a change.
+
+## Roadmap
+
+Each phase has a prompt in `docs/prompts/`. Finish and test a phase before you start the next one.
+
+1. Core: scaffold, SillyTavern reference notes, parsers and serializers, pipeline engine, CLI
+2. Preview: rendering that matches SillyTavern, `Raw` / `Modified` switch, `Split` view, target selector, message and swipe picker
+3. Pipeline list: on/off switches, groups by name prefix, search, drag and drop, script editor, dependency warnings
+4. Library and export: a starter library of original scripts, `Add to library` on import, export of one script, a selection, a suite, or a full preset
+5. Knobs: controls for CSS values and variables
+6. Inspection and release: click a rendered element to select its script, step view with diffs, README, GitHub Pages deployment
