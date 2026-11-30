@@ -28,13 +28,19 @@ const parts = SOURCES.map((source) => {
         .replace(/^@charset[^;]*;\n?/m, '')
         .replace(/^@import[^;]*;\n?/gm, '')
         .replace(/url\(\s*(?!['"]?(?:data:|https?:|#))[^)]*\)/g, 'none');
-    return `/* ${source} */\n${text.trim()}\n`;
+    // Each copied file names its source, as CLAUDE.md requires for ported code.
+    return `/*
+ * Copied from SillyTavern ${source}
+ * at commit ${commit} (${version}, staging). AGPL-3.0.
+ * Changes: @charset and @import lines removed, relative url() references replaced with none.
+ */
+${text.trim()}
+`;
 });
 
 const header = `/*
- * SillyTavern's chat CSS, copied by scripts/extract-st-css.ts. Do not edit.
- * Source: SillyTavern ${version} (staging), commit ${commit}, files ${SOURCES.join(', ')}.
- * AGPL-3.0, like SillyTavern.
+ * SillyTavern's chat CSS, copied by scripts/extract-st-css.ts. Do not edit; run the script.
+ * Files, in the order SillyTavern links them: ${SOURCES.join(', ')}.
  */
 
 `;

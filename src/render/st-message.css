@@ -1,10 +1,13 @@
 /*
- * SillyTavern's chat CSS, copied by scripts/extract-st-css.ts. Do not edit.
- * Source: SillyTavern 1.19.1 (staging), commit c96a1d0c6a8fccf458591829146f9df4acea4d9f, files public/style.css, public/css/st-tailwind.css, public/css/toggle-dependent.css, public/css/mobile-styles.css.
- * AGPL-3.0, like SillyTavern.
+ * SillyTavern's chat CSS, copied by scripts/extract-st-css.ts. Do not edit; run the script.
+ * Files, in the order SillyTavern links them: public/style.css, public/css/st-tailwind.css, public/css/toggle-dependent.css, public/css/mobile-styles.css.
  */
 
-/* public/style.css */
+/*
+ * Copied from SillyTavern public/style.css
+ * at commit c96a1d0c6a8fccf458591829146f9df4acea4d9f (1.19.1, staging). AGPL-3.0.
+ * Changes: @charset and @import lines removed, relative url() references replaced with none.
+ */
 :root {
     interpolate-size: allow-keywords;
     --doc-height: 100%;
@@ -6488,7 +6491,11 @@ body:not(.movingUI) .drawer-content.maximized {
     }
 }
 
-/* public/css/st-tailwind.css */
+/*
+ * Copied from SillyTavern public/css/st-tailwind.css
+ * at commit c96a1d0c6a8fccf458591829146f9df4acea4d9f (1.19.1, staging). AGPL-3.0.
+ * Changes: @charset and @import lines removed, relative url() references replaced with none.
+ */
 .text_warning {
     color: rgb(220 173 16);
 }
@@ -7103,7 +7110,11 @@ ul.li-padding-bot10 li {
     word-break: break-all;
 }
 
-/* public/css/toggle-dependent.css */
+/*
+ * Copied from SillyTavern public/css/toggle-dependent.css
+ * at commit c96a1d0c6a8fccf458591829146f9df4acea4d9f (1.19.1, staging). AGPL-3.0.
+ * Changes: @charset and @import lines removed, relative url() references replaced with none.
+ */
 :root {
     --big-avatar-height-factor: 1.8;
     --big-avatar-width-factor: 1.2;
@@ -7685,7 +7696,11 @@ label[for="bind_preset_to_connection"]:has(input:checked) {
     margin-left: 5px;
 }
 
-/* public/css/mobile-styles.css */
+/*
+ * Copied from SillyTavern public/css/mobile-styles.css
+ * at commit c96a1d0c6a8fccf458591829146f9df4acea4d9f (1.19.1, staging). AGPL-3.0.
+ * Changes: @charset and @import lines removed, relative url() references replaced with none.
+ */
 /*will apply to anything 1000px or less. this catches ipads, horizontal phones, and vertical phones)*/
 @media screen and (max-width: 1000px) {
 
