@@ -264,19 +264,70 @@ const PLAIN = /^[^\\^$.|?*+()[\]{}]$/;
 /** Escapes that stand for one fixed character. */
 const LITERAL_ESCAPE = /^\\(?:[^\w\s]|[ntrfv0])$/;
 
+/** `src` with every capturing group, named or not, made non-capturing, nested ones too. */
+function nonCapturing(src: string): string {
+    let out = '';
+    for (let i = 0; i < src.length; ) {
+        const atom = readAtom(src, i);
+        if (atom.open) {
+            const open = atom.open === '(' || /^\(\?<[^=!]/.test(atom.open) ? '(?:' : atom.open;
+            out += open + nonCapturing(atom.inner) + ')' + atom.quantifier;
+        } else out += atom.text + atom.quantifier;
+        i = atom.end;
+    }
+    return out;
+}
+
+/** Whether `src` has a backreference, which a copy without groups can't follow. */
+function hasBackreference(src: string): boolean {
+    for (let i = 0; i < src.length; ) {
+        if (/^\\(?:[1-9]|k<)/.test(src.slice(i, i + 3))) return true;
+        const atom = readAtom(src, i);
+        if (atom.open && hasBackreference(atom.inner)) return true;
+        i = atom.end;
+    }
+    return false;
+}
+
+/** One fix for a pattern that starts with an unlimited lookbehind. */
+export type FixId = 'lazy' | 'literal-first' | 'check-ahead';
+
+const FIX_ORDER: FixId[] = ['lazy', 'literal-first', 'check-ahead'];
+const FIX_LABELS: Record<FixId, string> = {
+    lazy: 'Make the lookbehind lazy',
+    'literal-first': 'Move the literal first',
+    'check-ahead': 'Check ahead first',
+};
+
 export interface PatternRewrite {
-    id: 'lazy' | 'literal-first';
+    /** The fixes joined with `+`, such as `lazy+check-ahead`. */
+    id: string;
+    fixes: FixId[];
     label: string;
     findRegex: string;
 }
 
+/** `Make the lookbehind lazy and check ahead first`: the first label, then the rest in lower case. */
+function comboLabel(fixes: FixId[]): string {
+    const labels = fixes.map((f, i) => (i === 0 ? FIX_LABELS[f] : FIX_LABELS[f][0]!.toLowerCase() + FIX_LABELS[f].slice(1)));
+    if (labels.length === 1) return labels[0]!;
+    if (labels.length === 2) return `${labels[0]} and ${labels[1]}`;
+    return `${labels.slice(0, -1).join(', ')}, and ${labels.at(-1)}`;
+}
+
 /**
- * Rewrites that should give the same matches with a cheaper lookbehind. Each one still has to
- * be checked on real inputs before it's offered.
+ * Rewrites of a pattern that starts with a lookbehind that reads back without limit, which
+ * should give the same matches. Each one still has to be checked on real inputs before it's
+ * offered. Every fix that applies is returned alone and in each combination.
  * - `lazy`: `*?` in place of `*` in the leading lookbehind. A lookbehind only asserts, so with
  *   no groups in it, greedy and lazy find a match at the same places.
  * - `literal-first`: the literal after the lookbehind goes in front of it, and into its end, so
  *   `(?<=X)\[` becomes `\[(?<=X\[)`.
+ * - `check-ahead`: the rest goes into a lookahead in front of the lookbehind, with its groups
+ *   made non-capturing, so `(?<=X)^a(b)` becomes `(?=^a(?:b))(?<=X)^a(b)`. The lookbehind then
+ *   runs only where the rest matches.
+ * Older engines, such as V8 12.4, run the lookbehind at every position in front of a literal.
+ * The last two fixes help there. Current engines skip to the literal either way.
  */
 export function lookbehindRewrites(findRegex: string): PatternRewrite[] {
     const parts = splitRegexString(findRegex);
@@ -284,13 +335,10 @@ export function lookbehindRewrites(findRegex: string): PatternRewrite[] {
     const src = parts.pattern;
     if (!src.startsWith('(?<=') && !src.startsWith('(?<!')) return [];
     const first = readAtom(src, 0);
-    if (first.quantifier || capturesOrRefers(first.inner)) return [];
+    if (first.quantifier || capturesOrRefers(first.inner) || !readsFarBack(first.inner)) return [];
     const rest = src.slice(first.end);
-    const wrap = (pattern: string) => `/${pattern}/${parts.flags}`;
-    const out: PatternRewrite[] = [];
-    if (src.startsWith('(?<=') && readsFarBackGreedy(first.inner)) {
-        out.push({ id: 'lazy', label: 'Make the lookbehind lazy', findRegex: wrap(first.open + makeLazy(first.inner) + ')' + rest) });
-    }
+    // With `|` at the top, the lookbehind belongs to the first alternative only.
+    if (alternatives(rest).length > 1) return [];
     let literal = '';
     for (let i = 0; i < rest.length; ) {
         const atom = readAtom(rest, i);
@@ -298,12 +346,28 @@ export function lookbehindRewrites(findRegex: string): PatternRewrite[] {
         literal += atom.text;
         i = atom.end;
     }
-    if (literal && !alternatives(rest).slice(1).length) {
-        out.push({
-            id: 'literal-first',
-            label: 'Move the literal first',
-            findRegex: wrap(literal + first.open + first.inner + literal + ')' + rest.slice(literal.length)),
-        });
+    const available = new Set<FixId>();
+    if (src.startsWith('(?<=') && readsFarBackGreedy(first.inner)) available.add('lazy');
+    if (literal) available.add('literal-first');
+    if (rest && !hasBackreference(rest)) available.add('check-ahead');
+
+    const build = (fixes: Set<FixId>): string | null => {
+        const inner = fixes.has('lazy') ? makeLazy(first.inner) : first.inner;
+        const lead = fixes.has('literal-first') ? literal : '';
+        const after = rest.slice(lead.length);
+        if (fixes.has('check-ahead') && !after) return null;
+        const ahead = fixes.has('check-ahead') ? `(?=${nonCapturing(after)})` : '';
+        return `/${lead}${ahead}${first.open}${inner}${lead})${after}/${parts.flags}`;
+    };
+    const fixes = FIX_ORDER.filter((f) => available.has(f));
+    const out: PatternRewrite[] = [];
+    // Singles first, then pairs, then all three.
+    const subsets: FixId[][] = [];
+    for (let mask = 1; mask < 1 << fixes.length; mask++) subsets.push(fixes.filter((_, i) => mask & (1 << i)));
+    subsets.sort((a, b) => a.length - b.length);
+    for (const subset of subsets) {
+        const rewritten = build(new Set(subset));
+        if (rewritten && rewritten !== findRegex) out.push({ id: subset.join('+'), fixes: subset, label: comboLabel(subset), findRegex: rewritten });
     }
     return out;
 }
@@ -457,6 +521,14 @@ export function measureScaling(
 
 // ---- Checking a rewrite before it's offered ----
 
+/**
+ * Whether `after` is slower than `before` by more than timing noise: a fifth, and a tenth of a
+ * millisecond. A rewrite that makes no difference in this browser times within that.
+ */
+export function isSlower(after: number, before: number): boolean {
+    return after > before * 1.2 && after - before > 0.1;
+}
+
 export interface RewriteInput {
     input: string;
     context: PipelineContext;
@@ -464,7 +536,8 @@ export interface RewriteInput {
 }
 
 export interface RewriteCheck {
-    id: PatternRewrite['id'];
+    id: string;
+    fixes: FixId[];
     label: string;
     findRegex: string;
     /** Inputs both versions ran on: the script's input in each message that reaches it, and longer copies of the current one. */
@@ -474,7 +547,7 @@ export interface RewriteCheck {
     /** Median times on the current input with each line 16 times, before and after. */
     beforeMs: number;
     afterMs: number;
-    /** Same output everywhere, and at least 1.2 times as fast. */
+    /** Same output everywhere, and no slower than the pattern as it is. */
     offer: boolean;
 }
 
@@ -500,23 +573,38 @@ export function checkRewrites(
         const r = run.results[index];
         if (r?.status === 'ran') inputs.push({ ...m, input: r.input });
     }
-    const before = timeScaled(script, current.input, current.context, current.options, now).ms16;
+    const expected = inputs.map((x) => runForced(script, x.input, x.context, x.options).output);
+    // The current input with each line 16 times. The first run compiled both patterns above.
+    const x16 = inputs[2]!.input;
+    const runBefore = () => void runForced(script, x16, current.context, current.options);
+    const firstBefore = timeOnce(runBefore, now);
     return rewrites.map((rewrite) => {
         const copy: RegexScript = { ...script, findRegex: rewrite.findRegex };
         let differences = 0;
-        for (const x of inputs) {
-            if (runForced(script, x.input, x.context, x.options).output !== runForced(copy, x.input, x.context, x.options).output) differences++;
+        inputs.forEach((x, k) => {
+            if (runForced(copy, x.input, x.context, x.options).output !== expected[k]) differences++;
+        });
+        // A rewrite that changes the output isn't offered, so it needn't be timed. The others
+        // run in rounds with the pattern as it is, so a busy machine slows both alike.
+        let before = firstBefore;
+        let after = firstBefore;
+        if (!differences) {
+            const runAfter = () => void runForced(copy, x16, current.context, current.options);
+            const firstAfter = timeOnce(runAfter, now);
+            const slowest = Math.max(firstBefore, firstAfter);
+            const rounds = slowest > 300 ? 1 : slowest > 60 ? 3 : 5;
+            [before, after] = medianTimes([runBefore, runAfter], [firstBefore, firstAfter], rounds, now) as [number, number];
         }
-        const after = timeScaled(copy, current.input, current.context, current.options, now).ms16;
         return {
             id: rewrite.id,
+            fixes: rewrite.fixes,
             label: rewrite.label,
             findRegex: rewrite.findRegex,
             inputs: inputs.length,
             differences,
             beforeMs: before,
             afterMs: after,
-            offer: differences === 0 && after * 1.2 <= before,
+            offer: differences === 0 && !isSlower(after, before),
         };
     });
 }

@@ -63,10 +63,16 @@ function FasterPatterns({ value, onApply }: { value: AsyncValue<RewriteCheck[]>;
                         {c.differences > 0
                             ? `changes the output on ${c.differences} of ${c.inputs} inputs, so it isn't offered.`
                             : c.offer
-                              ? `gives the same output on ${c.inputs} inputs. With each line repeated 16 times, it takes ${ms(c.afterMs)} in place of ${ms(c.beforeMs)}.`
-                              : `gives the same output on ${c.inputs} inputs, but it runs no faster: ${ms(c.afterMs)} in place of ${ms(c.beforeMs)} with each line repeated 16 times.`}
+                              ? `gives the same output on ${c.inputs} inputs. With each line repeated 16 times, it takes ${ms(c.afterMs)} in place of ${ms(c.beforeMs)} in this browser.`
+                              : `gives the same output on ${c.inputs} inputs, but it runs slower in this browser: ${ms(c.afterMs)} in place of ${ms(c.beforeMs)} with each line repeated 16 times.`}
                     </p>
                 ))}
+            {value.state === 'done' && value.value.some((c) => c.fixes.includes('literal-first') || c.fixes.includes('check-ahead')) && (
+                <p className="hint" data-testid="older-browsers">
+                    Moving the literal first or checking ahead first helps on older browsers, such as older Chrome versions and some Android WebViews. On current
+                    ones, moving the literal first makes no difference, and checking ahead first helps when the rest of the pattern rules out most places.
+                </p>
+            )}
         </div>
     );
 }

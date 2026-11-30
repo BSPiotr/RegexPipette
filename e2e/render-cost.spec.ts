@@ -320,7 +320,19 @@ test.describe('the step view', () => {
     });
 });
 
-test('7. the editor offers the lazy lookbehind for Shiro\'s tracker script, and applying it keeps the preview', async ({ page }) => {
+const ALL_FIXES = ['lazy', 'literal-first', 'check-ahead', 'lazy+literal-first', 'lazy+check-ahead', 'literal-first+check-ahead', 'lazy+literal-first+check-ahead'];
+
+/** Waits for the faster-pattern check of the open script and returns each rewrite's id, offer, and text. */
+async function fasterPatterns(page: Page): Promise<{ id: string; offered: boolean; text: string }[]> {
+    const faster = page.getByRole('region', { name: 'Script editor' }).getByTestId('faster-patterns');
+    await expect(faster.locator('[data-rewrite]').first()).toBeVisible({ timeout: 30_000 });
+    return faster.locator('[data-rewrite]').evaluateAll((els) =>
+        els.map((el) => ({ id: el.getAttribute('data-rewrite')!, offered: el.hasAttribute('data-offered'), text: el.textContent ?? '' })),
+    );
+}
+
+test('7. the editor offers all three fixes for Shiro\'s scripts 26 to 30, and applying all three keeps the preview', async ({ page }) => {
+    test.setTimeout(180_000);
     const shiro = findPrivate('shiro');
     const chat = existsSync(PRIVATE_DIR) ? readdirSync(PRIVATE_DIR).find((f) => /^flux.*shiro\.jsonl$/i.test(f)) : undefined;
     test.skip(!shiro || !chat, 'examples/private has no Shiro preset or Shiro chat');
@@ -329,17 +341,39 @@ test('7. the editor offers the lazy lookbehind for Shiro\'s tracker script, and 
     await openFile(page, 'Open chat', join(PRIVATE_DIR, chat!));
     await waitForRender(page);
     const before = await frame(page).locator('.mes_text').innerHTML();
-    await (await revealRow(page, '27 Tracker: Side Characters')).click();
     const editor = page.getByRole('region', { name: 'Script editor' });
+    const names = ['26 Tracker: Your Card', '27 Tracker: Side Characters', '28 Tracker: Open Threads', '29 Tracker: Thread Items', '30 Tracker: Character Cards'];
+    for (const name of names) {
+        await (await revealRow(page, name)).click();
+        await expect(editor.getByLabel('Script Name')).toHaveValue(name);
+        const checks = await fasterPatterns(page);
+        // 29 starts with (?:^|\n), which has no literal to move.
+        const expected = name.startsWith('29') ? ALL_FIXES.filter((id) => !id.includes('literal-first')) : ALL_FIXES;
+        expect({ name, ids: checks.map((c) => c.id) }).toEqual({ name, ids: expected });
+        for (const c of checks) expect({ name, id: c.id, offered: c.offered, same: c.text.includes('gives the same output on') }).toEqual({ name, id: c.id, offered: true, same: true });
+        await expect(editor.getByTestId('older-browsers')).toBeVisible();
+        console.log(`Chromium ${name}: ${checks.map((c) => `${c.id}: ${/takes ([\d.]+ ms) in place of ([\d.]+ ms)/.exec(c.text)?.slice(1).join(' vs ')}`).join('; ')}`);
+    }
+    await (await revealRow(page, '27 Tracker: Side Characters')).click();
     await expect(editor.locator('[data-warning="greedy-lookbehind"]')).toBeVisible();
-    const faster = editor.getByTestId('faster-patterns');
-    const lazy = faster.locator('[data-rewrite="lazy"]');
-    await expect(lazy).toHaveAttribute('data-offered', '', { timeout: 30_000 });
-    await expect(lazy).toContainText('gives the same output on');
-    await expect(faster.locator('[data-rewrite="literal-first"]')).toContainText('gives the same output on');
+    await fasterPatterns(page);
     const runs = await page.evaluate(() => window.__pipette?.runs ?? 0);
-    await lazy.getByRole('button', { name: 'Make the lookbehind lazy' }).click();
+    await editor.locator('[data-rewrite="lazy+literal-first+check-ahead"]').getByRole('button', { name: 'Make the lookbehind lazy, move the literal first, and check ahead first' }).click();
     await expect.poll(() => page.evaluate(() => window.__pipette?.runs ?? 0)).toBeGreaterThan(runs);
     await expect(editor.locator('[data-warning="greedy-lookbehind"]')).toHaveCount(0);
     await expect.poll(() => frame(page).locator('.mes_text').innerHTML()).toBe(before);
+});
+
+test('8. the editor offers Check ahead first for Bride Beta 1 Rows', async ({ page }) => {
+    test.setTimeout(120_000);
+    const beta1 = existsSync(PRIVATE_DIR) ? readdirSync(PRIVATE_DIR).find((f) => /bride.*beta.?1.*\.json$/i.test(f)) : undefined;
+    test.skip(!beta1 || !fluxChat, 'examples/private has no Bride Beta 1 preset or Flux chat');
+    await freshApp(page);
+    await openFile(page, 'Open preset', join(PRIVATE_DIR, beta1!));
+    await openFile(page, 'Open chat', fluxChat!);
+    await waitForRender(page);
+    await (await revealRow(page, 'FF6a5 Ledger: Rows')).click();
+    const checks = await fasterPatterns(page);
+    expect(checks.map((c) => ({ id: c.id, offered: c.offered }))).toEqual([{ id: 'check-ahead', offered: true }]);
+    console.log(`Chromium FF6a5 Ledger: Rows: check-ahead: ${/takes ([\d.]+ ms) in place of ([\d.]+ ms)/.exec(checks[0]!.text)?.slice(1).join(' vs ')}`);
 });

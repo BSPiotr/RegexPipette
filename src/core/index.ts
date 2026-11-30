@@ -26,8 +26,8 @@ export type { ScannedVariable, VariableRead, VariableSetter } from './pipeline/m
 export type { VariableSnapshot } from './pipeline/run.ts';
 export { SUPPORTED_MACROS } from './pipeline/macros/registry.ts';
 export { regexErrorText, regexFromString } from './pipeline/regex-from-string.ts';
-export { checkRewrites, hasGreedyLookbehind, hasSlowLookbehind, lookbehindRewrites, measureScaling, runForced, scaleLines, splitRegexString, timeScaled, SLOW_EXPONENT } from './pipeline/perf.ts';
-export type { PatternRewrite, RewriteCheck, RewriteInput, ScalingResult } from './pipeline/perf.ts';
+export { checkRewrites, isSlower, hasGreedyLookbehind, hasSlowLookbehind, lookbehindRewrites, measureScaling, runForced, scaleLines, splitRegexString, timeScaled, SLOW_EXPONENT } from './pipeline/perf.ts';
+export type { FixId, PatternRewrite, RewriteCheck, RewriteInput, ScalingResult } from './pipeline/perf.ts';
 export { diffLines, fieldText, FIELD_LABELS, reviewChanges } from './review.ts';
 export type { DiffLine, Review, ReviewChange, ReviewScript } from './review.ts';
 export * from './library.ts';
