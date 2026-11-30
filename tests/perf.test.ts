@@ -98,6 +98,12 @@ describe('measureScaling', () => {
     });
 });
 
+function scriptsOf(text: string): RegexScript[] {
+    const loaded = st.sillyTavernAdapter.load(text);
+    if (loaded.kind === 'chat') throw new Error('expected a preset');
+    return loaded.scripts;
+}
+
 describe('Bride ledger lookbehinds', () => {
     const files = (() => {
         try {
@@ -110,8 +116,8 @@ describe('Bride ledger lookbehinds', () => {
     const beta2 = readPrivate('bride');
 
     it.skipIf(!beta1 || !beta2)('flags the Beta 1 ledger scripts and none in Beta 2', () => {
-        const old = st.sillyTavernAdapter.load(readFileSync(join(PRIVATE_DIR, beta1!), 'utf8')).scripts;
-        const current = st.sillyTavernAdapter.load(beta2!).scripts;
+        const old = scriptsOf(readFileSync(join(PRIVATE_DIR, beta1!), 'utf8'));
+        const current = scriptsOf(beta2!);
         const flagged = old.filter((s) => hasSlowLookbehind(s.findRegex)).map((s) => s.scriptName);
         expect(flagged.length).toBeGreaterThanOrEqual(5);
         expect(flagged.every((name) => name.includes('Ledger'))).toBe(true);
@@ -119,7 +125,7 @@ describe('Bride ledger lookbehinds', () => {
     });
 
     it.skipIf(!beta1)('the timing check flags Beta 1 Rows, which the pattern check misses', () => {
-        const scripts = st.sillyTavernAdapter.load(readFileSync(join(PRIVATE_DIR, beta1!), 'utf8')).scripts;
+        const scripts = scriptsOf(readFileSync(join(PRIVATE_DIR, beta1!), 'utf8'));
         const chatFile = files.find((f) => /^flux.*bride\.jsonl$/i.test(f));
         if (!chatFile) return;
         const chat = st.parseChat(readFileSync(join(PRIVATE_DIR, chatFile), 'utf8'));
