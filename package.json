@@ -19,7 +19,8 @@
         "lint": "eslint .",
         "format": "prettier --write .",
         "format:check": "prettier --check .",
-        "pipette": "node src/cli/pipette.ts"
+        "pipette": "node src/cli/pipette.ts",
+        "render-cost": "node scripts/render-cost.ts"
     },
     "dependencies": {
         "@adobe/css-tools": "4.4.4",
