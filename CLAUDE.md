@@ -22,6 +22,7 @@ LICENSE                    AGPL-3.0 text
 docs/readme-style-guide.md style guide for all user-facing text
 docs/capturing-st-output.md how to capture SillyTavern's HTML for the fidelity check
 docs/images/               README screenshots, made from examples/public/ by `npm run screenshots`
+docs/releases/             GitHub release notes, one file per version
 docs/st-reference.md       findings from the SillyTavern source, with file and line references
 docs/library-format.md     the library pack format
 library/starter.json       the starter library, original entries, CC0-1.0
