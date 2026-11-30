@@ -87,6 +87,8 @@ The app has three targets. Each one runs a different set of scripts.
 
 A script with both flags set runs in `Display` and `Prompt`.
 
+The message's reasoning runs through the scripts with placement `6`, in `Display` above the message text and in `Saved`. SillyTavern adds reasoning to the prompt only when `add_to_prompts` is on, which is off by default, so `Prompt` leaves it out. `Prompt` adds 1 to each message's depth by default (`Next reply`), as SillyTavern does when it builds the next request. See `docs/st-reference.md`, sections 12 and 15.
+
 Chat files contain saved text, because permanent scripts already ran when each message arrived. The setting `Input is already saved` skips permanent scripts. It is on by default for chat files and off for pasted text. When it is off, `Display` and `Prompt` first run the permanent scripts, then their own.
 
 In `Display`, macro substitution runs only on the first message of the chat, and before the regex scripts. After the regex scripts, display text goes through markdown auto-fix, `<q>` wrapping of quoted text, showdown, DOMPurify, and `<style>` handling. DOMPurify adds a `custom-` prefix to class names, and `<style>` selectors get `.mes_text ` and the same prefix. The exact order and options are in `docs/st-reference.md`, question 7.

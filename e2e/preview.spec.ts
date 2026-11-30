@@ -96,7 +96,7 @@ test.describe('Bride on the Flux chat', () => {
         const elapsed = t.renderedAt! - t.t0;
         console.log(
             `Rerun of Bride on the Flux reply: ${elapsed.toFixed(0)} ms from the change to the rendered preview ` +
-                `(150 ms pause, ${t.lastWallMs} ms in the worker, ${t.formatMs?.toFixed(1)} ms formatting, ${t.frameMs?.toFixed(1)} ms in the frame)`,
+                `(120 ms pause, ${t.lastWallMs} ms in the worker, ${t.formatMs?.toFixed(1)} ms formatting, ${t.frameMs?.toFixed(1)} ms in the frame)`,
         );
         expect(elapsed).toBeLessThan(300);
     });

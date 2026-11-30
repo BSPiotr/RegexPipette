@@ -215,10 +215,17 @@ export function App() {
     const messages = useMemo(() => currentMessages(session, chat.value), [session, chat.value]);
     const selected = messages.find((m) => m.index === session.messageIndex) ?? messages.at(-1) ?? null;
     const runScripts = useMemo(() => entries.map((e) => e.script), [entries]);
-    const scanned = useMemo(() => scanEntries(entries), [entries]);
+    // Warnings and variable reads parse every macro in the edited script, which takes tens of
+    // milliseconds for Vexa's 280 KB replace string, so they follow the edits after a pause.
+    const [settledEntries, setSettledEntries] = useState(entries);
+    useEffect(() => {
+        const timer = setTimeout(() => setSettledEntries(entries), 250);
+        return () => clearTimeout(timer);
+    }, [entries]);
+    const scanned = useMemo(() => scanEntries(settledEntries), [settledEntries]);
     const warnings = useMemo(
-        () => new Map(entries.map((e) => [e.uid, warningsFor(e.script, session.allowExternalMedia)])),
-        [entries, session.allowExternalMedia],
+        () => new Map(settledEntries.map((e) => [e.uid, warningsFor(e.script, session.allowExternalMedia)])),
+        [settledEntries, session.allowExternalMedia],
     );
 
     // The run inputs keep their identity while their content is the same, so typing in the

@@ -18,8 +18,11 @@ import {
     scriptRow,
     solaChat,
     solaPreset,
+    vexaChat,
+    vexaPreset,
     waitForRender,
 } from './helpers.ts';
+import { readFileSync } from 'node:fs';
 
 const hasBride = !!bridePreset && !!fluxChat;
 const CARD_TEXT = '[card]\n- apples\n- pears\n[/card]\nShe said "hello" twice.';
@@ -313,4 +316,40 @@ test('11. Alt+Up moves the selected row', async ({ page }) => {
     await page.keyboard.press('Alt+ArrowUp');
     await expect.poll(() => rowNames(page)).toEqual(['Card: Frame', 'Card: Rows', 'Color: Quote', 'Card: Badge']);
     await expect(scriptRow(page, 'Color: Quote')).toHaveAttribute('aria-selected', 'true');
+});
+
+test("the replace field stays responsive with Vexa's 280 KB replace string", async ({ page }) => {
+    test.skip(!vexaPreset || !vexaChat, 'examples/private has no Vexa preset or chat');
+    const scripts = JSON.parse(readFileSync(vexaPreset!, 'utf8')).extensions.regex_scripts as { scriptName: string; replaceString: string }[];
+    const big = scripts.reduce((a, b) => (b.replaceString.length > a.replaceString.length ? b : a));
+    await freshApp(page);
+    await openFile(page, 'Open preset', vexaPreset!);
+    await openFile(page, 'Open chat', vexaChat!);
+    await waitForRender(page);
+    await (await revealRow(page, big.scriptName)).click();
+    const field = page.getByRole('textbox', { name: 'Replace With' });
+    await field.click();
+    await page.keyboard.press('Control+End');
+    // Time each keystroke from keydown to the second frame after it, inside the page.
+    await page.evaluate(() => {
+        const w = window as unknown as { __keys: number[] };
+        w.__keys = [];
+        document.addEventListener(
+            'keydown',
+            () => {
+                const t = performance.now();
+                requestAnimationFrame(() => requestAnimationFrame(() => w.__keys.push(performance.now() - t)));
+            },
+            true,
+        );
+    });
+    for (const ch of 'abcdefghij') {
+        await page.keyboard.type(ch);
+        await page.waitForTimeout(60);
+    }
+    await page.waitForTimeout(500);
+    const keys = await page.evaluate(() => (window as unknown as { __keys: number[] }).__keys);
+    const median = [...keys].sort((a, b) => a - b)[Math.floor(keys.length / 2)]!;
+    console.log(`Vexa replace field, ${big.replaceString.length} chars: keystroke to second frame ${keys.map((k) => k.toFixed(0)).join(' ')} ms, median ${median.toFixed(0)}`);
+    expect(median).toBeLessThan(50);
 });

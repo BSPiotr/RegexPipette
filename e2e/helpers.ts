@@ -13,6 +13,12 @@ export const solaChat = existsSync(PRIVATE_DIR)
           .filter((f) => /^flux.*sola\.jsonl$/i.test(f))
           .map((f) => join(PRIVATE_DIR, f))[0] ?? null)
     : null;
+export const vexaPreset = findPrivate('vexa');
+export const vexaChat = existsSync(PRIVATE_DIR)
+    ? (readdirSync(PRIVATE_DIR)
+          .filter((f) => /^flux.*vexa\.jsonl$/i.test(f))
+          .map((f) => join(PRIVATE_DIR, f))[0] ?? null)
+    : null;
 export const publicFile = (name: string) => join(PUBLIC_DIR, name);
 
 /** Opens the app on an empty session. */

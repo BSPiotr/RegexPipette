@@ -27,6 +27,20 @@ const theme = EditorView.theme(
     { dark: true },
 );
 
+/** Lines longer than this turn wrapping off. */
+const LONG_LINE = 10_000;
+
+function longestLine(text: string): number {
+    let longest = 0;
+    let start = 0;
+    for (;;) {
+        const end = text.indexOf('\n', start);
+        longest = Math.max(longest, (end === -1 ? text.length : end) - start);
+        if (end === -1) return longest;
+        start = end + 1;
+    }
+}
+
 export interface CodeFieldProps {
     value: string;
     onChange: (value: string) => void;
@@ -49,7 +63,9 @@ export function CodeField({ value, onChange, language, label, maxHeight = 240, p
         const extensions: Extension[] = [
             keymap.of([...defaultKeymap, ...searchKeymap, indentWithTab]),
             search(),
-            EditorView.lineWrapping,
+            // CodeMirror draws only the visible part of a long line when lines don't wrap.
+            // Vexa's 280 KB replace string is one line, and wrapping it made typing lag.
+            ...(longestLine(value) > LONG_LINE ? [] : [EditorView.lineWrapping]),
             language === 'regex' ? regexLanguage : html(),
             highlightStyle,
             theme,
