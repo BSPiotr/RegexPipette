@@ -7,6 +7,7 @@ import { isPresetObject, parsePreset, scanPresetVariables } from './preset.ts';
 import { isRegexScriptObject, parseRegexFile } from './regex-file.ts';
 
 export * from './chat.ts';
+export * from './export.ts';
 export * from './preset.ts';
 export * from './regex-file.ts';
 

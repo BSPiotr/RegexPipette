@@ -3,6 +3,7 @@
 export * from './model.ts';
 export * from './formats/adapter.ts';
 export * from './formats/json-text.ts';
+export * from './formats/json-spans.ts';
 export * as st from './formats/st/index.ts';
 export { runPipeline, getExecutionOrder } from './pipeline/run.ts';
 export type {
@@ -25,3 +26,5 @@ export { SUPPORTED_MACROS } from './pipeline/macros/registry.ts';
 export { regexErrorText, regexFromString } from './pipeline/regex-from-string.ts';
 export { hasSlowLookbehind, measureScaling, padText } from './pipeline/perf.ts';
 export type { ScalingResult } from './pipeline/perf.ts';
+export { diffLines, fieldText, FIELD_LABELS, reviewChanges } from './review.ts';
+export type { DiffLine, Review, ReviewChange, ReviewScript } from './review.ts';
