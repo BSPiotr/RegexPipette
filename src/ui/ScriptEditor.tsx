@@ -322,6 +322,15 @@ export function ScriptEditor(props: ScriptEditorProps) {
                     {warnings.map((w) => (
                         <li key={w.text} data-warning={w.id}>
                             ⚠ {w.text}
+                            {w.detail && (
+                                <ul className="warning-detail">
+                                    {w.detail.map((d, i) => (
+                                        <li key={i}>
+                                            <code>{d}</code>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
                         </li>
                     ))}
                 </ul>

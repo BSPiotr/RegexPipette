@@ -145,6 +145,21 @@ DOMPurify renames every class in the message to `custom-<name>` (`chats.js:2012-
 
 So `.ffs > .row:hover` becomes `.mes_text .custom-ffs > .custom-row:hover`, and the rule only reaches elements inside the message text.
 
+What the rewriting does to selectors that name the page around the message (`chats.js:659-686`):
+
+| Written | After rewriting | Matches |
+|---|---|---|
+| `:root { --x: 1 }` | `.mes_text :root` | nothing: the root element has no ancestor. Variables set this way are never defined, so `var(--x)` uses its fallback. |
+| `html`, `body` | `.mes_text html`, `.mes_text body` | nothing: both are ancestors of `.mes_text`. Tags are left alone, so a `body` element written inside the message would match, but the HTML parser drops it. |
+| `#chat .x` | `.mes_text #chat .custom-x` | nothing on the page: IDs keep their name, and `#chat` is an ancestor. An element inside the message with `id="chat"` would match. |
+| `.mes .x` | `.mes_text .custom-mes .custom-x` | only elements inside the message with the class `mes`. SillyTavern's `.mes` is an ancestor, and its class has no `custom-` prefix. |
+| `.mes:not(.last_mes) .x` | `.mes_text .custom-mes:not(.custom-last_mes) .custom-x` | the same as `.mes .x`: `last_mes` is on the `.mes` element (`script.js:1504-1522`), so the `:not()` never tests it. |
+| `.mes_text p` | `.mes_text .custom-mes_text .custom-p` | nothing, unless the message has its own element with the class `mes_text`. |
+
+The same holds for every class on the message template outside `.mes_text` (`public/index.html:7454-7533`), such as `.mes_block`, `.name_text`, `.avatar`, and `.swipe_right`, and for the theme classes on `<body>` such as `.bubblechat`. Regex Pipette warns about these selectors with `This selector refers to .mes, which SillyTavern's CSS rewriting makes unreachable.`, naming the first such part. The lists it checks are in `src/core/css/selectors.ts`.
+
+`fa-*`, `note-*`, and `monospace` classes keep their names in the message (`chats.js:2017`), but a selector such as `.fa-star` still becomes `.custom-fa-star`, so it doesn't reach them either.
+
 ## 10. External media
 
 A new user starts with `forbid_external_media: true` (`default/content/settings.json:198`, same default in `power-user.js:337`), so external media is blocked. `isExternalMediaAllowed` (`chats.js:944`) checks per-character overrides first: the `Ext. Media` button in the chat adds the character to `external_media_allowed_overrides`. A URL is external when it uses http, https, ws, wss, or ftp and points to another origin (`chats.js:552`). Blocked: `<img>`, `<video>`, `<audio>`, `<source>`, `<track>`, `<embed>`, and `<object>` with an external `src`, `data`, or `srcset` are removed; `style`, `background`, and `poster` attributes with external references are dropped, as are `src` and `href` on `image`, `feimage`, `use`, and `input` (`chats.js:2027-2140`). Regex Pipette's `Allow external media` setting starts off.

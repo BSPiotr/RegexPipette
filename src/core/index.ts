@@ -31,3 +31,7 @@ export type { ScalingResult } from './pipeline/perf.ts';
 export { diffLines, fieldText, FIELD_LABELS, reviewChanges } from './review.ts';
 export type { DiffLine, Review, ReviewChange, ReviewScript } from './review.ts';
 export * from './library.ts';
+export * from './knobs.ts';
+export { parseDeclarations, parseStyleSheet, splitSelectorList, type CssDeclaration, type CssRule } from './css/parse.ts';
+export { compareSpecificity, specificity, unreachableName, type Specificity } from './css/selectors.ts';
+export { colorKey, formatColor, formatNumber, KEYWORDS, LENGTH_UNITS, NAMED_COLORS, parseColor, rgbToHsl, sliderRange, tokenizeValue, toHex, type LengthUnit, type Rgba, type ValueToken } from './css/values.ts';

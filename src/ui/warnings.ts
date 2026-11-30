@@ -1,7 +1,7 @@
 // Warnings for one script, shown in the editor and as an icon on its row.
 // Each check was confirmed against SillyTavern 1.19.1; see docs/st-reference.md, section 12.
 
-import { hasSlowLookbehind, scanMacroCount, scanUnknownMacros, type RegexScript, type ScalingResult } from '../core/index.ts';
+import { hasSlowLookbehind, scanMacroCount, scanUnknownMacros, unreachableSelectors, type RegexScript, type ScalingResult } from '../core/index.ts';
 import { DEFAULT_BASE_URL, hasExternalCssReference, isExternalUrl } from '../render/index.ts';
 
 export type WarningId =
@@ -12,11 +12,14 @@ export type WarningId =
     | 'no-placement'
     | 'unknown-macro'
     | 'slow-lookbehind'
-    | 'slow-growth';
+    | 'slow-growth'
+    | 'unreachable-selector';
 
 export interface ScriptWarning {
     id: WarningId;
     text: string;
+    /** Lines shown under the text, such as the selectors a warning is about. */
+    detail?: string[];
 }
 
 export interface WarningSettings {
@@ -85,6 +88,18 @@ export function scriptWarnings(script: RegexScript, settings: WarningSettings): 
     // `/regex name=…` runs a script whatever its placement (index.js:1424-1447).
     if (placement.length === 0) {
         out.push({ id: 'no-placement', text: 'This script has no placement, so it runs only from slash commands.' });
+    }
+    // decodeStyleTags (chats.js:641-717) runs only on display text.
+    if (reachesDisplay(script)) {
+        const byName = new Map<string, string[]>();
+        for (const w of unreachableSelectors(replace)) byName.set(w.name, [...(byName.get(w.name) ?? []), w.selector]);
+        for (const [name, selectors] of byName) {
+            out.push({
+                id: 'unreachable-selector',
+                text: `This selector refers to ${name}, which SillyTavern's CSS rewriting makes unreachable.`,
+                detail: selectors,
+            });
+        }
     }
     for (const name of scanUnknownMacros(replace)) {
         out.push({ id: 'unknown-macro', text: `Unknown macro: {{${name}}}` });

@@ -94,7 +94,7 @@ The message's reasoning runs through the scripts with placement `6`, in `Display
 
 Chat files contain saved text, because permanent scripts already ran when each message arrived. The setting `Input is already saved` skips permanent scripts. It is on by default for chat files and off for pasted text. When it is off, `Display` and `Prompt` first run the permanent scripts, then their own.
 
-In `Display`, macro substitution runs only on the first message of the chat, and before the regex scripts. After the regex scripts, display text goes through markdown auto-fix, `<q>` wrapping of quoted text, showdown, DOMPurify, and `<style>` handling. DOMPurify adds a `custom-` prefix to class names, and `<style>` selectors get `.mes_text ` and the same prefix. The exact order and options are in `docs/st-reference.md`, question 7.
+In `Display`, macro substitution runs only on the first message of the chat, and before the regex scripts. After the regex scripts, display text goes through markdown auto-fix, `<q>` wrapping of quoted text, showdown, DOMPurify, and `<style>` handling. DOMPurify adds a `custom-` prefix to class names, and `<style>` selectors get `.mes_text ` and the same prefix. So selectors that name the page around the message, such as `:root`, `body`, `#chat`, or `.mes`, never match; see `docs/st-reference.md`, section 9. The exact order and options are in `docs/st-reference.md`, question 7.
 
 ### Macros
 
