@@ -236,27 +236,30 @@ export interface RenderedCapture {
     unsetGlobalVariables: string[];
 }
 
-export interface CaptureVariables {
+export interface CaptureSettings {
     global?: Record<string, string>;
     local?: Record<string, string>;
+    /** The capture was made with `Ext. Media` allowed in SillyTavern. */
+    allowExternalMedia?: boolean;
 }
 
 /**
- * Global values for a capture: what the preset's prompts set with `{{setglobalvar}}`, an
- * enabled prompt first, then `<capture>.vars.json` on top. SillyTavern keeps the user's
- * globals in its settings, so the capture can't carry them.
+ * Settings for a capture. Global values start from what the preset's prompts set with
+ * `{{setglobalvar}}`, an enabled prompt first. `<capture>.settings.json` goes on top.
+ * SillyTavern keeps globals and the media setting in its own settings, so the capture
+ * can't carry them.
  */
-export function captureVariables(presetFile: string, captureFile: string): CaptureVariables {
+export function captureSettings(presetFile: string, captureFile: string): CaptureSettings {
     const preset = st.parsePreset(readFileSync(presetFile, 'utf8'));
     const global: Record<string, string> = {};
     const suggested = st.scanPresetVariables(preset.raw).filter((v) => v.scope === 'global');
     for (const v of [...suggested.filter((s) => s.enabled), ...suggested.filter((s) => !s.enabled)]) {
         if (!(v.name in global)) global[v.name] = v.value;
     }
-    const sidecar = captureFile.replace(/\.html?$/i, '.vars.json');
+    const sidecar = captureFile.replace(/\.html?$/i, '.settings.json');
     if (!existsSync(sidecar)) return { global };
-    const extra = JSON.parse(readFileSync(sidecar, 'utf8')) as CaptureVariables;
-    return { global: { ...global, ...extra.global }, ...(extra.local ? { local: extra.local } : {}) };
+    const extra = JSON.parse(readFileSync(sidecar, 'utf8')) as CaptureSettings;
+    return { ...extra, global: { ...global, ...extra.global } };
 }
 
 /** Renders a message the way the app's Display target does, with default settings. */
@@ -264,7 +267,7 @@ export function renderForCapture(
     presetFile: string,
     chatFile: string,
     messageIndex: number,
-    { variables = {}, seed = 0 }: { variables?: CaptureVariables; seed?: number | string } = {},
+    { variables = {}, seed = 0 }: { variables?: CaptureSettings; seed?: number | string } = {},
 ): RenderedCapture {
     const preset = st.parsePreset(readFileSync(presetFile, 'utf8'));
     const chat = st.parseChat(readFileSync(chatFile, 'utf8'));
@@ -291,7 +294,7 @@ export function renderForCapture(
     );
     const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://localhost/' });
     const sanitizer = createSanitizer(dom.window as unknown as Window & typeof globalThis, {
-        mediaAllowed: false,
+        mediaAllowed: variables.allowExternalMedia ?? false,
         baseUrl: DEFAULT_BASE_URL,
     });
     const html = createFormatter(sanitizer).afterRegex(result.output, {

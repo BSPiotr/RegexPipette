@@ -12,7 +12,7 @@ import { basename, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
     CAPTURE_DIR,
-    captureVariables,
+    captureSettings,
     compareHtml,
     findPrivateFile,
     listCaptures,
@@ -42,7 +42,7 @@ describe.skipIf(captures.length === 0)('fidelity with SillyTavern captures', () 
         // A capture that can't be compared is reported as skipped, with the reason in its name.
         it.skipIf(!!problem)(`${name}${problem ? ` (skipped: ${problem})` : ''}`, () => {
             const index = capture.mesId ?? parsed!.messageIndex;
-            const variables = captureVariables(presetFile!, file);
+            const variables = captureSettings(presetFile!, file);
             const rendered = renderForCapture(presetFile!, chatFile!, index, { variables, seed: 0 });
             const reseeded = renderForCapture(presetFile!, chatFile!, index, { variables, seed: 1 });
             const actual = normalizeHtml(rendered.html);
