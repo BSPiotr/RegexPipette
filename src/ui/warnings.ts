@@ -1,7 +1,7 @@
 // Warnings for one script, shown in the editor and as an icon on its row.
 // Each check was confirmed against SillyTavern 1.19.1; see docs/st-reference.md, section 12.
 
-import { hasSlowLookbehind, scanMacroCount, scanUnknownMacros, unreachableSelectors, type RegexScript, type ScalingResult } from '../core/index.ts';
+import { hasGreedyLookbehind, hasSlowLookbehind, scanMacroCount, scanUnknownMacros, unreachableSelectors, type RegexScript, type ScalingResult } from '../core/index.ts';
 import { DEFAULT_BASE_URL, hasExternalCssReference, isExternalUrl } from '../render/index.ts';
 
 export type WarningId =
@@ -13,6 +13,8 @@ export type WarningId =
     | 'unknown-macro'
     | 'slow-lookbehind'
     | 'slow-growth'
+    | 'greedy-lookbehind'
+    | 'endless-animations'
     | 'unreachable-selector';
 
 export interface ScriptWarning {
@@ -110,6 +112,12 @@ export function scriptWarnings(script: RegexScript, settings: WarningSettings): 
             text: 'This pattern starts with a lookbehind that can read back through the whole message, and the rest can match almost anywhere. Long messages make it slow. Put a lookahead copy of the rest in front of the lookbehind.',
         });
     }
+    if (hasGreedyLookbehind(script.findRegex)) {
+        out.push({
+            id: 'greedy-lookbehind',
+            text: 'This pattern starts with a lookbehind whose greedy * reads back to the start of the message each time the rest fits. Long messages make it slow. A lazy *? stops at the nearest place where the lookbehind can start.',
+        });
+    }
     return out;
 }
 
@@ -120,12 +128,12 @@ export type ScalingCheck = ScalingResult | 'timeout';
 export function scalingWarning(check: ScalingCheck | undefined): ScriptWarning | null {
     if (!check) return null;
     if (check === 'timeout') {
-        return { id: 'slow-growth', text: 'This script hit the time limit on a copy of this message padded to 8 times its length.' };
+        return { id: 'slow-growth', text: 'This script hit the time limit on a copy of this message with each line repeated 16 times.' };
     }
-    if (!check.slow || check.doubledMs === null) return null;
-    const times = (check.doubledMs / Math.max(check.paddedMs, 0.001)).toFixed(1);
+    if (!check.slow || check.ms16 === null) return null;
+    const times = Math.round(check.ms16 / Math.max(check.ms1, 0.001));
     return {
         id: 'slow-growth',
-        text: `This script slows down faster than the text grows. On a padded copy of this message, twice the text took ${times} times as long (${check.paddedMs.toFixed(0)} ms, then ${check.doubledMs.toFixed(0)} ms).`,
+        text: `This script slows down faster than the text grows. On a copy of this message with each line repeated 16 times, it took ${times} times as long (${check.ms1.toFixed(2)} ms, then ${check.ms16.toFixed(1)} ms).`,
     };
 }
