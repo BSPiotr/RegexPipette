@@ -70,7 +70,7 @@ function FasterPatterns({ value, onApply }: { value: AsyncValue<RewriteCheck[]>;
             {value.state === 'done' && value.value.some((c) => c.fixes.includes('literal-first') || c.fixes.includes('check-ahead')) && (
                 <p className="hint" data-testid="older-browsers">
                     Moving the literal first or checking ahead first helps on older browsers, such as older Chrome versions and some Android WebViews. On current
-                    ones, moving the literal first makes no difference, and checking ahead first helps when the rest of the pattern rules out most places.
+                    ones, moving the literal first makes no difference. Checking ahead first still helps when the rest of the pattern rules out most places.
                 </p>
             )}
         </div>

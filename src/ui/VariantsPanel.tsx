@@ -50,7 +50,7 @@ export function VariantsPanel(props: VariantsPanelProps) {
                                 <button
                                     type="button"
                                     disabled={!target}
-                                    title="Copy this variant's text into the sample text of the library entry chosen on the right"
+                                    title="Copy this variant's text into the sample text of the library entry chosen below"
                                     onClick={() => props.onUseAsSample(target, i)}
                                 >
                                     Use as sample

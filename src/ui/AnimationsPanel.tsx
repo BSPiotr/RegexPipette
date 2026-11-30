@@ -261,7 +261,8 @@ export function AnimationsPanel(props: AnimationsPanelProps) {
                             In SillyTavern, open <code>User Settings</code> &gt; <code>Custom CSS</code> and paste it at the end. From the second step on, replace the
                             snippet from the step before.
                         </li>
-                        <li>Scroll the chat to this message, wait about 5 seconds for the graph to settle, and answer below.</li>
+                        <li>Scroll SillyTavern's chat to this message and wait about 5 seconds for the graph to settle.</li>
+                        <li>Answer below.</li>
                     </ol>
                     <p data-testid="costly-step">
                         This snippet pauses {testing.length} of the {search.candidates.length} animations still in question.
@@ -279,7 +280,7 @@ export function AnimationsPanel(props: AnimationsPanelProps) {
                 <div className="costly-search" data-testid="costly-result">
                     <p>
                         The costly animation is <code>{found.a.name}</code>. In <code>Custom CSS</code>, replace the test snippet with this override. It stops the
-                        animation for good.
+                        animation.
                     </p>
                     <pre className="costly-css" data-testid="costly-override">
                         {customCssFor(found.a, found.rule)}

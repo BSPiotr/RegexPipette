@@ -1,0 +1,75 @@
+# Changelog
+
+Each release lists what changed for people who use the app. The project follows SillyTavern 1.19.1 on the `staging` branch.
+
+## Unreleased
+
+Nothing yet.
+
+## 0.1.0
+
+The first release.
+
+### Opening files
+
+- Open a SillyTavern preset, regex file, or regex array, and a chat file. Drop files on the window, or use `Open preset`, `Open regex file`, and `Open chat`.
+- `Paste text` previews text as an AI reply or a user message, at a depth you choose.
+- A regex file's scripts go into the source you pick: `Global`, `Preset`, or `Character`. They run in SillyTavern's order.
+- A notice says that SillyTavern runs a preset's scripts only after you allow the preset.
+
+### Preview
+
+- Three targets: `Display` shows the message as SillyTavern renders it, `Prompt` shows the text sent to the model, and `Saved` shows the text stored in the chat.
+- `Display` runs SillyTavern's markdown, sanitizer, and `<style>` rewriting, with SillyTavern's chat CSS, in a frame where scripts can't run. Radio-button tabs and form inputs still work.
+- `Import theme` applies a SillyTavern theme. `Desktop` and `Narrow` set the window width.
+- `Raw`, `Modified`, `Split`, and `Steps` views. `Steps` shows each script that changed the text, with a diff.
+- The message's reasoning shows above it, collapsed, as in SillyTavern.
+- `Allow external media` starts off, as in SillyTavern.
+- `Copy output` copies the text, and `Copy HTML` copies the rendered message.
+
+### Script list and editor
+
+- Each row shows its match count, or why the script was skipped.
+- Turn scripts on and off, drag them into a new order, group them by name prefix, search them, and filter them by status. A drag shows the match count at the drop position.
+- A notice lists the scripts whose match counts changed after a move, with `Undo`.
+- The editor has SillyTavern's fields and labels, with regex and HTML highlighting. `Matches` lists each match with its groups, and `Input` shows the text the script received.
+- `New script`, `Duplicate`, `Delete`, `Revert script`, and `Revert all`, with undo and redo.
+
+### Pipette, knobs, and colors
+
+- `Pipette` shows the script that created an element and every rule that styles it, in the `Element` panel.
+- Sliders and color pickers edit CSS values in a replace string, and change only that value.
+- `Colors` lists every color in the suite and changes one in a script or everywhere.
+
+### Messages and variables
+
+- Edit a message's `Raw` text to test how the scripts handle it. Edits are a test copy kept with the session, and `Reset message` restores the text from the file.
+- `Run edit scripts` runs the scripts marked `Run On Edit` on an edited message first, as SillyTavern does when you save an edit.
+- `Save as variant` keeps versions of a message. The `Variants` table compares each script's matches across them and marks a script that stops matching.
+- `Use as sample` copies a variant into a library entry's sample text.
+- Chat variables, global variables, `{{user}}`, `{{char}}`, and a `{{random}}` seed are editable.
+- `Variable writes` lists what the run's macros wrote, and `Keep these values` carries the values into the next run.
+
+### Warnings and performance
+
+- Warnings for `<style>` tags with attributes, external media, macros in a pattern that has them turned off, scripts that change the saved text, scripts with no placement, unknown macros, and selectors that can't reach the page.
+- A warning for display scripts that write variables, since SillyTavern repeats the write on every render.
+- A timing check flags scripts that slow down faster than the text grows. For a pattern that starts with an unlimited lookbehind, the editor offers `Make the lookbehind lazy`, `Move the literal first`, `Check ahead first`, and their combinations, when they give the same output.
+- The `Animations` panel lists every animation, with a switch to pause each one in the preview. `Pause animations` pauses the endless ones and finishes the rest.
+- `Find the costly animation` finds the animation that keeps the GPU busy, in SillyTavern through Custom CSS or in the preview. `Limit loops` and `Copy Custom CSS` fix it.
+- A warning counts the animations in a script's CSS that never stop.
+- Each script runs with a time limit of 1 second, and a script that hits it is marked `timed out`.
+
+### Library and export
+
+- A library of scripts and bundles, with search, tags, sample text, and a preview. A CC0 starter library comes with the app.
+- `Add to library` for rows, groups, and selections, and an offer to add a file's scripts when you open it.
+- Library packs: `Export library` and `Import to library`.
+- Export one script, a selection, a group, a suite, or the full preset. `Review changes` shows each changed field first. A file exported with no edits matches the file you opened, byte for byte where possible.
+- The app asks before it replaces changes you haven't exported.
+
+### Other
+
+- The session, with your files, edits, and settings, is kept in the browser and restored on reload. `Clear session` removes it.
+- `npm run pipette` runs the pipeline from the command line.
+- The app is published on GitHub Pages.

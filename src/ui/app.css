@@ -1443,6 +1443,7 @@ button.link {
 }
 
 .animations-head > button.link {
+    white-space: nowrap;
     color: var(--text);
     text-decoration: none;
     font-weight: 600;

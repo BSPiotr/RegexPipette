@@ -16,8 +16,8 @@ async function shot(page: Page, name: string): Promise<void> {
     // The offer to add opened scripts to the library isn't part of the picture.
     const notNow = page.getByRole('region', { name: 'Add to library' }).getByRole('button', { name: 'Not now' });
     if (await notNow.isVisible()) await notNow.click();
-    // Let the frame finish fading in and the fonts settle.
-    await page.waitForTimeout(500);
+    // Let the frame finish fading in, including the status card's 1.5 s delay, and the fonts settle.
+    await page.waitForTimeout(2000);
     await page.screenshot({ path: join(IMAGES, name) });
 }
 
@@ -35,12 +35,16 @@ test('the main screen: a preset, a chat, and the script editor', async ({ page }
 
 test('the pipette with the Element panel and its knobs', async ({ page }) => {
     await freshApp(page);
-    await openFile(page, 'Open regex file', publicFile('demo-pipeline-regex.json'));
-    await pasteText(page, '[card]\n- apples\n- pears\n[/card]\nShe said "hello" twice.');
+    await openFile(page, 'Open regex file', publicFile('demo-animation-regex.json'));
+    await pasteText(page, 'Vale checks the board. [status: busy]');
     await waitForRender(page);
+    const before = await page.evaluate(() => window.__pipette!.renderedRun);
     await page.getByRole('button', { name: 'Pipette' }).click();
-    await frame(page).locator('.custom-card').first().click();
-    await expect(page.getByRole('region', { name: 'Element' })).toBeVisible();
+    await waitForRender(page, before);
+    await expect(frame(page).locator('.mes_text [data-rp-src]').first()).toBeAttached();
+    await frame(page).locator('.custom-st-card').click({ position: { x: 3, y: 3 } });
+    const element = page.getByRole('region', { name: 'Element' });
+    await expect(element.getByTestId('element-tag')).toContainText('st-card');
     await shot(page, 'pipette.png');
 });
 

@@ -15,13 +15,18 @@ This file holds the project rules for Claude Code. Read it at the start of every
 
 ```
 CLAUDE.md
+README.md                  the user guide, written to the style guide
+CHANGELOG.md               one entry per release
 LICENSE                    AGPL-3.0 text
+.github/workflows/         build, test, and deploy to GitHub Pages on every push to main
 docs/readme-style-guide.md style guide for all user-facing text
+docs/capturing-st-output.md how to capture SillyTavern's HTML for the fidelity check
+docs/images/               README screenshots, made from examples/public/ by `npm run screenshots`
 docs/st-reference.md       findings from the SillyTavern source, with file and line references
 docs/library-format.md     the library pack format
 library/starter.json       the starter library, original entries, CC0-1.0
 library/LICENSE            CC0-1.0 text for the starter library
-docs/prompts/              one prompt per phase
+docs/prompts/              the prompts for phases 1 to 7, kept as history; don't read them for new work
 examples/public/           original fixtures written for this project, committed
 examples/private/          third-party presets and chats for local testing, gitignored
 reference/sillytavern/     clone of SillyTavern staging, gitignored
@@ -34,6 +39,7 @@ src/cli/                   `npm run pipette`, runs the pipeline from the command
 src/ui/                    React app
 tests/                     Vitest tests
 e2e/                       Playwright tests for the UI, `npm run test:e2e`
+e2e/pages/                 smoke test of the production build under /RegexPipette/, `npm run test:pages`
 scripts/                   maintenance scripts, such as copying SillyTavern's chat CSS
 ```
 
@@ -129,21 +135,20 @@ Preset scripts live in the preset's `extensions.regex_scripts`. SillyTavern runs
 - Performance target: the full Sola suite on the Flux reply in under 500 ms on a desktop.
 - Export round-trip: an import followed by an export with no edits gives identical bytes where possible. Preserve unknown fields and key order, and indent with 4 spaces like SillyTavern. An edit changes only the fields the user changed.
 - The preview renders in a sandboxed iframe with scripts blocked. Form inputs and CSS `:checked` tabs must keep working.
-- Tests: Vitest for `src/core` and `src/render`, Playwright for the UI from phase 2. Run `npm test` before every commit, and `npm run test:e2e` before committing UI changes.
+- Tests: Vitest for `src/core` and `src/render`, Playwright for the UI. Run `npm test` before every commit, and `npm run test:e2e` before committing UI changes. Run `npm run test:pages` after changes to the build or `vite.config.ts`.
+- `npm run build` gives no warnings. The only chunk over the default limit is highlight.js, loaded on demand; see `vite.config.ts`.
 - Commits are small, with one topic each and an imperative message.
 
 ## Writing rules
 
-All user-facing text follows `docs/readme-style-guide.md`. That covers the README, UI labels, tooltips, error messages, release notes, and comments that users read. Run the guide's final check before you commit any of it. UI labels in this file and in the prompts appear in `backticks` and are the text to use, unless the guide requires a change.
+All user-facing text follows `docs/readme-style-guide.md`. That covers the README, UI labels, tooltips, error messages, release notes, and comments that users read. Run the guide's final check before you commit any of it. UI labels in this file appear in `backticks` and are the text to use, unless the guide requires a change.
 
-## Roadmap
+## Maintenance
 
-Each phase has a prompt in `docs/prompts/`. Finish and test a phase before you start the next one.
+Version 0.1.0 finished the seven-phase roadmap. Work now comes as issues and small requests.
 
-1. Core: scaffold, SillyTavern reference notes, parsers and serializers, pipeline engine, CLI
-2. Preview: rendering that matches SillyTavern, `Raw` / `Modified` switch, `Split` view, target selector, message and swipe picker
-3. Pipeline list: on/off switches, groups by name prefix, search, drag and drop, script editor, dependency warnings
-4. Library and export: a starter library of original scripts, `Add to library` on import, export of one script, a selection, a suite, or a full preset
-5. Pipette and knobs: click a rendered element to see the scripts that made and styled it, controls for CSS values and variables, the `Colors` panel
-6. Render cost and step view: the `Pause animations` switch, `Measure render cost`, warnings for endless animations and slow patterns, and the step view with diffs
-7. Release: README, docs and GitHub Pages deployment
+- Each change gets a branch and a pull request into `main`. Pushing to `main` runs the workflow in `.github/workflows/pages.yml`, which lints, tests, and deploys GitHub Pages.
+- Add every user-facing change to `CHANGELOG.md` under `Unreleased`, written to the style guide. A release moves those lines under the new version, tags it `vX.Y.Z`, and bumps `version` in `package.json`.
+- When SillyTavern changes behavior on `staging`, update `reference/sillytavern/`, confirm the change in the source, update `docs/st-reference.md` and the regex model above in the same commit, and update the commit hash in the header comments of the ported files and in the README's credits.
+- Keep the four captures in `examples/private/captures/` passing. A change that breaks one needs a reason recorded in `docs/st-reference.md`.
+- Regenerate the README screenshots with `npm run screenshots` when the screen changes. They use `examples/public/` only.
