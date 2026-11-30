@@ -2,3 +2,5 @@ examples/private/
 reference/
 node_modules/
 dist/
+*.log
+.vite/

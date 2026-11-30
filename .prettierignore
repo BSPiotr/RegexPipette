@@ -1,0 +1,8 @@
+dist
+reference
+examples
+node_modules
+package-lock.json
+docs/prompts
+*.md
+LICENSE
