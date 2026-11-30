@@ -105,6 +105,11 @@ describe('scaleLines', () => {
         expect(scaleLines('a\nb', 3)).toBe('a\na\na\nb\nb\nb');
         expect(scaleLines('a\nb', 1)).toBe('a\nb');
     });
+
+    it('keeps lines that open or close a block once, so each block stays whole', () => {
+        const text = '<details><div class="box">\n[A: <b>x</b>]\n</div></details>\n<br>Prose.';
+        expect(scaleLines(text, 2)).toBe('<details><div class="box">\n[A: <b>x</b>]\n[A: <b>x</b>]\n</div></details>\n<br>Prose.\n<br>Prose.');
+    });
 });
 
 describe('measureScaling', () => {

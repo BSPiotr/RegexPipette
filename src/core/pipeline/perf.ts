@@ -310,11 +310,39 @@ export function lookbehindRewrites(findRegex: string): PatternRewrite[] {
 
 // ---- Timing on longer copies ----
 
-/** A copy of `text` with each line repeated `factor` times in place. */
+const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+const TAG = /<(\/?)([a-zA-Z][\w:-]*)(?:[^<>"']|"[^"]*"|'[^']*')*?(\/?)>/g;
+
+/**
+ * Whether every tag the line opens, it also closes, and it closes none from earlier lines. Prose,
+ * list items, and tracker entries are balanced. A block's opening and closing lines aren't.
+ */
+function isBalanced(line: string): boolean {
+    if (/^\s*(?:```|~~~)/.test(line)) return false;
+    const open: string[] = [];
+    for (const m of line.matchAll(TAG)) {
+        const name = m[2]!.toLowerCase();
+        if (VOID_TAGS.has(name) || m[3]) continue;
+        if (!m[1]) open.push(name);
+        else if (open.at(-1) === name) open.pop();
+        else return false;
+    }
+    return open.length === 0 && !/<[a-zA-Z][^>]*$/.test(line);
+}
+
+/**
+ * A longer copy of `text`, the way a longer reply would be: each balanced line repeated `factor`
+ * times in place. Lines that open or close a block appear once, so each block stays one block
+ * with more inside it. Repeating them too made a card's pattern backtrack without end on eight
+ * opening tags in a row, which no reply has.
+ */
 export function scaleLines(text: string, factor: number): string {
     if (factor <= 1) return text;
     const out: string[] = [];
-    for (const line of text.split('\n')) for (let k = 0; k < factor; k++) out.push(line);
+    for (const line of text.split('\n')) {
+        const times = isBalanced(line) ? factor : 1;
+        for (let k = 0; k < times; k++) out.push(line);
+    }
     return out.join('\n');
 }
 
@@ -334,6 +362,8 @@ const SKIP_MS = 0.75;
 const MIN_MS = 3;
 /** Flag a script when its time grows with the length to this power or more. */
 export const SLOW_EXPONENT = 1.4;
+/** Below this exponent between the input and the 8 times copy, a script is plainly linear. */
+const QUICK_EXPONENT = 1.2;
 
 function timeOnce(run: () => void, now: () => number): number {
     const t0 = now();
@@ -415,6 +445,12 @@ export function measureScaling(
     // One run settles most scripts: when even the 8 times copy is fast, there's nothing to flag.
     const once = timeOnce(() => runForced(script, x8, context, options), now);
     if (once < SKIP_MS) return { ms1: ms, ms16: null, exponent: 1, slow: false };
+    // A quick look settles most of the rest: one run on the 8 times copy against the input. A
+    // script whose time grows with the square shows an exponent near 2 here, and a busy machine
+    // moves it by about 0.3, so under QUICK_EXPONENT the full timing isn't needed.
+    const [quick1] = medianTimes([() => void runForced(script, input, context, options)], [ms], 3, now) as [number];
+    const quick = Math.log(once / Math.max(quick1, 0.0005)) / Math.log(x8.length / Math.max(1, input.length));
+    if (quick < QUICK_EXPONENT) return { ms1: quick1, ms16: null, exponent: quick, slow: false };
     const { ms1, ms16, exponent } = timeScaled(script, input, context, options, now);
     return { ms1, ms16, exponent, slow: exponent >= SLOW_EXPONENT && ms16 >= MIN_MS };
 }

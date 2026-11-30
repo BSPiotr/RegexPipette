@@ -1337,3 +1337,27 @@ button.link {
     align-items: center;
     gap: 4px;
 }
+
+/* Faster versions of a slow find regex, under the warnings. */
+.faster-patterns {
+    margin: 0 0 6px;
+    padding: 4px 8px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font-size: 13px;
+}
+
+.faster-patterns p {
+    margin: 4px 0;
+}
+
+.faster-patterns .rewrite-label {
+    color: var(--muted);
+}
+
+/* SillyTavern's own rules in Styled by, collapsed under the message's rules. */
+.styled-st > details > summary {
+    cursor: pointer;
+    color: var(--muted);
+    margin: 4px 0;
+}

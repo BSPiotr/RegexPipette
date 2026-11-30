@@ -10,6 +10,8 @@ import type {
     PipelineResult,
     ProbeOptions,
     RegexScript,
+    RewriteCheck,
+    RewriteInput,
     ScalingResult,
     ScriptResult,
     SingleScriptOptions,
@@ -38,13 +40,15 @@ export type TaskSpec =
           context: PipelineContext;
           options: SingleScriptOptions;
       }
-    | { kind: 'scaling'; script: RegexScript; input: string; context: PipelineContext; options: SingleScriptOptions };
+    | { kind: 'scaling'; script: RegexScript; input: string; context: PipelineContext; options: SingleScriptOptions }
+    | { kind: 'rewrites'; scripts: RegexScript[]; index: number; current: RewriteInput; messages: RewriteInput[] };
 
 export interface TaskValues {
     probe: ScriptResult[];
     inspect: InspectResult;
     dependsOn: DependencyResult;
     scaling: ScalingResult;
+    rewrites: RewriteCheck[];
 }
 
 export interface TaskRequest {

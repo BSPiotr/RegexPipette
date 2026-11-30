@@ -2,7 +2,7 @@
 // Field labels are SillyTavern's (public/scripts/extensions/regex/editor.html:40-160).
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { regexErrorText, regexFromString, type InspectResult, type MatchInfo, type RegexScript, type ScriptResult } from '../core/index.ts';
+import { regexErrorText, regexFromString, type InspectResult, type MatchInfo, type RegexScript, type RewriteCheck, type ScriptResult } from '../core/index.ts';
 import { CodeField } from './CodeField.tsx';
 import type { EditorTab } from './model.ts';
 import type { ChangeKind, Entry } from './suite.ts';
@@ -35,6 +35,38 @@ export interface ScriptEditorProps {
     inspect: AsyncValue<InspectResult>;
     /** The earliest script this one depends on, as `#index name`, or null for none. */
     dependsOn: AsyncValue<string | null>;
+    /** Faster versions of the find regex, checked on this chat's messages. null when the pattern has none to try. */
+    rewrites: AsyncValue<RewriteCheck[]> | null;
+    onApplyRewrite: (findRegex: string) => void;
+}
+
+const ms = (n: number) => `${n < 10 ? n.toFixed(1) : Math.round(n)} ms`;
+
+/** The rewrites from checkRewrites: a button for each one that gives the same output faster. */
+function FasterPatterns({ value, onApply }: { value: AsyncValue<RewriteCheck[]>; onApply: (findRegex: string) => void }) {
+    if (value.state === 'idle') return null;
+    return (
+        <div className="faster-patterns" data-testid="faster-patterns">
+            <strong>Faster pattern</strong>
+            {value.state === 'running' && <p className="hint">Checking faster versions of this pattern on every message…</p>}
+            {value.state === 'failed' && <p className="hint">The check stopped: {value.error}</p>}
+            {value.state === 'done' &&
+                value.value.map((c) => (
+                    <p key={c.id} data-rewrite={c.id} data-offered={c.offer ? '' : undefined}>
+                        {c.offer ? (
+                            <button type="button" onClick={() => onApply(c.findRegex)}>
+                                {c.label}
+                            </button>
+                        ) : (
+                            <span className="rewrite-label">{c.label}</span>
+                        )}{' '}
+                        {c.differences > 0
+                            ? `changes the output on ${c.differences} of ${c.inputs} inputs, so it isn't offered.`
+                            : `${c.offer ? 'Same output' : 'Same output, and no faster'} on ${c.inputs} inputs. With each line repeated 16 times: ${ms(c.beforeMs)} before, ${ms(c.afterMs)} after.`}
+                    </p>
+                ))}
+        </div>
+    );
 }
 
 /** A text input that keeps what you type until it parses, such as trim strings or depth. */
@@ -340,6 +372,7 @@ export function ScriptEditor(props: ScriptEditorProps) {
                     ))}
                 </ul>
             )}
+            {props.rewrites && <FasterPatterns value={props.rewrites} onApply={props.onApplyRewrite} />}
             <div className="tabs" role="tablist">
                 {tabs.map((t) => (
                     <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => onTab(t.id)}>

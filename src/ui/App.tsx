@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     entryPreviewSettings,
+    lookbehindRewrites,
     scanVariableReads,
     serializeLibraryPack,
     replaceColor,
@@ -12,6 +13,8 @@ import {
     type LibraryEntry,
     type Rgba,
     type RegexScript,
+    type RewriteCheck,
+    type RewriteInput,
     type SourceSpan,
     type ScannedVariable,
     type ScriptResult,
@@ -224,6 +227,8 @@ export function App() {
     const editorPoolRef = useRef<PipelineWorkerPool | null>(null);
     const dragPoolRef = useRef<PipelineWorkerPool | null>(null);
     const checkPoolRef = useRef<PipelineWorkerPool | null>(null);
+    const fixPoolRef = useRef<PipelineWorkerPool | null>(null);
+    const [rewriteChecks, setRewriteChecks] = useState<AsyncValue<RewriteCheck[]> | null>(null);
     /** Timing check results per script, with the input they were measured on. */
     const scalingChecks = useRef(new WeakMap<RegexScript, { input: string; check: ScalingCheck }>());
     const [notice, setNotice] = useState('');
@@ -293,6 +298,8 @@ export function App() {
         const dragPool = new PipelineWorkerPool(createBrowserWorker);
         const checkPool = new PipelineWorkerPool(createBrowserWorker);
         checkPoolRef.current = checkPool;
+        const fixPool = new PipelineWorkerPool(createBrowserWorker);
+        fixPoolRef.current = fixPool;
         const libraryPool = new PipelineWorkerPool(createBrowserWorker);
         libraryPoolRef.current = libraryPool;
         poolRef.current = pool;
@@ -304,6 +311,7 @@ export function App() {
             editorPool.dispose();
             dragPool.dispose();
             checkPool.dispose();
+            fixPool.dispose();
             libraryPool.dispose();
         };
     }, []);
@@ -647,6 +655,47 @@ export function App() {
         // selectedEntry changes identity on every edit to it, which is when this should rerun.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [selectedEntry?.script, selectedResult, run, runInput, inspectNonce]);
+
+    // ---- Faster patterns for the open script, checked on every message of the chat ----
+    const selectedIndex = selectedEntry ? entries.indexOf(selectedEntry) : -1;
+    const hasRewrites = !!selectedEntry && lookbehindRewrites(selectedEntry.script.findRegex).length > 0;
+    useEffect(() => {
+        const pool = fixPoolRef.current;
+        if (!hasRewrites || !selectedResult || !runInput || !pool || selectedIndex < 0) {
+            setRewriteChecks(null);
+            return;
+        }
+        let cancelled = false;
+        setRewriteChecks({ state: 'running' });
+        const toInput = (r: RunInput): RewriteInput => {
+            const { input, context, ...options } = r;
+            return { input, context, options };
+        };
+        const others = messages.filter((m) => m !== selected).map((m) => toInput(buildRunInput(session, chat.value, m)));
+        const timer = setTimeout(() => {
+            pool
+                .task(
+                    {
+                        kind: 'rewrites',
+                        scripts: runScripts,
+                        index: selectedIndex,
+                        current: { ...toInput(runInput), input: selectedResult.input },
+                        messages: [toInput(runInput), ...others],
+                    },
+                    30_000,
+                )
+                .then((value) => !cancelled && setRewriteChecks({ state: 'done', value }))
+                .catch((e: unknown) => {
+                    if (!cancelled && !(e instanceof RunCancelledError)) setRewriteChecks({ state: 'failed', error: errorText(e) });
+                });
+        }, 400);
+        return () => {
+            cancelled = true;
+            clearTimeout(timer);
+        };
+        // Runs again for a new script text, a new run, or a new message.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [hasRewrites, selectedEntry?.script, selectedResult, runInput, selectedIndex]);
 
     // ---- Drag preview: matches the dragged scripts would get at the position under the pointer ----
     const dragBase = useRef<{ key: string; inputs: Map<string, string>; output: string } | null>(null);
@@ -1500,6 +1549,8 @@ export function App() {
                             onKnobEdit={(index, text, phase) => onKnobEdit(selectedEntry.uid, index, text, phase)}
                             inspect={inspect}
                             dependsOn={dependsOn}
+                            rewrites={rewriteChecks}
+                            onApplyRewrite={(findRegex) => editEntries((current) => updateScript(current, selectedEntry.uid, { findRegex }), null)}
                         />
                     )}
                 </aside>
