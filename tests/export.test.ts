@@ -144,7 +144,7 @@ describe('reviewChanges', () => {
         ];
         const review = reviewChanges(before, after);
         const kinds = review.changes.map((c) => (c.kind === 'field' ? `field:${c.label}` : c.kind));
-        expect(kinds).toEqual(['removed', 'field:Find Regex', 'field:Affects', 'field:Disabled', 'added']);
+        expect(kinds).toEqual(['removed', 'field:Find Regex', 'field:Affects', 'field:On', 'added']);
         expect(review.changeCount).toBe(5);
         expect(review.scriptCount).toBe(3);
         const find = review.changes.find((c) => c.kind === 'field' && c.field === 'findRegex');
@@ -154,6 +154,17 @@ describe('reviewChanges', () => {
         ]);
         const placement = review.changes.find((c) => c.kind === 'field' && c.field === 'placement');
         expect(placement && placement.kind === 'field' && placement.after).toBe('User Input, AI Output');
+    });
+
+    it('shows a script turned off as the On switch going from On to Off', () => {
+        const before: ReviewScript[] = [{ key: 'A', script: s('A') }, { key: 'B', script: s('B', { disabled: true }) }];
+        const after: ReviewScript[] = [
+            { key: 'A', script: s('A', { disabled: true, promptOnly: true }) },
+            { key: 'B', script: s('B', { disabled: false }) },
+        ];
+        const text = reviewChanges(before, after).changes.map((c) => (c.kind === 'field' ? `${c.label}: ${c.before} → ${c.after}` : c.kind));
+        expect(text).toEqual(['On: On → Off', 'Alter Outgoing Prompt: Off → On', 'On: Off → On']);
+        expect(text.join(' | ')).not.toMatch(/disabled/i);
     });
 
     it('diffs lines with common lines kept', () => {

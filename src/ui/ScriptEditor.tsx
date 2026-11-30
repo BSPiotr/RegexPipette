@@ -105,7 +105,7 @@ function SettingsTab({ entry, result, onChange }: Pick<ScriptEditorProps, 'entry
     const set = (patch: Partial<RegexScript>, key: string) => onChange(patch, `${entry.uid}:${key}`);
     const placement = Array.isArray(s.placement) ? s.placement : [];
     const patternError = invalidPattern(s) || (result?.status === 'error' && result.error?.startsWith('Invalid find regex') ? result.error : '');
-    const check = (label: string, field: 'disabled' | 'runOnEdit' | 'markdownOnly' | 'promptOnly', title?: string) => (
+    const check = (label: string, field: 'runOnEdit' | 'markdownOnly' | 'promptOnly', title?: string) => (
         <label className="inline" title={title}>
             <input type="checkbox" checked={!!s[field]} onChange={(e) => set({ [field]: e.target.checked }, field)} /> {label}
         </label>
@@ -166,7 +166,9 @@ function SettingsTab({ entry, result, onChange }: Pick<ScriptEditorProps, 'entry
             </fieldset>
             <fieldset>
                 <legend>Other Options</legend>
-                {check('Disabled', 'disabled')}
+                <label className="inline" title="SillyTavern's editor shows this as Disabled, checked when the script is off.">
+                    <input type="checkbox" checked={!s.disabled} onChange={(e) => set({ disabled: !e.target.checked }, 'disabled')} /> On
+                </label>
                 {check('Run On Edit', 'runOnEdit', 'Run the regex script when the message belonging a to specified role(s) is edited.')}
                 <label title="Substitute {{macros}} in Find Regex before running it">
                     Macros in Find Regex

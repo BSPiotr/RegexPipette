@@ -112,6 +112,7 @@ function safe<T>(fn: () => T): { value: T | null; error: string } {
 
 /** A result as the drag preview shows it: the match count, or why the script didn't run. */
 function resultText(r: ScriptResult): string {
+    if (r.status === 'skipped' && r.skipReason === 'disabled') return 'off';
     return r.status === 'ran' ? String(r.matchCount) : r.status === 'skipped' ? (r.skipReason ?? 'skipped') : r.status;
 }
 

@@ -59,7 +59,9 @@ test('2. turning off one script and exporting Full preset changes exactly one li
     await scriptRow(page, 'Mood: Badge').getByRole('switch').click();
     const dialog = await openExport(page, 'Full preset');
     await expect(dialog.getByTestId('review-summary')).toHaveText('Full preset: 1 change in 1 script');
-    await expect(dialog.getByTestId('review-script')).toContainText('Disabled');
+    // The switch shows as the list shows it, never as SillyTavern's inverted `disabled` field.
+    await expect(dialog.locator('.review-field')).toHaveText('On On → Off');
+    await expect(dialog.getByTestId('review-script')).not.toContainText(/disabled/i);
     const file = await exportFile(page, dialog);
     expect(file.name).toBe('demo-preset (edited).json');
     expect(changedLines(readFileSync(publicFile('demo-preset.json'), 'utf8'), file.text)).toBe(1);

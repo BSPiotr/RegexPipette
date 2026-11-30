@@ -34,7 +34,8 @@ export const FIELD_LABELS: Record<string, string> = {
     placement: 'Affects',
     minDepth: 'Min Depth',
     maxDepth: 'Max Depth',
-    disabled: 'Disabled',
+    // The list's switch. SillyTavern's field is inverted, so the review never shows it as is.
+    disabled: 'On',
     runOnEdit: 'Run On Edit',
     substituteRegex: 'Macros in Find Regex',
     markdownOnly: 'Alter Chat Display',
@@ -46,13 +47,18 @@ export const FIELD_LABELS: Record<string, string> = {
 const PLACEMENT_NAMES: Record<number, string> = { 0: 'Markdown (deprecated)', 1: 'User Input', 2: 'AI Output', 3: 'Slash Commands', 5: 'World Info', 6: 'Reasoning' };
 const SUBSTITUTE_NAMES: Record<number, string> = { 0: "Don't substitute", 1: 'Substitute (raw)', 2: 'Substitute (escaped)' };
 
-/** A field's value as the review shows it. */
+/** Fields that hold a switch. A missing value means off, as in SillyTavern. */
+const SWITCHES = new Set(['disabled', 'runOnEdit', 'markdownOnly', 'promptOnly']);
+
+/** A field's value as the review shows it. `disabled` shows as the `On` switch. */
 export function fieldText(field: string, value: unknown): string {
+    if (field === 'disabled' && (value === undefined || typeof value === 'boolean')) return value ? 'Off' : 'On';
+    if (SWITCHES.has(field) && (value === undefined || typeof value === 'boolean')) return value ? 'On' : 'Off';
     if (value === undefined) return '(none)';
     if (field === 'placement' && Array.isArray(value)) return value.length ? value.map((p) => PLACEMENT_NAMES[p as number] ?? String(p)).join(', ') : '(none)';
     if (field === 'substituteRegex') return SUBSTITUTE_NAMES[Number(value)] ?? String(value);
     if (field === 'trimStrings' && Array.isArray(value)) return value.join('\n');
-    if (typeof value === 'boolean') return value ? 'on' : 'off';
+    if (typeof value === 'boolean') return value ? 'On' : 'Off';
     if (value === null) return field.endsWith('Depth') ? '(no limit)' : 'null';
     if (typeof value === 'string') return value;
     return JSON.stringify(value);
