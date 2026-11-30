@@ -17,6 +17,16 @@ export { createMarkdownConverter, fixMarkdown, wrapQuotes } from './markdown.ts'
 export { decodeStyleTags, encodeStyleTags, sanitizeSelector } from './style-tags.ts';
 export { hasExternalCssReference, isExternalUrl } from './external-media.ts';
 export { addCopyToCodeBlocks, loadHighlighter } from './code-blocks.ts';
+export { applyTheme, DARK_LITE, parseThemeFile, type AppliedTheme, type StTheme } from './theme.ts';
+export {
+    applyThemeToDocument,
+    buildFrameDocument,
+    chatWidthPx,
+    renderMessage,
+    WIDTH_PRESETS,
+    type FrameMessage,
+    type WidthPreset,
+} from './frame.ts';
 
 /**
  * SillyTavern's default for external media: `forbid_external_media: true`

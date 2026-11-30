@@ -1,0 +1,30 @@
+/*
+ * Fits SillyTavern's page to the preview frame. Loaded after SillyTavern's CSS.
+ * SillyTavern sizes #sheld and #chat to the window and scrolls #chat. In the frame the
+ * page grows with the message instead, so the frame's height can follow its content.
+ */
+html,
+body {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+}
+
+body {
+    background-attachment: scroll !important;
+}
+
+#sheld {
+    position: static !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    overflow: visible !important;
+}
+
+#chat {
+    max-height: none !important;
+    overflow: visible !important;
+}

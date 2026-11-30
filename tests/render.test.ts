@@ -41,6 +41,12 @@ describe('class names', () => {
         expect(sanitizeSelector('#t1:checked ~ .panels .p1')).toBe('#t1:checked ~ .custom-panels .custom-p1');
     });
 
+    it('removes a <style> with attributes, since only a bare <style> is protected', () => {
+        expect(render('<style type="text/css">.ffs { color: red; }</style><div class="ffs">x</div>')).toBe(
+            '<div class="custom-ffs">x</div>',
+        );
+    });
+
     it('drops @import and escapes </ inside style text', () => {
         const html = render('<style>@import url("x.css"); .a { content: "</b>"; }</style>');
         expect(html).not.toContain('@import');

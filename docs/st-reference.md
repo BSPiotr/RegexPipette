@@ -132,6 +132,34 @@ Preset scripts live in the preset's `extensions.regex_scripts` array. `getScript
 
 A preset must be allowed. `getRegexedString` asks for `allowedOnly: true` (`engine.js:346`), and preset scripts are returned only when `extension_settings.preset_allowed_regex[apiId]` includes the preset's name (`engine.js:122-124`, `:215-220`). When a preset with scripts is selected and not allowed, SillyTavern shows a confirm popup once per preset (`index.js:1652-1679`, storage key `AlertRegex_<apiId>_<name>`). Character scripts work the same way through `character_allowed_regex` (`engine.js:114-116`). Global scripts always run.
 
+## 9. How `<style>` selectors reach `custom-` classes
+
+DOMPurify renames every class in the message to `custom-<name>` (`chats.js:2012-2024`), so a script's `<style>` has to be rewritten to match. `decodeStyleTags` (`chats.js:641-717`) does it after sanitizing:
+
+1. `encodeStyleTags` first hides each `<style>...</style>` from DOMPurify as `<custom-style>` with URI-encoded content (`chats.js:539-544`). The pattern needs the bare tag `<style>`, so `<style type="text/css">` is not hidden and DOMPurify removes it.
+2. The CSS is parsed with `@adobe/css-tools` 4.4.4. A parse error replaces the block with the text `CSS ERROR: ...`.
+3. Each selector of each rule, including rules inside `@media` and other nested rule lists, becomes `.mes_text ` plus the rewritten selector.
+4. The rewrite handles `:has()`, `:not()`, `:where()`, `:is()`, `:matches()`, and `:any()` first. Their content stops at the first `)`, so a nested pseudo-class inside them is cut short. Then the selector is split on whitespace, and every `.name` in each part becomes `.custom-name` unless it already starts with `custom-`. Attribute values, IDs, and tags are left alone.
+5. `@import` rules are dropped. With external media blocked, every declaration that references an external URL is dropped (`hasExternalCssReference`, `chats.js:615`).
+6. `</` in the CSS becomes `<\/`, so the text can't close the style element.
+
+So `.ffs > .row:hover` becomes `.mes_text .custom-ffs > .custom-row:hover`, and the rule only reaches elements inside the message text.
+
+## 10. External media
+
+A new user starts with `forbid_external_media: true` (`default/content/settings.json:198`, same default in `power-user.js:337`), so external media is blocked. `isExternalMediaAllowed` (`chats.js:944`) checks per-character overrides first: the `Ext. Media` button in the chat adds the character to `external_media_allowed_overrides`. A URL is external when it uses http, https, ws, wss, or ftp and points to another origin (`chats.js:552`). Blocked: `<img>`, `<video>`, `<audio>`, `<source>`, `<track>`, `<embed>`, and `<object>` with an external `src`, `data`, or `srcset` are removed; `style`, `background`, and `poster` attributes with external references are dropped, as are `src` and `href` on `image`, `feimage`, `use`, and `input` (`chats.js:2027-2140`). Regex Pipette's `Allow external media` setting starts off.
+
+## 11. Message markup, CSS, and themes
+
+- The message element comes from `#message_template` (`public/index.html:7454-7533`). `updateMessageElement` (`script.js:2621-2700`) sets `mesid`, `swipeid`, `ch_name`, `is_user`, `is_system`, `bookmark_link`, `force_avatar`, `timestamp`, and `type` on `.mes`, and puts the formatted HTML in `.mes_text`. The chain is `#sheld > #chat > .mes > .mes_block > .mes_text`. The last message also gets `last_mes`, and a character message showing its last swipe gets `last_swipe`.
+- `addCopyToCodeBlocks` (`script.js:2482`) then runs highlight.js 11.11.1 on each `pre code` and adds a copy icon.
+- The page links Font Awesome 6.5.2 first, then `style.css`, `css/st-tailwind.css`, `css/rm-groups.css`, `css/group-avatars.css`, `css/toggle-dependent.css`, `css/world-info.css`, `css/extensions-panel.css`, `css/select2-overrides.css`, `css/mobile-styles.css`, `css/macros.css`, and `css/user.css` (`public/index.html:22-46`). Message styles live in `style.css` (`.mes_text`, `q`, `em`, `u`, `blockquote`, `code`, `hr`, `.mes_reasoning`), `toggle-dependent.css` (the theme's body classes), and `mobile-styles.css` (under 1000 px). The default theme variables, such as `--SmartThemeQuoteColor` and `--shadowWidth`, are in `style.css:20-131`.
+- `#sheld` is `var(--sheldWidth)` wide, and `--sheldWidth` is `chat_width` in `vw`, 50 by default (`power-user.js:1085-1100`). Under 1000 px the mobile styles make it `100dvw` (`mobile-styles.css:306-312`).
+- A theme file sets colors as CSS variables on the root element (`applyThemeColor`, `power-user.js:1105-1146`), `--blurStrength`, `--shadowWidth`, and `--fontScale`, body classes (`no-blur`, `noShadows`, `bubblechat`, `documentstyle`, avatar styles, and the `no-*` toggles), and `custom_css` in `<style id="custom-style">` at the end of `<head>` (`power-user.js:1148-1165`).
+- A new user starts with the `Dark Lite` theme (`default/content/settings.json:128`, `default/content/themes/Dark Lite.json`).
+
+Regex Pipette copies the four chat stylesheets into `src/render/st-message.css` with `scripts/extract-st-css.ts`. The frame stands in for a whole window: `Desktop` is a 1920 px window with the chat at `chat_width` percent of it, and `Narrow` is a 480 px window. The frame is clipped to the chat's width, so media queries and `vw` units compute as they do in SillyTavern.
+
 ## Other findings
 
 - Regex import (`index.js:1501-1562`) accepts one script or an array, requires `scriptName`, and assigns a new `id`. Export writes `JSON.stringify(script, null, 4)` for one script and the same for an array (`index.js:704`, `:1909`).

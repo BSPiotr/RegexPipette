@@ -1,0 +1,12 @@
+/* Fonts for the preview frame. SillyTavern ships Noto Sans, Noto Sans Mono, and Font Awesome 6.5.2. */
+@import '@fontsource/noto-sans/300.css';
+@import '@fontsource/noto-sans/400.css';
+@import '@fontsource/noto-sans/400-italic.css';
+@import '@fontsource/noto-sans/500.css';
+@import '@fontsource/noto-sans/600.css';
+@import '@fontsource/noto-sans/700.css';
+@import '@fontsource/noto-sans/700-italic.css';
+@import '@fontsource/noto-sans/800.css';
+@import '@fontsource/noto-sans-mono/400.css';
+@import '@fontsource/noto-sans-mono/700.css';
+@import '@fortawesome/fontawesome-free/css/all.min.css';
