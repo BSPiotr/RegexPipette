@@ -13,6 +13,10 @@ export interface PipetteTimings {
     renderedAt?: number;
     /** Putting the last run into the frame, including style and layout, in ms. */
     frameMs?: number;
+    /** performance.now() when a preset or regex file was opened. */
+    listStartAt?: number;
+    /** From opening the file to the pipeline list's first render with its scripts, in ms. */
+    listRenderMs?: number;
 }
 
 declare global {

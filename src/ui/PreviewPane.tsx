@@ -30,6 +30,7 @@ export function PreviewPane({
     update,
     rawText,
     modifiedText,
+    reasoningText,
     frameMessage,
     theme,
     onImportTheme,
@@ -40,6 +41,8 @@ export function PreviewPane({
     update: (patch: Partial<Session>) => void;
     rawText: string;
     modifiedText: string | null;
+    /** The reasoning after the scripts, for the text targets. null when there is none. */
+    reasoningText: string | null;
     frameMessage: FrameMessage | null;
     theme: AppliedTheme;
     onImportTheme: (file: File) => void;
@@ -67,7 +70,15 @@ export function PreviewPane({
     const modified = isDisplay ? (
         <PreviewFrame message={frameMessage} theme={theme} width={session.width} onRendered={onRendered} />
     ) : (
-        text(modifiedText ?? '', 'modified-output')
+        <>
+            {reasoningText !== null && (
+                <details className="text-reasoning">
+                    <summary>Reasoning</summary>
+                    {text(reasoningText, 'reasoning-output')}
+                </details>
+            )}
+            {text(modifiedText ?? '', 'modified-output')}
+        </>
     );
 
     return (
@@ -86,9 +97,38 @@ export function PreviewPane({
                 <button type="button" aria-pressed={session.split} onClick={() => update({ split: !session.split })}>
                     Split
                 </button>
-                <button type="button" disabled={modifiedText === null} onClick={() => void navigator.clipboard.writeText(modifiedText ?? '')}>
+                {session.target === 'prompt' && (
+                    <span className="inline-label">Depth</span>
+                )}
+                {session.target === 'prompt' && (
+                    <Segmented
+                        label="Prompt depth"
+                        value={session.promptDepth}
+                        options={[
+                            { id: 'next', label: 'Next reply' },
+                            { id: 'chat', label: 'As in chat' },
+                        ]}
+                        onChange={(promptDepth) => update({ promptDepth })}
+                    />
+                )}
+                <button
+                    type="button"
+                    disabled={modifiedText === null}
+                    title="Copy the text the scripts returned"
+                    onClick={() => void navigator.clipboard.writeText(modifiedText ?? '')}
+                >
                     Copy output
                 </button>
+                {isDisplay && (
+                    <button
+                        type="button"
+                        disabled={!frameMessage}
+                        title="Copy the rendered message HTML, as SillyTavern puts it in .mes_text"
+                        onClick={() => void navigator.clipboard.writeText(frameMessage?.html ?? '')}
+                    >
+                        Copy HTML
+                    </button>
+                )}
                 {isDisplay && (
                     <>
                         <Segmented

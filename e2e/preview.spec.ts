@@ -14,6 +14,7 @@ import {
     pasteText,
     publicFile,
     renderedRun,
+    scriptRow,
     solaChat,
     solaPreset,
     waitForRender,
@@ -49,6 +50,10 @@ test.describe('Bride on the Flux chat', () => {
     test('3. Prompt keeps <internal_states> at depth 0 and removes it at depth 2', async ({ page }) => {
         await loadBride(page);
         await page.getByRole('button', { name: 'Prompt', exact: true }).click();
+        // Next reply is the default and counts the last message as depth 1.
+        await expect(page.getByLabel('Depth', { exact: true })).toHaveValue('1');
+        await page.getByRole('button', { name: 'As in chat', exact: true }).click();
+        await expect(page.getByLabel('Depth', { exact: true })).toHaveValue('0');
         await expect(page.getByTestId('modified-output')).toContainText('<internal_states>');
         await page.getByLabel('Depth', { exact: true }).fill('2');
         await expect(page.getByTestId('modified-output')).not.toContainText('<internal_states>');
@@ -107,7 +112,6 @@ test.describe('Bride on the Flux chat', () => {
             await page.locator('.preview-frame').screenshot({ path: join(dir, `bride-flux-${width.toLowerCase()}.png`) });
         }
         await page.getByRole('button', { name: 'Desktop', exact: true }).click();
-        await page.getByLabel('Show skipped').check();
         await page.setViewportSize({ width: 1700, height: 1000 });
         await page.waitForTimeout(500);
         await page.screenshot({ path: join(dir, 'app-bride-flux.png') });
@@ -145,9 +149,9 @@ test('8. a catastrophic regex times out and the preview still updates', async ({
     await openFile(page, 'Open regex file', publicFile('demo-slow-regex.json'));
     await pasteText(page, 'a'.repeat(40) + '!');
     await waitForRender(page);
-    const row = page.locator('.results tbody tr', { hasText: 'Slow: Nested repeat' });
-    await expect(row).toContainText('timed out');
-    await expect(row).toHaveClass(/failed/);
+    const row = scriptRow(page, 'Slow: Nested repeat');
+    await expect(row.getByTestId('match-count')).toHaveText('timed out');
+    await expect(row).toHaveClass(/errors/);
     await expect(frame(page).locator('.mes_text')).toContainText('[checked]');
 });
 

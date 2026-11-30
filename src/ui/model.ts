@@ -14,12 +14,28 @@ import {
     type Variables,
 } from '../core/index.ts';
 import { parseThemeFile, type StTheme, type WidthPreset } from '../render/index.ts';
+import { entriesFromScripts, sortBySource, type Entry, type Source } from './suite.ts';
 
 export type PasteRole = 'ai' | 'user';
 
+/** A preset or regex file, and the source its scripts belong to. */
+export interface ScriptsFile {
+    id: string;
+    fileName: string;
+    text: string;
+    source: Source;
+}
+
+export type StatusFilter = 'matched' | 'no-matches' | 'skipped' | 'errors' | 'off';
+
+export type EditorTab = 'settings' | 'matches' | 'input';
+
 export interface Session {
-    version: 1;
-    scriptsFile: { fileName: string; text: string } | null;
+    version: 2;
+    /** Loaded preset and regex files, in the order they were opened. At most one preset. */
+    files: ScriptsFile[];
+    /** The suite as edited in the app. null uses the files' scripts as loaded. */
+    entries: Entry[] | null;
     chatFile: { fileName: string; text: string } | null;
     pasted: { text: string; role: PasteRole; depth: number } | null;
     source: 'chat' | 'paste';
@@ -30,6 +46,8 @@ export interface Session {
     inputIsSaved: boolean;
     /** Depth used for Display and Prompt in place of the message's own. */
     depthOverride: number | null;
+    /** `Prompt` depth: `next` adds 1 to the chat depth, as the next request does. */
+    promptDepth: 'next' | 'chat';
     userName: string | null;
     charName: string | null;
     /** Chat variables edited in this session. null uses the chat file's. */
@@ -42,9 +60,17 @@ export interface Session {
     width: WidthPreset;
     theme: StTheme | null;
     allowExternalMedia: boolean;
-    showSkipped: boolean;
     /** Presets whose `allow` notice was closed. */
     dismissedNotices: string[];
+    groupByPrefix: boolean;
+    /** Keys of collapsed groups, from groups.ts. */
+    collapsedGroups: string[];
+    search: string;
+    searchPatterns: boolean;
+    statusFilters: StatusFilter[];
+    /** The script open in the editor. */
+    selectedUid: string | null;
+    editorTab: EditorTab;
 }
 
 export function newSeed(): string {
@@ -52,8 +78,9 @@ export function newSeed(): string {
 }
 
 export const EMPTY_SESSION: Session = {
-    version: 1,
-    scriptsFile: null,
+    version: 2,
+    files: [],
+    entries: null,
     chatFile: null,
     pasted: null,
     source: 'chat',
@@ -61,6 +88,7 @@ export const EMPTY_SESSION: Session = {
     swipes: {},
     inputIsSaved: true,
     depthOverride: null,
+    promptDepth: 'next',
     userName: null,
     charName: null,
     chatVariables: null,
@@ -72,9 +100,34 @@ export const EMPTY_SESSION: Session = {
     width: 'desktop',
     theme: null,
     allowExternalMedia: false,
-    showSkipped: false,
     dismissedNotices: [],
+    groupByPrefix: true,
+    collapsedGroups: [],
+    search: '',
+    searchPatterns: false,
+    statusFilters: [],
+    selectedUid: null,
+    editorTab: 'settings',
 };
+
+/** Reads a saved session, including one saved by phase 2 with a single scripts file. */
+export function restoreSession(saved: unknown): Session | null {
+    const value = saved as
+        | (Partial<Session> & { version?: number; scriptsFile?: { fileName: string; text: string } | null; showSkipped?: boolean })
+        | undefined;
+    if (!value || typeof value !== 'object') return null;
+    if (value.version === 2) return { ...EMPTY_SESSION, ...value } as Session;
+    if (value.version === 1) {
+        const { scriptsFile, showSkipped: _showSkipped, ...rest } = value;
+        const files: ScriptsFile[] = [];
+        if (scriptsFile) {
+            const kind = st.sillyTavernAdapter.detect(scriptsFile.text, scriptsFile.fileName);
+            files.push({ id: 'f1', ...scriptsFile, source: kind === 'preset' ? 'preset' : 'global' });
+        }
+        return { ...EMPTY_SESSION, ...rest, version: 2, files, entries: null } as Session;
+    }
+    return null;
+}
 
 export type DroppedFile =
     | { kind: Exclude<FileKind, 'chat'>; fileName: string; text: string }
@@ -93,25 +146,54 @@ export function detectFile(fileName: string, text: string): DroppedFile {
     }
 }
 
-export interface LoadedScripts {
+export interface LoadedFile {
+    file: ScriptsFile;
     name: string;
     kind: 'preset' | 'regex' | 'regex-array';
     scripts: RegexScript[];
     suggested: SuggestedVariable[];
-    scanned: ScannedVariable[];
 }
 
-export function loadScripts(file: Session['scriptsFile']): LoadedScripts | null {
-    if (!file) return null;
+const parsedFiles = new WeakMap<ScriptsFile, LoadedFile>();
+
+export function loadScriptsFile(file: ScriptsFile): LoadedFile {
+    const cached = parsedFiles.get(file);
+    if (cached) return cached;
     const loaded = st.sillyTavernAdapter.load(file.text, file.fileName);
-    if (loaded.kind === 'chat') return null;
-    return {
+    if (loaded.kind === 'chat') throw new Error(`${file.fileName} is a chat, not a preset or regex file.`);
+    const value: LoadedFile = {
+        file,
         name: file.fileName.replace(/\.json$/i, ''),
         kind: loaded.kind,
         scripts: loaded.scripts,
         suggested: loaded.suggestedVariables,
-        scanned: scanSuiteVariables(loaded.scripts),
     };
+    parsedFiles.set(file, value);
+    return value;
+}
+
+export interface LoadedScripts {
+    files: LoadedFile[];
+    /** File names without `.json`, joined. */
+    name: string;
+    /** The scripts as loaded, in source order. */
+    baseline: Entry[];
+    suggested: SuggestedVariable[];
+}
+
+export function loadScripts(files: ScriptsFile[]): LoadedScripts | null {
+    if (files.length === 0) return null;
+    const loaded = files.map(loadScriptsFile);
+    return {
+        files: loaded,
+        name: loaded.map((f) => f.name).join(', '),
+        baseline: sortBySource(loaded.flatMap((f) => entriesFromScripts(f.file.id, f.file.source, f.scripts))),
+        suggested: loaded.flatMap((f) => f.suggested),
+    };
+}
+
+export function scanVariables(entries: Entry[]): ScannedVariable[] {
+    return scanSuiteVariables(entries.map((e) => e.script));
 }
 
 export interface LoadedChat {
@@ -169,6 +251,13 @@ export function variableText(value: unknown): string {
     return typeof value === 'string' ? value : value === undefined || value === null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
 
+/** The depth a target uses: the typed depth, or the message's, plus 1 for `Next reply`. */
+export function effectiveDepth(session: Session, message: ChatMessage): number | null {
+    if (session.depthOverride !== null) return session.depthOverride;
+    if (message.depth === null) return null;
+    return session.target === 'prompt' && session.promptDepth === 'next' ? message.depth + 1 : message.depth;
+}
+
 /** Everything one pipeline run needs, from the session and the selected message. */
 export function buildRunInput(session: Session, chat: LoadedChat | null, message: ChatMessage): RunInput {
     const swipe = session.swipes[message.index] ?? message.swipeId;
@@ -198,9 +287,33 @@ export function buildRunInput(session: Session, chat: LoadedChat | null, message
         },
         target,
         placement,
-        depth: session.depthOverride ?? message.depth,
+        depth: effectiveDepth(session, message),
         inputIsSaved: session.inputIsSaved,
         isFirstMessage: session.source === 'chat' && message.index === 0 && !message.isUser && !message.isSystem,
         seed: session.seed,
+    };
+}
+
+/**
+ * The run for the message's reasoning, or null when it has none. Display shows it above the
+ * message (reasoning.js:585), and Saved runs it as SillyTavern does when a reply arrives.
+ * Reasoning reaches the prompt only with `add_to_prompts` on, which is off by default.
+ */
+export function buildReasoningRunInput(
+    session: Session,
+    message: ChatMessage,
+    run: RunInput,
+): (RunInput & { durationMs: number | null }) | null {
+    if (session.target === 'prompt') return null;
+    const swipe = session.swipes[message.index] ?? message.swipeId;
+    const reasoning = st.reasoningForDisplay(message, swipe);
+    if (!reasoning.text) return null;
+    return {
+        ...run,
+        input: reasoning.text,
+        context: { ...run.context, characterOverride: '' },
+        placement: Placement.REASONING,
+        isFirstMessage: false,
+        durationMs: reasoning.durationMs,
     };
 }

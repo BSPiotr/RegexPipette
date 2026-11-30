@@ -1,6 +1,6 @@
 // Shared steps for the end-to-end tests.
 
-import { expect, type FrameLocator, type Page } from '@playwright/test';
+import { expect, type FrameLocator, type Locator, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { findPrivate, PUBLIC_DIR, PRIVATE_DIR } from '../tests/helpers.ts';
 import { existsSync, readdirSync } from 'node:fs';
@@ -22,8 +22,22 @@ export async function freshApp(page: Page): Promise<void> {
     await page.reload();
 }
 
-export async function openFile(page: Page, label: 'Open preset' | 'Open regex file' | 'Open chat', path: string): Promise<void> {
+export async function openFile(
+    page: Page,
+    label: 'Open preset' | 'Open regex file' | 'Open chat',
+    path: string,
+    source: 'Global' | 'Preset' | 'Character' = 'Global',
+): Promise<void> {
     await page.getByLabel(label, { exact: true }).setInputFiles(path);
+    // A regex file asks which source its scripts belong to.
+    if (label === 'Open regex file') {
+        await page.getByRole('dialog', { name: 'Choose a source' }).getByRole('button', { name: source, exact: true }).click();
+    }
+}
+
+/** The list row for a script, found by its name. */
+export function scriptRow(page: Page, name: string): Locator {
+    return page.locator(`[data-testid="script-row"][data-name="${name.replace(/"/g, '\\"')}"]`);
 }
 
 export async function pasteText(page: Page, text: string, role: 'AI reply' | 'User message' = 'AI reply'): Promise<void> {
@@ -45,4 +59,29 @@ export async function waitForRender(page: Page, after = 0): Promise<void> {
 
 export function frame(page: Page): FrameLocator {
     return page.frameLocator('iframe[title="Display preview"]');
+}
+
+/**
+ * Scrolls the virtual list until the row for `name` is rendered, and returns it. Rows outside
+ * the visible part of the list are not in the page.
+ */
+export async function revealRow(page: Page, name: string): Promise<Locator> {
+    const row = scriptRow(page, name);
+    const list = page.getByTestId('pipeline-list');
+    await expect(list).toBeVisible();
+    await list.evaluate((el) => (el.scrollTop = 0));
+    for (let i = 0; i < 200; i++) {
+        if ((await row.count()) > 0) {
+            await row.scrollIntoViewIfNeeded();
+            return row;
+        }
+        const done = await list.evaluate((el) => {
+            const before = el.scrollTop;
+            el.scrollTop += el.clientHeight * 0.8;
+            return el.scrollTop === before;
+        });
+        await page.waitForTimeout(30);
+        if (done && (await row.count()) === 0) break;
+    }
+    throw new Error(`No row for ${name}`);
 }

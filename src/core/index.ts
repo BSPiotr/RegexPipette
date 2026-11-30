@@ -22,4 +22,4 @@ export type { DependencyResult, InspectResult, MatchInfo, SingleScriptOptions } 
 export type { ScannedVariable, VariableRead, VariableSetter } from './pipeline/macros/scan.ts';
 export type { VariableSnapshot } from './pipeline/run.ts';
 export { SUPPORTED_MACROS } from './pipeline/macros/registry.ts';
-export { regexFromString } from './pipeline/regex-from-string.ts';
+export { regexErrorText, regexFromString } from './pipeline/regex-from-string.ts';

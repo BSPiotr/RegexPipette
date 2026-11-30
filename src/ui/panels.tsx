@@ -1,8 +1,9 @@
-// The top bar, the messages column, the variables panel, and the results table.
+// The top bar, the messages column, the variables panel, and the source dialog.
 
 import { useRef, useState } from 'react';
-import type { ChatMessage, ScriptResult, Target } from '../core/index.ts';
-import { newSeed, type LoadedScripts, type PasteRole, type Session } from './model.ts';
+import type { ChatMessage, ScannedVariable } from '../core/index.ts';
+import { effectiveDepth, newSeed, type LoadedScripts, type PasteRole, type Session } from './model.ts';
+import { SOURCE_LABELS, SOURCES, type Source } from './suite.ts';
 
 type Update = (patch: Partial<Session>) => void;
 
@@ -44,7 +45,9 @@ export function TopBar({
     onPaste: () => void;
     onClear: () => void;
 }) {
-    const showNotice = scripts?.kind === 'preset' && !session.dismissedNotices.includes(scripts.name);
+    const preset = scripts?.files.find((f) => f.kind === 'preset');
+    const showNotice = !!preset && !session.dismissedNotices.includes(preset.name);
+    const count = scripts?.baseline.length ?? 0;
     return (
         <header className="top-bar">
             <strong className="app-name">Regex Pipette</strong>
@@ -56,7 +59,7 @@ export function TopBar({
             </button>
             {scripts && (
                 <span className="loaded" data-testid="loaded-scripts">
-                    {scripts.name} · {scripts.scripts.length} {scripts.scripts.length === 1 ? 'script' : 'scripts'}
+                    {scripts.name} · {count} {count === 1 ? 'script' : 'scripts'}
                 </span>
             )}
             {showNotice && (
@@ -65,7 +68,7 @@ export function TopBar({
                     <button
                         type="button"
                         aria-label="Close"
-                        onClick={() => update({ dismissedNotices: [...session.dismissedNotices, scripts.name] })}
+                        onClick={() => update({ dismissedNotices: [...session.dismissedNotices, preset.name] })}
                     >
                         ×
                     </button>
@@ -160,7 +163,7 @@ export function MessagesPanel({
                         type="number"
                         min={-1}
                         aria-label="Depth"
-                        value={session.depthOverride ?? selected.depth ?? ''}
+                        value={effectiveDepth(session, selected) ?? ''}
                         onChange={(e) => update({ depthOverride: e.target.value === '' ? null : Number(e.target.value) })}
                     />
                 </label>
@@ -177,15 +180,17 @@ export function VariablesPanel({
     session,
     update,
     scripts,
+    scanned,
     defaults,
 }: {
     session: Session;
     update: Update;
     scripts: LoadedScripts | null;
+    scanned: ScannedVariable[];
     defaults: { user: string; char: string; chatVariables: Record<string, string> };
 }) {
     const chatVariables = session.chatVariables ?? defaults.chatVariables;
-    const globals = scripts?.scanned.filter((v) => v.scope === 'global') ?? [];
+    const globals = scanned.filter((v) => v.scope === 'global');
     return (
         <section className="variables" aria-label="Variables">
             <h2>Variables</h2>
@@ -208,7 +213,7 @@ export function VariablesPanel({
             {globals.length === 0 && <p className="hint">The scripts read no global variables.</p>}
             {globals.map((v) => {
                 const value = session.globalVariables[v.name] ?? '';
-                const suggestions = [...new Set(scripts!.suggested.filter((s) => s.scope === 'global' && s.name === v.name).map((s) => s.value))];
+                const suggestions = [...new Set((scripts?.suggested ?? []).filter((s) => s.scope === 'global' && s.name === v.name).map((s) => s.value))];
                 const set = (next: string) => update({ globalVariables: { ...session.globalVariables, [v.name]: next } });
                 return (
                     <div className="global" key={v.name}>
@@ -240,59 +245,25 @@ export function VariablesPanel({
     );
 }
 
-export function ResultsTable({
-    results,
-    totalMs,
-    showSkipped,
-    target,
-    update,
-}: {
-    results: ScriptResult[];
-    totalMs: number | null;
-    showSkipped: boolean;
-    target: Target;
-    update: Update;
-}) {
-    const rows = showSkipped ? results : results.filter((r) => r.status !== 'skipped');
+/** Asks which source a regex file's scripts belong to, as SillyTavern keeps them in three lists. */
+export function SourceDialog({ fileName, onChoose, onCancel }: { fileName: string; onChoose: (source: Source) => void; onCancel: () => void }) {
     return (
-        <section className="results" aria-label="Results">
-            <h2>Results</h2>
+        <div className="source-dialog" role="dialog" aria-label="Choose a source">
+            <p>
+                Where do the scripts in <strong>{fileName}</strong> live in SillyTavern? SillyTavern runs global scripts first, then preset
+                scripts, then character scripts.
+            </p>
             <div className="row">
-                <label>
-                    <input type="checkbox" checked={showSkipped} onChange={(e) => update({ showSkipped: e.target.checked })} /> Show skipped
-                </label>
-                <span className="total" data-testid="total-time">
-                    {totalMs === null ? '' : `Total ${totalMs.toFixed(1)} ms`}
-                </span>
+                {SOURCES.map((source) => (
+                    <button key={source} type="button" onClick={() => onChoose(source)}>
+                        {SOURCE_LABELS[source]}
+                    </button>
+                ))}
+                <span className="spacer" />
+                <button type="button" onClick={onCancel}>
+                    Cancel
+                </button>
             </div>
-            <table>
-                <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>Script</th>
-                        <th>Status</th>
-                        <th>Skip reason</th>
-                        <th>Matches</th>
-                        <th>Time (ms)</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {rows.map((r, i) => (
-                        <tr key={`${r.pass}-${r.index}-${i}`} className={r.status === 'error' || r.status === 'timed out' ? 'failed' : r.status}>
-                            <td>{r.index}</td>
-                            <td>
-                                {r.scriptName}
-                                {r.pass === 'saved' && target !== 'saved' && <span className="pass"> (Saved pass)</span>}
-                                {r.error && <div className="error-message">{r.error}</div>}
-                            </td>
-                            <td>{r.status}</td>
-                            <td>{r.skipReason ?? ''}</td>
-                            <td>{r.matchCount}</td>
-                            <td>{r.durationMs.toFixed(2)}</td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </section>
+        </div>
     );
 }
