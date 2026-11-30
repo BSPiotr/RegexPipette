@@ -62,7 +62,9 @@ function FasterPatterns({ value, onApply }: { value: AsyncValue<RewriteCheck[]>;
                         )}{' '}
                         {c.differences > 0
                             ? `changes the output on ${c.differences} of ${c.inputs} inputs, so it isn't offered.`
-                            : `${c.offer ? 'Same output' : 'Same output, and no faster'} on ${c.inputs} inputs. With each line repeated 16 times: ${ms(c.beforeMs)} before, ${ms(c.afterMs)} after.`}
+                            : c.offer
+                              ? `gives the same output on ${c.inputs} inputs. With each line repeated 16 times, it takes ${ms(c.afterMs)} in place of ${ms(c.beforeMs)}.`
+                              : `gives the same output on ${c.inputs} inputs, but it runs no faster: ${ms(c.afterMs)} in place of ${ms(c.beforeMs)} with each line repeated 16 times.`}
                     </p>
                 ))}
         </div>

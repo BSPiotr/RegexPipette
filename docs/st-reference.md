@@ -160,6 +160,8 @@ The same holds for every class on the message template outside `.mes_text` (`pub
 
 `fa-*`, `note-*`, and `monospace` classes keep their names in the message (`chats.js:2017`), but a selector such as `.fa-star` still becomes `.custom-fa-star`, so it doesn't reach them either.
 
+The user's Custom CSS goes into `<style id="custom-style">` at the end of `<head>` as written, with no rewriting (`applyCustomCSS`, `power-user.js:1148-1162`). A Custom CSS rule has to use the rewritten names to reach a message element, such as `.mes_text .custom-sola-mon-rec`. Regex Pipette's `Copy Custom CSS` writes rules this way, and `Styled by` lists the Custom CSS rules with SillyTavern's own.
+
 ## 10. External media
 
 A new user starts with `forbid_external_media: true` (`default/content/settings.json:198`, same default in `power-user.js:337`), so external media is blocked. `isExternalMediaAllowed` (`chats.js:944`) checks per-character overrides first: the `Ext. Media` button in the chat adds the character to `external_media_allowed_overrides`. A URL is external when it uses http, https, ws, wss, or ftp and points to another origin (`chats.js:552`). Blocked: `<img>`, `<video>`, `<audio>`, `<source>`, `<track>`, `<embed>`, and `<object>` with an external `src`, `data`, or `srcset` are removed; `style`, `background`, and `poster` attributes with external references are dropped, as are `src` and `href` on `image`, `feimage`, `use`, and `input` (`chats.js:2027-2140`). Regex Pipette's `Allow external media` setting starts off.

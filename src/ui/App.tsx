@@ -1054,7 +1054,7 @@ export function App() {
         const text = entry.script.replaceString;
         const next = limitLoops(text, name, { owner }, count) ?? limitLoops(text, name, { selector }, count);
         if (next === null) {
-            setNotice(`No endless ${name} declaration was found in ${entry.script.scriptName}.`);
+            setNotice(`${entry.script.scriptName} has no endless ${name} declaration to limit.`);
             return;
         }
         editEntries((current) => updateScript(current, uid, { replaceString: next }), null);

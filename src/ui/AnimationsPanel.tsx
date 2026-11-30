@@ -165,8 +165,8 @@ export function AnimationsPanel(props: AnimationsPanelProps) {
             {open && search && testing && (
                 <div className="costly-search" data-testid="costly-search">
                     <p>
-                        Use your system's GPU monitor and keep it beside this window. Keep the pointer off the preview while you watch, since hover effects use
-                        the GPU too.
+                        Open your system's GPU monitor and place it beside this window. Keep the pointer off the preview while you watch, since hover effects
+                        use the GPU too.
                     </p>
                     <ul>
                         <li>

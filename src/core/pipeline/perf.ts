@@ -482,7 +482,7 @@ export interface RewriteCheck {
  * Applies each rewrite to a copy of the script at `index`, and runs both versions on the
  * script's input in every message (`messages`), and on the current input with each line 8 and
  * 16 times. The scripts before `index` run first, so each message gives the input the script
- * really gets. A message where the script doesn't run is left out.
+ * gets in a full run. A message where the script doesn't run is left out.
  */
 export function checkRewrites(
     scripts: RegexScript[],
