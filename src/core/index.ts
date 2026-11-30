@@ -23,3 +23,5 @@ export type { ScannedVariable, VariableRead, VariableSetter } from './pipeline/m
 export type { VariableSnapshot } from './pipeline/run.ts';
 export { SUPPORTED_MACROS } from './pipeline/macros/registry.ts';
 export { regexErrorText, regexFromString } from './pipeline/regex-from-string.ts';
+export { hasSlowLookbehind, measureScaling, padText } from './pipeline/perf.ts';
+export type { ScalingResult } from './pipeline/perf.ts';

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { scanVariableReads, type RegexScript, type ScannedVariable, type ScriptResult, type VariableRead } from '../core/index.ts';
 import { applyTheme, createFormatter, createSanitizer, DARK_LITE, DEFAULT_BASE_URL, type FrameMessage } from '../render/index.ts';
 import { createBrowserWorker } from '../worker/browser.ts';
-import { PipelineWorkerPool, RunCancelledError } from '../worker/pool.ts';
+import { PipelineWorkerPool, RunCancelledError, TaskTimeoutError } from '../worker/pool.ts';
 import {
     buildReasoningRunInput,
     buildRunInput,
@@ -55,10 +55,14 @@ import {
     type Source,
 } from './suite.ts';
 import { timed } from './timing.ts';
-import { scriptWarnings, type ScriptWarning } from './warnings.ts';
+import { scalingWarning, scriptWarnings, type ScalingCheck, type ScriptWarning } from './warnings.ts';
 import './app.css';
 
 const RERUN_DELAY_MS = 120;
+/** The timing check starts this long after the last run, so it never slows down editing. */
+const SCALING_DELAY_MS = 1500;
+/** Time limit for one script in the timing check. Hitting it counts as slow. */
+const SCALING_LIMIT_MS = 6000;
 
 interface RunState {
     /** The entries the run used, so results map back to rows. */
@@ -186,6 +190,11 @@ export function App() {
     const poolRef = useRef<PipelineWorkerPool | null>(null);
     const editorPoolRef = useRef<PipelineWorkerPool | null>(null);
     const dragPoolRef = useRef<PipelineWorkerPool | null>(null);
+    const checkPoolRef = useRef<PipelineWorkerPool | null>(null);
+    /** Timing check results per script, with the input they were measured on. */
+    const scalingChecks = useRef(new WeakMap<RegexScript, { input: string; check: ScalingCheck }>());
+    /** Warnings from the timing check, by script. */
+    const [slowScripts, setSlowScripts] = useState<ReadonlyMap<RegexScript, ScriptWarning>>(new Map());
     const messageCache = useRef<CachedRun | null>(null);
     const reasoningCache = useRef<CachedRun | null>(null);
     const anchor = useRef<string | null>(null);
@@ -219,6 +228,8 @@ export function App() {
         const pool = new PipelineWorkerPool(createBrowserWorker);
         const editorPool = new PipelineWorkerPool(createBrowserWorker);
         const dragPool = new PipelineWorkerPool(createBrowserWorker);
+        const checkPool = new PipelineWorkerPool(createBrowserWorker);
+        checkPoolRef.current = checkPool;
         poolRef.current = pool;
         editorPoolRef.current = editorPool;
         dragPoolRef.current = dragPool;
@@ -227,6 +238,7 @@ export function App() {
             pool.dispose();
             editorPool.dispose();
             dragPool.dispose();
+            checkPool.dispose();
         };
     }, []);
 
@@ -247,8 +259,15 @@ export function App() {
     }, [entries]);
     const scanned = useMemo(() => scanEntries(settledEntries), [settledEntries]);
     const warnings = useMemo(
-        () => new Map(settledEntries.map((e) => [e.uid, warningsFor(e.script, session.allowExternalMedia)])),
-        [settledEntries, session.allowExternalMedia],
+        () =>
+            new Map(
+                settledEntries.map((e) => {
+                    const list = warningsFor(e.script, session.allowExternalMedia);
+                    const slow = slowScripts.get(e.script);
+                    return [e.uid, slow ? [...list, slow] : list];
+                }),
+            ),
+        [settledEntries, session.allowExternalMedia, slowScripts],
     );
 
     // The run inputs keep their identity while their content is the same, so typing in the
@@ -318,6 +337,47 @@ export function App() {
         }
         return map;
     }, [run]);
+
+    // Timing check: after the runs settle, each script that ran is timed on padded copies of
+    // its input, in a worker of its own. See src/core/pipeline/perf.ts.
+    useEffect(() => {
+        const pool = checkPoolRef.current;
+        if (!run || !runInput || !pool) return;
+        let cancelled = false;
+        const { context, target, placement, depth, seed } = runInput;
+        const timer = setTimeout(() => {
+            void (async () => {
+                for (const r of run.results) {
+                    if (cancelled) return;
+                    const script = run.entries[r.index]?.script;
+                    if (!script || r.status !== 'ran') continue;
+                    if (scalingChecks.current.get(script)?.input === r.input) continue;
+                    let check: ScalingCheck;
+                    try {
+                        check = await pool.task({ kind: 'scaling', script, input: r.input, context, options: { target, placement, depth, seed } }, SCALING_LIMIT_MS);
+                    } catch (e) {
+                        if (!(e instanceof TaskTimeoutError)) return;
+                        check = 'timeout';
+                    }
+                    if (cancelled) return;
+                    scalingChecks.current.set(script, { input: r.input, check });
+                    const warning = scalingWarning(check);
+                    setSlowScripts((current) => {
+                        if (!warning && !current.has(script)) return current;
+                        // Keep only scripts still in the run, so old versions of edited scripts go.
+                        const live = new Set(run.entries.map((e) => e.script));
+                        const next = new Map([...current].filter(([s]) => live.has(s) && s !== script));
+                        if (warning) next.set(script, warning);
+                        return next;
+                    });
+                }
+            })();
+        }, SCALING_DELAY_MS);
+        return () => {
+            cancelled = true;
+            clearTimeout(timer);
+        };
+    }, [run, runInput]);
 
     /** Results on the message's reasoning, for scripts that ran on it. */
     const reasoningByUid = useMemo(() => {

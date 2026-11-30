@@ -10,6 +10,7 @@ import type {
     PipelineResult,
     ProbeOptions,
     RegexScript,
+    ScalingResult,
     ScriptResult,
     SingleScriptOptions,
 } from '../core/index.ts';
@@ -36,12 +37,14 @@ export type TaskSpec =
           current: string;
           context: PipelineContext;
           options: SingleScriptOptions;
-      };
+      }
+    | { kind: 'scaling'; script: RegexScript; input: string; context: PipelineContext; options: SingleScriptOptions };
 
 export interface TaskValues {
     probe: ScriptResult[];
     inspect: InspectResult;
     dependsOn: DependencyResult;
+    scaling: ScalingResult;
 }
 
 export interface TaskRequest {
