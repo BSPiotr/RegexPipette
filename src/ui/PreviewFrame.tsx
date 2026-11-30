@@ -69,8 +69,11 @@ export function PreviewFrame({ message, theme, width, onRendered }: PreviewFrame
             setHeight(Math.max(40, Math.ceil(Math.max(bottom, doc.body.scrollHeight))));
         };
         // Resizing the frame inside the observer callback would start a new observer loop, so
-        // the height is set on the next frame.
-        const observer = new ResizeObserver(() => requestAnimationFrame(measure));
+        // the height is set on the next frame. The observer comes from the frame's own window:
+        // one from the app's window watching an element in the frame reported "ResizeObserver
+        // loop completed with undelivered notifications" when the page closed.
+        const FrameResizeObserver = (doc.defaultView as (Window & typeof globalThis) | null)?.ResizeObserver ?? ResizeObserver;
+        const observer = new FrameResizeObserver(() => requestAnimationFrame(measure));
         // The root element takes the frame's own height, so only the content is observed.
         observer.observe(doc.getElementById('sheld') ?? doc.body);
         doc.addEventListener('load', measure, true);
