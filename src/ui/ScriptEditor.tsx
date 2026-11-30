@@ -1,7 +1,7 @@
 // The script editor below the list: Settings, Matches, and Input tabs.
 // Field labels are SillyTavern's (public/scripts/extensions/regex/editor.html:40-160).
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { regexErrorText, regexFromString, type InspectResult, type MatchInfo, type RegexScript, type ScriptResult } from '../core/index.ts';
 import { CodeField } from './CodeField.tsx';
 import type { EditorTab } from './model.ts';
@@ -258,6 +258,14 @@ function groupTitle(m: MatchInfo): string {
 
 function InputTab({ result, inspect, dependsOn }: Pick<ScriptEditorProps, 'result' | 'inspect' | 'dependsOn'>) {
     const input = result?.input ?? '';
+    const pre = useRef<HTMLPreElement>(null);
+    // Bring the first match into view when the matches arrive.
+    useEffect(() => {
+        const box = pre.current;
+        const mark = box?.querySelector('mark');
+        // Scroll only the text box, so the tabs above stay in view.
+        if (inspect.state === 'done' && box && mark) box.scrollTop = Math.max(0, mark.offsetTop - box.clientHeight / 3);
+    }, [inspect]);
     const parts: ReactNode[] = [];
     if (inspect.state === 'done') {
         let at = 0;
@@ -285,7 +293,7 @@ function InputTab({ result, inspect, dependsOn }: Pick<ScriptEditorProps, 'resul
                       ? dependsOn.error
                       : 'checking…'}
             </p>
-            <pre className="input-text" data-testid="input-text">
+            <pre className="input-text" data-testid="input-text" ref={pre}>
                 {parts}
             </pre>
         </div>

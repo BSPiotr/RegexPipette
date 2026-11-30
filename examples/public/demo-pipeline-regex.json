@@ -1,0 +1,76 @@
+[
+    {
+        "id": "8c1f0a52-6a8e-4c0e-9d0b-0d6a1e2f3a01",
+        "scriptName": "Card: Frame",
+        "description": "Wraps a [card] block in a div. Card: Rows needs this frame.",
+        "findRegex": "/\\[card\\]\\n?([\\s\\S]*?)\\[\\/card\\]/g",
+        "replaceString": "<div class=\"card\">\n$1</div>",
+        "trimStrings": [],
+        "placement": [
+            1,
+            2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": true,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+    },
+    {
+        "id": "8c1f0a52-6a8e-4c0e-9d0b-0d6a1e2f3a02",
+        "scriptName": "Card: Rows",
+        "description": "Turns each - line inside a card into a row.",
+        "findRegex": "/(?<=<div class=\"card\">[\\s\\S]*?)^- (.+)$/gm",
+        "replaceString": "<b class=\"row\">$1</b>",
+        "trimStrings": [],
+        "placement": [
+            1,
+            2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": true,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+    },
+    {
+        "id": "8c1f0a52-6a8e-4c0e-9d0b-0d6a1e2f3a03",
+        "scriptName": "Card: Badge",
+        "findRegex": "/<div class=\"card\">/g",
+        "replaceString": "<div class=\"card\"><span class=\"badge\">Card</span>",
+        "trimStrings": [],
+        "placement": [
+            1,
+            2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": true,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+    },
+    {
+        "id": "8c1f0a52-6a8e-4c0e-9d0b-0d6a1e2f3a04",
+        "scriptName": "Color: Quote",
+        "findRegex": "/(?<!=)\"([^\"<>=]+)\"/g",
+        "replaceString": "<span class=\"quote\" style=\"color: #e18a24\">$1</span>",
+        "trimStrings": [],
+        "placement": [
+            1,
+            2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": true,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+    }
+]

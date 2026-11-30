@@ -1,0 +1,102 @@
+[
+    {
+        "id": "4b7e9d10-2c33-4f6a-8e51-6d0c2b1a9e01",
+        "scriptName": "Warn: Style with attributes",
+        "findRegex": "/\\[styled\\]/g",
+        "replaceString": "<style type=\"text/css\">.note { color: teal; }</style><span class=\"note\">styled</span>",
+        "trimStrings": [],
+        "placement": [
+            2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": true,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+    },
+    {
+        "id": "4b7e9d10-2c33-4f6a-8e51-6d0c2b1a9e02",
+        "scriptName": "Warn: External image",
+        "findRegex": "/\\[cat\\]/g",
+        "replaceString": "<img src=\"https://example.com/cat.png\" alt=\"cat\">",
+        "trimStrings": [],
+        "placement": [
+            2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": true,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+    },
+    {
+        "id": "4b7e9d10-2c33-4f6a-8e51-6d0c2b1a9e03",
+        "scriptName": "Warn: Macro in pattern",
+        "findRegex": "/^{{char}}: /gm",
+        "replaceString": "",
+        "trimStrings": [],
+        "placement": [
+            2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": true,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+    },
+    {
+        "id": "4b7e9d10-2c33-4f6a-8e51-6d0c2b1a9e04",
+        "scriptName": "Warn: Saved text",
+        "findRegex": "/ {2,}/g",
+        "replaceString": " ",
+        "trimStrings": [],
+        "placement": [
+            2
+        ],
+        "disabled": false,
+        "markdownOnly": false,
+        "promptOnly": false,
+        "runOnEdit": true,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+    },
+    {
+        "id": "4b7e9d10-2c33-4f6a-8e51-6d0c2b1a9e05",
+        "scriptName": "Warn: No placement",
+        "findRegex": "/shout/g",
+        "replaceString": "SHOUT",
+        "trimStrings": [],
+        "placement": [],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": true,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+    },
+    {
+        "id": "4b7e9d10-2c33-4f6a-8e51-6d0c2b1a9e06",
+        "scriptName": "Warn: Unknown macro",
+        "findRegex": "/\\[weather\\]/g",
+        "replaceString": "It is {{weather}} today.",
+        "trimStrings": [],
+        "placement": [
+            2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": true,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+    }
+]

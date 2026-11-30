@@ -694,6 +694,12 @@ fieldset {
     vertical-align: top;
 }
 
+.input-text {
+    position: relative;
+    max-height: 360px;
+    overflow: auto;
+}
+
 .input-text mark {
     background: #6b4a20;
     color: inherit;
