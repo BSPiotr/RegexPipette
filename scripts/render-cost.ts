@@ -20,15 +20,12 @@
 // `--scale 2` draws at twice the pixels, as on a 4K screen. `--open` opens every <details> in
 // the message first, so animations inside closed cards run too.
 
-import { execFile } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { promisify } from 'node:util';
 import { chromium, type Frame, type Page } from '@playwright/test';
 import { createServer } from 'vite';
 import { PRIVATE_DIR, findPrivate } from '../tests/helpers.ts';
-
-const run = promisify(execFile);
+import { CATEGORIES, browserPids, readTrace, sampleGpu3d, type TraceMetrics } from './lib/gpu.ts';
 
 function arg(name: string): string | undefined {
     const i = process.argv.indexOf(`--${name}`);
@@ -56,76 +53,7 @@ if (!preset || !chat) {
     process.exit(0);
 }
 
-interface Metrics {
-    frames: number;
-    paint: number;
-    raster: number;
-    gpu: number;
-    gpu3d: number | null;
-}
-
-interface TraceEvent {
-    name: string;
-    ph: string;
-    dur?: number;
-    ts: number;
-}
-
-const CATEGORIES = [
-    'devtools.timeline',
-    'disabled-by-default-devtools.timeline',
-    'disabled-by-default-devtools.timeline.frame',
-    'cc',
-    'gpu',
-    'viz',
-    'benchmark',
-];
-
-/** Sums the trace's events per second of trace. */
-function readTrace(buffer: Buffer): Omit<Metrics, 'gpu3d'> {
-    const json = JSON.parse(buffer.toString('utf8')) as { traceEvents: TraceEvent[] } | TraceEvent[];
-    const events = Array.isArray(json) ? json : json.traceEvents;
-    const timed = events.filter((e) => e.ts > 0);
-    const span = (Math.max(...timed.map((e) => e.ts + (e.dur ?? 0))) - Math.min(...timed.map((e) => e.ts))) / 1e6;
-    const sum = (name: string) => events.filter((e) => e.name === name && e.ph === 'X').reduce((n, e) => n + (e.dur ?? 0), 0) / 1000 / span;
-    const count = (name: string) => events.filter((e) => e.name === name && (e.ph === 'X' || e.ph === 'I' || e.ph === 'i' || e.ph === 'B')).length / span;
-    return { frames: count('DrawFrame'), paint: sum('Paint'), raster: sum('RasterTask'), gpu: sum('GPUTask') };
-}
-
-/** The process ids of the Chromium that Playwright runs, so the GPU counters can be filtered. */
-async function browserPids(executable: string): Promise<number[]> {
-    if (process.platform !== 'win32') return [];
-    const { stdout } = await run('powershell.exe', [
-        '-NoProfile',
-        '-Command',
-        `Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq '${executable.replace(/'/g, "''")}' } | ForEach-Object { $_.ProcessId }`,
-    ]);
-    return stdout.split(/\s+/).filter(Boolean).map(Number);
-}
-
-/** Average 3D engine utilization of the given processes over `n` one-second samples, in percent. */
-async function sampleGpu3d(pids: number[], n: number): Promise<number | null> {
-    if (process.platform !== 'win32' || pids.length === 0) return null;
-    const script = `$s = Get-Counter -Counter '\\GPU Engine(*engtype_3D)\\Utilization Percentage' -SampleInterval 1 -MaxSamples ${n};
-$s | ForEach-Object { ($_.CounterSamples | ForEach-Object { "$($_.InstanceName)=$($_.CookedValue)" }) -join ';' }`;
-    try {
-        const { stdout } = await run('powershell.exe', ['-NoProfile', '-Command', script], { maxBuffer: 16 * 1024 * 1024 });
-        const wanted = new Set(pids);
-        const totals = stdout
-            .split(/\r?\n/)
-            .filter((line) => line.trim())
-            .map((line) =>
-                line.split(';').reduce((sum, part) => {
-                    const [instance, value] = part.split('=');
-                    const pid = Number(/pid_(\d+)/.exec(instance ?? '')?.[1]);
-                    return wanted.has(pid) ? sum + Number(value) : sum;
-                }, 0),
-            );
-        return totals.length ? totals.reduce((a, b) => a + b, 0) / totals.length : null;
-    } catch {
-        return null;
-    }
-}
+type Metrics = TraceMetrics & { gpu3d: number | null };
 
 /** The preview frame, once it has rendered a message. */
 async function previewFrame(page: Page): Promise<Frame> {

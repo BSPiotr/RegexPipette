@@ -7,7 +7,7 @@
 // `custom-` prefix.
 
 /** Classes on SillyTavern's message element and its parts outside `.mes_text` (public/index.html:7454-7533, script.js:1504-1522). */
-const ST_CLASSES = new Set([
+export const ST_CLASSES = new Set([
     'mes',
     'last_mes',
     'last_swipe',

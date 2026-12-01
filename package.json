@@ -22,7 +22,8 @@
         "format": "prettier --write .",
         "format:check": "prettier --check .",
         "pipette": "node src/cli/pipette.ts",
-        "render-cost": "node scripts/render-cost.ts"
+        "render-cost": "node scripts/render-cost.ts",
+        "gpu-watch": "node scripts/gpu-watch.ts"
     },
     "dependencies": {
         "@adobe/css-tools": "4.4.4",

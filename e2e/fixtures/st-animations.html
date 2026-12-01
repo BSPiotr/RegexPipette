@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>SillyTavern animation fixture</title>
+        <!--
+            A stand-in for a SillyTavern chat page, for the gpu-watch tests. The markup follows
+            #message_template (public/index.html), and each message's <style> is written as
+            decodeStyleTags leaves it: `.mes_text ` in front and `custom-` on every class. So the
+            old-message gate `.mes:not(.last_mes) .dot` became a selector that matches nothing.
+        -->
+        <style>
+            @keyframes spin {
+                to {
+                    transform: rotate(1turn);
+                }
+            }
+            @keyframes glow {
+                50% {
+                    box-shadow: 0 0 6px 2px #f44;
+                }
+            }
+            #sheld {
+                width: 600px;
+            }
+            #chat {
+                height: 400px;
+                overflow-y: auto;
+            }
+            .spinner {
+                width: 12px;
+                height: 12px;
+                background: #48f;
+                animation: spin 2s linear infinite;
+            }
+            .mes {
+                padding: 8px;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="spinner" id="loader"></div>
+        <div id="sheld">
+            <div id="chat">
+                <div class="mes" mesid="0">
+                    <div class="mes_block">
+                        <div class="mes_text">
+                            <style>
+                                .mes_text .custom-dot {
+                                    display: inline-block;
+                                    width: 8px;
+                                    height: 8px;
+                                    background: #f44;
+                                    animation: glow 1.3s ease-in-out infinite;
+                                }
+                                .mes_text .custom-mes:not(.custom-last_mes) .custom-dot {
+                                    animation: none !important;
+                                }
+                            </style>
+                            <p>First reply. <span class="custom-dot"></span></p>
+                        </div>
+                    </div>
+                </div>
+                <div class="mes" mesid="1">
+                    <div class="mes_block">
+                        <div class="mes_text">
+                            <style>
+                                .mes_text .custom-dot {
+                                    display: inline-block;
+                                    width: 8px;
+                                    height: 8px;
+                                    background: #f44;
+                                    animation: glow 1.3s ease-in-out infinite;
+                                }
+                                .mes_text .custom-mes:not(.custom-last_mes) .custom-dot {
+                                    animation: none !important;
+                                }
+                            </style>
+                            <p>Second reply. <span class="custom-dot"></span></p>
+                        </div>
+                    </div>
+                </div>
+                <div class="mes last_mes" mesid="2">
+                    <div class="mes_block">
+                        <div class="mes_text">
+                            <style>
+                                .mes_text .custom-dot {
+                                    display: inline-block;
+                                    width: 8px;
+                                    height: 8px;
+                                    background: #f44;
+                                    animation: glow 1.3s ease-in-out infinite;
+                                }
+                                .mes_text .custom-mes:not(.custom-last_mes) .custom-dot {
+                                    animation: none !important;
+                                }
+                            </style>
+                            <p>Last reply. <span class="custom-dot"></span></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </body>
+</html>
