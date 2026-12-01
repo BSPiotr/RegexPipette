@@ -157,4 +157,4 @@ Version 0.1.0 finished the seven-phase roadmap. Work now comes as issues and sma
 - Add every user-facing change to `CHANGELOG.md` under `Unreleased`, written to the style guide. A release moves those lines under the new version, tags it `vX.Y.Z`, and bumps `version` in `package.json`.
 - When SillyTavern changes behavior on `staging`, update `reference/sillytavern/`, confirm the change in the source, update `docs/st-reference.md` and the regex model above in the same commit, and update the commit hash in the header comments of the ported files and in the README's credits.
 - Keep the four captures in `examples/private/captures/` passing. A change that breaks one needs a reason recorded in `docs/st-reference.md`.
-- Regenerate the README screenshots with `npm run screenshots` when the screen changes. They use `examples/public/` only.
+- Regenerate the README screenshots with `npm run screenshots` when the screen changes. The main screen uses the Bride preset and the Flux chat; the user wrote Bride and allows it in the screenshots. The other screenshots use `examples/public/`.
