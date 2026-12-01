@@ -130,7 +130,7 @@ Settings are kept in the browser with your session. `Clear session` resets them 
 |---|---|---|
 | `Input is already saved` | `Messages` | On: the message text is taken as saved, so scripts with neither `Alter Chat Display` nor `Alter Outgoing Prompt` don't run again. On for chat files, off for pasted text. |
 | `Run edit scripts` | `Messages` | For an edited message, runs the scripts marked `Run On Edit` first, as SillyTavern does when you save an edit. Off by default. |
-| `Depth` | `Messages` | The message's depth for depth limits. `Prompt` adds `Next reply`, which adds 1 as the next request does, and `As in chat`. |
+| `Depth` | `Messages` | The message's depth for depth limits. In `Prompt`, `Next reply` counts it as the next request does; see below. |
 | `Allow external media` | Preview | Off, as in SillyTavern. Images and CSS from other sites are removed. |
 | `Import theme` | Preview | Applies a SillyTavern theme file's colors, fonts, and custom CSS to the preview. The default is `Dark Lite`. |
 | `Desktop` and `Narrow` | Preview | The window width: 1920 pixels with the chat at the theme's chat width, 50 percent by default, or 480 pixels. |
@@ -139,6 +139,14 @@ Settings are kept in the browser with your session. `Clear session` resets them 
 | `Search patterns too` | Script list | The search box also searches find and replace strings. |
 | Chat and global variables | `Variables` | Values for `{{getvar}}` and `{{getglobalvar}}`. Global names that preset prompts set offer their values in a list. |
 | `Seed` | `Variables` | Seeds `{{random}}`, so a run repeats. SillyTavern rolls `{{random}}` without a seed. |
+
+### Depth in the prompt
+
+When you send a message, SillyTavern adds it to the chat before it builds the request. Your new message is depth 0 in that request, and the last reply is depth 1. So in the prompt, each message is 1 deeper than the message list shows. A script with `Max Depth` 1 reaches your new message and the last reply.
+
+The `Prompt` target counts depth this way with `Next reply`, which is on by default. A note under `Depth` gives both numbers. `Display` counts depth as the chat does, with the last message at depth 0.
+
+Pick `As in chat` when the chat already ends with your message and you generate without typing a new one. When SillyTavern continues a reply, the message it continues is depth -1. Type `-1` in the `Depth` field to see that case.
 
 The command line runs the same pipeline: `npm run pipette -- --preset <file> --chat <file>`. Add `--help` for the options.
 

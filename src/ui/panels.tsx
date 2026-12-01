@@ -174,6 +174,12 @@ export function MessagesPanel({
                     />
                 </label>
             )}
+            {selected && session.target === 'prompt' && session.promptDepth === 'next' && session.depthOverride === null && selected.depth !== null && (
+                <p className="hint" data-testid="prompt-depth-note">
+                    In the prompt for the next reply, your new message is depth 0, so this message is depth {selected.depth + 1} there and depth{' '}
+                    {selected.depth} in the chat. A script with <code>Max Depth</code> 1 reaches your new message and the last reply.
+                </p>
+            )}
             <label>
                 <input type="checkbox" checked={session.inputIsSaved} onChange={(e) => update({ inputIsSaved: e.target.checked })} /> Input is
                 already saved

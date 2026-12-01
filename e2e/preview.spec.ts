@@ -22,6 +22,21 @@ import {
 
 const hasBride = !!bridePreset && !!fluxChat;
 
+test('Prompt explains that each message is 1 deeper in the request for the next reply', async ({ page }) => {
+    await freshApp(page);
+    await openFile(page, 'Open preset', publicFile('demo-preset.json'));
+    await openFile(page, 'Open chat', publicFile('demo-chat.jsonl'));
+    await waitForRender(page);
+    await page.getByRole('region', { name: 'Messages' }).getByRole('button', { name: /^#2 Mx\. Vale/ }).click();
+    await expect(page.getByTestId('prompt-depth-note')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Prompt', exact: true }).click();
+    await expect(page.getByLabel('Depth', { exact: true })).toHaveValue('2');
+    await expect(page.getByTestId('prompt-depth-note')).toContainText('this message is depth 2 there and depth 1 in the chat');
+    await page.getByRole('button', { name: 'As in chat', exact: true }).click();
+    await expect(page.getByLabel('Depth', { exact: true })).toHaveValue('1');
+    await expect(page.getByTestId('prompt-depth-note')).toHaveCount(0);
+});
+
 async function loadBride(page: Page): Promise<void> {
     await freshApp(page);
     await openFile(page, 'Open preset', bridePreset!);

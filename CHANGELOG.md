@@ -4,7 +4,7 @@ Each release lists what changed for people who use the app. The project follows 
 
 ## Unreleased
 
-Nothing yet.
+- In `Prompt`, a note under `Depth` explains that each message is 1 deeper in the request for the next reply, since your new message takes depth 0. `Next reply` and `As in chat` explain when to use each.
 
 ## 0.1.0
 

@@ -203,6 +203,8 @@ The editor's labels, in order: `Script Name`, `Find Regex`, `Replace With`, `Tri
 
 When SillyTavern builds a request, the user's new message is already in `coreChat` (section 3), so every earlier message is one deeper than it is in the chat file. Regex Pipette's `Prompt` target has a `Depth` choice: `Next reply` adds 1 to the chat depth, as SillyTavern does when it builds the next request, and `As in chat` uses the chat depth. On `continue`, SillyTavern subtracts 2 instead of 1, so the last message is depth -1; type `-1` in the depth field to see that.
 
+So in the request, a script with `maxDepth` 1 reaches the user's new message and the last reply, which the chat view shows at depth 0. With `Next reply` on, the Messages panel shows a note with both depths. When the chat file already ends with the user's message and the user generates without typing, that message is depth 0 in the request; `As in chat` covers that case.
+
 ## 16. Export file names and import
 
 Export (`index.js` is the regex extension's):

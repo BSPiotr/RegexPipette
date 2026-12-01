@@ -13,11 +13,21 @@ const TARGETS: { id: Target; label: string }[] = [
     { id: 'saved', label: 'Saved' },
 ];
 
-function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void; label: string }) {
+function Segmented<T extends string>({
+    value,
+    options,
+    onChange,
+    label,
+}: {
+    value: T;
+    options: { id: T; label: string; title?: string }[];
+    onChange: (v: T) => void;
+    label: string;
+}) {
     return (
         <div className="segmented" role="group" aria-label={label}>
             {options.map((o) => (
-                <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}>
+                <button key={o.id} type="button" aria-pressed={value === o.id} title={o.title} onClick={() => onChange(o.id)}>
                     {o.label}
                 </button>
             ))}
@@ -204,8 +214,16 @@ export function PreviewPane({
                         label="Prompt depth"
                         value={session.promptDepth}
                         options={[
-                            { id: 'next', label: 'Next reply' },
-                            { id: 'chat', label: 'As in chat' },
+                            {
+                                id: 'next',
+                                label: 'Next reply',
+                                title: 'Depth as in the request for the next reply. Your new message is depth 0, so each message here is 1 deeper than in the chat.',
+                            },
+                            {
+                                id: 'chat',
+                                label: 'As in chat',
+                                title: 'Depth as in the chat. Use this when the chat already ends with your message and you generate without typing a new one.',
+                            },
                         ]}
                         onChange={(promptDepth) => update({ promptDepth })}
                     />
