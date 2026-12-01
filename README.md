@@ -216,6 +216,15 @@ Regex Pipette is licensed under AGPL-3.0; see `LICENSE`. The license applies to 
 - Noto Sans and Noto Sans Mono 5.3.0, through @fontsource: the interface and preview fonts (font files under SIL OFL 1.1)
 - Font Awesome Free 6.5.2: icons in the preview, as SillyTavern loads them (icon fonts under SIL OFL 1.1, CSS under MIT, icons as SVG under CC BY 4.0)
 
+### Tested with
+
+These presets were used to test the app during development, with chats made with each one. Their files stay out of this repository, and the starter library holds none of their scripts.
+
+- u/BSPiotr: [Frankenstein's Bride](https://github.com/BSPiotr/Frankensteins-Bride) Beta 2 (regex scripts and a chat, for the tests and the capture check) and Beta 1 (its older ledger scripts, for the slow-pattern tests)
+- u/Rayansaki: [Shiro Mixtape](https://huggingface.co/spaces/Rayansaki/Shiro-Mixtape?not-for-all-audiences=true) (regex scripts and a chat, for the tracker tests and the capture check)
+- u/Ok_Stragey_2420: [Vexa](https://ryah.github.io/vexa/) v1.0 for SillyTavern and Tavo (regex scripts and a chat, for the tabs, global variables, and the capture check)
+- u/Pyrxpia: [Sola V5 Flame](https://pyrxpia.github.io/sola-hub/) (regex scripts and a chat, for scale, animations, and the capture check)
+
 ## How it works
 
 The pipeline is a port of SillyTavern 1.19.1's regex engine and its new macro engine, from the commit named above. `docs/st-reference.md` records each behavior the app copies, with the file and line it comes from in SillyTavern. When the app and that source disagree, the source wins.
