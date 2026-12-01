@@ -4,7 +4,7 @@ Each release lists what changed for people who use the app. The project follows 
 
 ## Unreleased
 
-- In `Prompt`, a note under `Depth` explains that each message is 1 deeper in the request for the next reply, since your new message takes depth 0. `Next reply` and `As in chat` explain when to use each.
+Nothing yet.
 
 ## 0.1.0
 
@@ -26,6 +26,7 @@ The first release.
 - The message's reasoning shows above it, collapsed, as in SillyTavern.
 - `Allow external media` starts off, as in SillyTavern.
 - `Copy output` copies the text, and `Copy HTML` copies the rendered message.
+- In `Prompt`, a note under `Depth` explains that each message is 1 deeper in the request for the next reply, since your new message takes depth 0. `Next reply` and `As in chat` explain when to use each.
 
 ### Script list and editor
 
