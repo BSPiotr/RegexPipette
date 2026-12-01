@@ -19,6 +19,7 @@ let profile: string;
 let out: string;
 let browser: Browser;
 let page: Page;
+let chromeLog = '';
 
 async function freePort(): Promise<number> {
     return new Promise((done) => {
@@ -31,7 +32,8 @@ async function freePort(): Promise<number> {
 }
 
 async function waitForPort(p: number): Promise<void> {
-    for (let i = 0; i < 100; i++) {
+    for (let i = 0; i < 300; i++) {
+        if (chrome.exitCode !== null) break;
         try {
             const r = await fetch(`http://127.0.0.1:${p}/json/version`);
             if (r.ok) return;
@@ -40,7 +42,7 @@ async function waitForPort(p: number): Promise<void> {
         }
         await new Promise((r) => setTimeout(r, 100));
     }
-    throw new Error('Chromium did not open its debugging port.');
+    throw new Error(`Chromium did not open its debugging port.\n${chromeLog}`);
 }
 
 /** Runs the CLI and returns its exit code and output. */
@@ -85,6 +87,8 @@ test.describe('gpu-watch', () => {
             chromium.executablePath(),
             [
                 '--headless=new',
+                // Playwright's own launch() adds this too. Ubuntu 24.04 runners block the sandbox.
+                '--no-sandbox',
                 `--remote-debugging-port=${port}`,
                 `--user-data-dir=${profile}`,
                 '--no-first-run',
@@ -92,9 +96,10 @@ test.describe('gpu-watch', () => {
                 FIXTURE,
             ],
             {
-                stdio: 'ignore',
+                stdio: ['ignore', 'ignore', 'pipe'],
             },
         );
+        chrome.stderr!.on('data', (d: Buffer) => (chromeLog += d.toString()));
         await waitForPort(port);
         browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
         await expect
