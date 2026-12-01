@@ -21,13 +21,14 @@ LICENSE                    AGPL-3.0 text
 .github/workflows/         build, test, and deploy to GitHub Pages on every push to main
 docs/readme-style-guide.md style guide for all user-facing text
 docs/capturing-st-output.md how to capture SillyTavern's HTML for the fidelity check
+docs/gpu-watch.md          how to run `npm run gpu-watch` on a SillyTavern tab
 docs/images/               README screenshots, made from examples/public/ by `npm run screenshots`
 docs/releases/             GitHub release notes, one file per version
 docs/st-reference.md       findings from the SillyTavern source, with file and line references
 docs/library-format.md     the library pack format
 library/starter.json       the starter library, original entries, CC0-1.0
 library/LICENSE            CC0-1.0 text for the starter library
-docs/prompts/              the prompts for phases 1 to 7, kept as history; don't read them for new work
+docs/prompts/              the prompts for phases 1 to 8, kept as history; don't read them for new work
 examples/public/           original fixtures written for this project, committed
 examples/private/          third-party presets and chats for local testing, gitignored
 reference/sillytavern/     clone of SillyTavern staging, gitignored
@@ -42,6 +43,7 @@ tests/                     Vitest tests
 e2e/                       Playwright tests for the UI, `npm run test:e2e`
 e2e/pages/                 smoke test of the production build under /RegexPipette/, `npm run test:pages`
 scripts/                   maintenance scripts, such as copying SillyTavern's chat CSS
+scripts/lib/               shared code for the developer tools: GPU counters, traces, the gpu-watch search
 ```
 
 ## Private examples
@@ -61,6 +63,9 @@ scripts/                   maintenance scripts, such as copying SillyTavern's ch
 | `Flux the Cat - Sola.jsonl` | chat made with Sola | Sola's output on a real reply |
 | `Flux the Cat - Vexa.jsonl` | chat made with Vexa | Vexa's tabs on a real reply |
 | `captures/` | HTML copied from SillyTavern's `.mes_text` or `.mes` elements | the fidelity check, see `docs/capturing-st-output.md` |
+| `WIP03 Perf Test - Sola V5 Full - Regex Pack - ST.json` | regex array, 491 scripts | Pyrxpia's test pack: finite Monitor animations, `06.36` moved earlier, more old-message gates |
+| `WIP03 Perf Test - Sola V5 Lite - Regex Pack - ST.json` | regex array, 488 scripts | the Lite tier of the same test pack |
+| `gpu-watch/` | runs saved by `npm run gpu-watch` | comparing runs, see `docs/gpu-watch.md` |
 
 Tests that read these files skip when the folder is missing, so a fresh clone still passes.
 
@@ -103,7 +108,7 @@ Chat files contain saved text, because permanent scripts already ran when each m
 
 Editing the `Raw` text makes a test copy of the message for the session; the chat file never changes. An edit replaces the message's text in every target. When a user saves an edit in SillyTavern, only the permanent scripts with `runOnEdit` run, without depth, then the text is trimmed and its macros replaced; see `docs/st-reference.md`, section 17. The setting `Run edit scripts` does that on an edited message in place of the Saved pass, then runs the target's scripts.
 
-In `Display`, macro substitution runs only on the first message of the chat, and before the regex scripts. After the regex scripts, display text goes through markdown auto-fix, `<q>` wrapping of quoted text, showdown, DOMPurify, and `<style>` handling. DOMPurify adds a `custom-` prefix to class names, and `<style>` selectors get `.mes_text ` and the same prefix. So selectors that name the page around the message, such as `:root`, `body`, `#chat`, or `.mes`, never match; see `docs/st-reference.md`, section 9. The exact order and options are in `docs/st-reference.md`, question 7.
+In `Display`, macro substitution runs only on the first message of the chat, and before the regex scripts. After the regex scripts, display text goes through markdown auto-fix, `<q>` wrapping of quoted text, showdown, DOMPurify, and `<style>` handling. DOMPurify adds a `custom-` prefix to class names, and `<style>` selectors get `.mes_text ` and the same prefix. So selectors that name the page around the message, such as `:root`, `body`, `#chat`, or `.mes`, never match; see `docs/st-reference.md`, section 9. That includes old-message gates such as `.mes:not(.last_mes) .x`. A gate written as `:is([mesid]:not([class~=last_mes]) .x)` survives the rewriting and follows `last_mes` when a reply arrives; a `Min Depth` script gate applies only after a reload, since SillyTavern doesn't re-render the previous message; see section 19. The exact order and options are in `docs/st-reference.md`, question 7.
 
 ### Macros
 

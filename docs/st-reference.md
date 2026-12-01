@@ -256,6 +256,32 @@ A local write calls `saveMetadataDebounced()` and a global write calls `saveSett
 
 Regex Pipette's runs start from the chat's variables and the session's values each time, and its writes last for that run only. The `Variable writes` list shows each write in the current run, and `Keep these values` copies the last written values into the session. Display scripts that write a variable get the warning `SillyTavern runs this script every time the message renders, so this variable changes on every render.`
 
+## 19. Gates that stop animations in older messages
+
+Presets often stop endless animations in every message except the newest with a rule such as `.mes:not(.last_mes) .card * { animation: none !important; }`. SillyTavern's rewriting (section 9) turns it into `.mes_text .custom-mes:not(.custom-last_mes) .custom-card *`, which matches nothing, so every older message keeps its animations running. Checked in a live tab of this commit with Sola V5 Flame and Pyrxpia's WIP03 test pack: `npm run gpu-watch -- --inventory` lists each such rule as matching nothing, while the selector as written would match 81 to 381 elements per rule.
+
+Where `last_mes` moves:
+
+- `addOneMessage` (`script.js:2554-2610`) renders only the new message, then removes `last_mes` from every `.mes` and adds it to the last one (`script.js:2597-2599`). A sent user message counts, so the AI reply above it loses `last_mes` as soon as the user sends.
+- `redisplayChat` (`script.js:1502-1535`), `updateViewMessageIds` (`script.js:9525-9536`), and deleting messages (`script.js:11793-11794`) move it the same way.
+
+No path re-renders the message that was last before. Its `.mes_text` keeps the HTML from its first render until the chat is reloaded or `redisplayChat` runs from an earlier index.
+
+Two ways to gate, checked in a live tab by adding a reply with `chat.push` and `addOneMessage`:
+
+| Gate | After the rewriting | Older messages at load | When a new reply arrives |
+|---|---|---|---|
+| `:is([mesid]:not([class~=last_mes]) .card *) { animation: none !important; }` in the message's `<style>` | `.mes_text :is([mesid]:not([class~=last_mes]) .custom-card *)` | stopped | the previous message stops at once, the new one animates |
+| a `Display` script with `Min Depth` 1 that adds a class, with a rule on that class | the class becomes `custom-<name>` as usual | stopped | the previous message keeps animating until the chat is reloaded |
+
+The first works because `sanitizeSelector` and `sanitizeSimpleSelector` in `decodeStyleTags` (`chats.js:659-686`) add `custom-` only to `.name` tokens. Attribute selectors and `[mesid]` pass through unchanged, so the gate names SillyTavern's own `mesid` attribute and `last_mes` class without the class syntax. A `:is()` with a complex selector inside it is matched against the whole document, so `[mesid]` can be an ancestor of `.mes_text`. The rewriting's `:is()` handling stops at the first `)`, which is harmless here, since the part it cuts has no `.name` tokens. A selector list inside `:is()`, such as `:is([mesid]:not([class~=last_mes]) .a *, [mesid]:not([class~=last_mes]) .b *)`, also comes through intact.
+
+What a gate saves depends on the animation. Measured in Chrome on Windows with `npm run gpu-watch` on a 144 Hz screen:
+
+- An animation Chrome runs on the compositor (`opacity`, `transform` on HTML elements) makes Chrome draw frames only while it's on screen. Scrolled out of view, it costs nothing.
+- An animation Chrome runs on the main thread, such as Sola's `solaMonSweep` (a `transform` on an SVG element), makes Chrome repaint and draw at the full refresh rate even when it's scrolled out of view. Three of them in older messages cost as much GPU as every animation in the chat.
+- Costs don't add up. One such animation is enough to keep Chrome drawing every frame, so the load falls to zero only when the last one stops. That is why pausing a single animation can look like the whole cause in one session and change nothing in the next.
+
 ## Other findings
 
 - Regex import (`index.js:1501-1562`) accepts one script or an array, requires `scriptName`, and assigns a new `id`. Export writes `JSON.stringify(script, null, 4)` for one script and the same for an array (`index.js:704`, `:1909`).
