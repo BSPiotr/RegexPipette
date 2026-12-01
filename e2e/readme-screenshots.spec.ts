@@ -1,9 +1,10 @@
-// Screenshots for the README, made from the public fixtures only. Run with npm run screenshots,
-// which saves them in docs/images/. The normal test run skips this file.
+// Screenshots for the README. Run with npm run screenshots, which saves them in docs/images/.
+// The normal test run skips this file. The main screen uses the Bride preset and the Flux chat
+// from examples/private/, by permission of Bride's author; the rest use the public fixtures.
 
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { frame, freshApp, openFile, pasteText, publicFile, revealRow, waitForRender } from './helpers.ts';
+import { bridePreset, fluxChat, frame, freshApp, openFile, pasteText, publicFile, revealRow, waitForRender } from './helpers.ts';
 
 test.skip(process.env.npm_lifecycle_event !== 'screenshots', 'Run with npm run screenshots');
 
@@ -22,14 +23,12 @@ async function shot(page: Page, name: string): Promise<void> {
 }
 
 test('the main screen: a preset, a chat, and the script editor', async ({ page }) => {
+    test.skip(!bridePreset || !fluxChat, 'Needs the Bride preset and the Flux chat in examples/private/');
     await freshApp(page);
-    await openFile(page, 'Open preset', publicFile('demo-preset.json'));
-    await openFile(page, 'Open chat', publicFile('demo-chat.jsonl'));
-    await openFile(page, 'Open regex file', publicFile('demo-pipeline-regex.json'), 'Preset');
-    await pasteText(page, '[card]\n- Umbrella: third from the left\n- Weather: light rain\n- Visits: 3\n[/card]\nMx. Vale points to a rack. "Third one from the left..."\n<mood>helpful</mood>');
+    await openFile(page, 'Open preset', bridePreset!);
+    await openFile(page, 'Open chat', fluxChat!);
     await waitForRender(page);
-    await (await revealRow(page, 'Card: Rows')).click();
-    await expect(frame(page).locator('.custom-card')).toBeVisible();
+    await (await revealRow(page, 'FF6a5 Ledger: Frame')).click();
     await shot(page, 'main-screen.png');
 });
 
