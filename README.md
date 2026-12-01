@@ -230,7 +230,7 @@ These presets were used to test the app during development, with chats made with
 
 - u/BSPiotr: [Frankenstein's Bride](https://github.com/BSPiotr/Frankensteins-Bride) Beta 2 (regex scripts and a chat, for the tests and the capture check) and Beta 1 (its older ledger scripts, for the slow-pattern tests)
 - u/Rayansaki: [Shiro Mixtape](https://huggingface.co/spaces/Rayansaki/Shiro-Mixtape?not-for-all-audiences=true) (regex scripts and a chat, for the tracker tests and the capture check)
-- u/Ok_Stragey_2420: [Vexa](https://ryah.github.io/vexa/) v1.0 for SillyTavern and Tavo (regex scripts and a chat, for the tabs, global variables, and the capture check)
+- u/Ok_Strategy_2420: [Vexa](https://ryah.github.io/vexa/) v1.0 for SillyTavern and Tavo (regex scripts and a chat, for the tabs, global variables, and the capture check)
 - u/Pyrxpia: [Sola V5 Flame](https://pyrxpia.github.io/sola-hub/) (regex scripts and a chat, for scale, animations, and the capture check)
 
 ## How it works
