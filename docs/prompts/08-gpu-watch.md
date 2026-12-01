@@ -1,5 +1,7 @@
 # Phase 8: GPU watch for SillyTavern
 
+**Shelved on 2026-11-30. Don't run this prompt.** The cost turned out to move between Sola's Monitor animations, and its cause is a rendering bug outside this project's scope. The prompt stays here as a record.
+
 Read `CLAUDE.md`, `docs/readme-style-guide.md` and `docs/st-reference.md` first. This phase builds `npm run gpu-watch`, a developer tool that attaches to a real SillyTavern tab in Chromium, measures GPU use, and finds the animation behind it without asking the user. It records what is different about that animation's place in the page, so a later phase can warn for the cause instead of one element. Nothing in this phase ships in the app.
 
 ## Background
