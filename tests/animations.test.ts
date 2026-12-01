@@ -1,9 +1,8 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { endlessAnimations, findAnimations, limitLoops, st, type RegexScript } from '../src/core/index.ts';
 import { scriptWarnings } from '../src/ui/warnings.ts';
-import { PRIVATE_DIR } from './helpers.ts';
+import { findPrivate } from './helpers.ts';
 
 const css = `<style>.dot{width:8px;animation:blink 1.2s ease-in-out infinite}.card{animation:cardIn .6s ease-out both, glow calc(var(--beat)*2) linear infinite}.bar{animation-name:fill, pulse;animation-iteration-count:1, infinite}@keyframes blink{50%{opacity:.2}}</style><span style="animation: spin 2s infinite linear">x</span>`;
 
@@ -64,16 +63,10 @@ describe('the endless animations warning', () => {
         expect(scriptWarnings(script('<style>.a{animation:x 1s 3}</style>'), { allowExternalMedia: false }).some((w) => w.id === 'endless-animations')).toBe(false);
     });
 
-    const solaFile = (() => {
-        try {
-            return readdirSync(PRIVATE_DIR).find((f) => /sola.*\.json$/i.test(f)) ?? null;
-        } catch {
-            return null;
-        }
-    })();
+    const solaFile = findPrivate('sola');
 
     it.skipIf(!solaFile)("limits only the REC dot's loops in Sola's Monitor", () => {
-        const loaded = st.sillyTavernAdapter.load(readFileSync(join(PRIVATE_DIR, solaFile!), 'utf8'));
+        const loaded = st.sillyTavernAdapter.load(readFileSync(solaFile!, 'utf8'));
         if (loaded.kind === 'chat') throw new Error('expected a preset');
         const monitor = loaded.scripts.find((s) => s.scriptName === "04.01 Card: Sola's Monitor")!;
         const before = monitor.replaceString;

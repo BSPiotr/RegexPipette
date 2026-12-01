@@ -19,7 +19,10 @@ const PRIVATE_PATTERNS = {
     bride: /bride.*beta.?2.*\.json$/i,
     shiro: /shiro.*\.json$/i,
     vexa: /vexa.*\.json$/i,
-    sola: /sola.*\.json$/i,
+    // The released preset. Pyrxpia's WIP03 test packs also have Sola in their names.
+    sola: /^(?!wip).*sola.*\.json$/i,
+    solaWipFull: /^wip03.*sola.*full.*\.json$/i,
+    solaWipLite: /^wip03.*sola.*lite.*\.json$/i,
     fluxChat: /^flux.*bride\.jsonl$/i,
 } as const;
 
