@@ -92,6 +92,7 @@ From the full code review in the 0.1.1 session:
 - With `trackSources` on, `sources.ts` can scan a long replace string many times for unclosed `{{`. Profile it with Vexa's 280 KB replace string before changing it.
 - `serializePreset` pairs scripts with originals by `id`, so duplicate ids pick the wrong key order. Only the fallback path for presets without `regex_scripts` uses it.
 - The preview frame has no CSP, as in SillyTavern. A theme's custom CSS can load from the network.
+- `e2e/pipeline.spec.ts` test 10 (Sola scroll) drops 1 or 2 frames in about half the runs on this machine, on `main` as well. It needs the private Sola file, so CI skips it. Allow a dropped frame or measure a percentile.
 
 ## Decisions to make
 
