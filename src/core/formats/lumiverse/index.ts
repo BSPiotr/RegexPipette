@@ -94,7 +94,7 @@ function fromLumiverse(item: Record_): LumiverseScript {
         flags: str(item.flags, 'gi'),
         replaceString: str(item.replace_string),
         placement: Array.isArray(item.placement) ? strings(item.placement) : ['ai_output'],
-        target: Array.isArray(item.target) ? strings(item.target) : ['display'],
+        target: Array.isArray(item.target) ? strings(item.target) : ['response'],
         minDepth: depthLimit(item.min_depth),
         maxDepth: depthLimit(item.max_depth),
         trimStrings: strings(item.trim_strings),
@@ -175,7 +175,7 @@ export function toSillyTavern(lv: LumiverseScript, index: number, notes: NoteLis
     }
 
     if (!isSillyTavernFlags(lv.flags)) {
-        notes.add(index, `Uses the flags \`${lv.flags}\`, which SillyTavern can't read. The preview may treat the whole regex as text.`);
+        notes.add(index, `Uses the flags \`${lv.flags}\`, which SillyTavern doesn't accept, so the preview reads the whole regex as a pattern with no flags.`);
     }
 
     let substituteRegex = LUMIVERSE_SUBSTITUTE_TO_ST[lv.substituteMacros] ?? 0;
