@@ -7,7 +7,9 @@ This file holds the project rules for Claude Code. Read it at the start of every
 ## Scope
 
 - Target SillyTavern 1.19.1 on the `staging` branch. Behavior must match that version. Don't target the stable branch.
-- Other frontends (Tavo, Lumiverse, Marinara Engine) are out of scope for now. Keep format code behind an adapter interface in `src/core/formats/`, so a frontend can be added later without changes to the engine.
+- Lumiverse and Tavo files load through adapters in `src/core/formats/` that convert their scripts to SillyTavern's fields and list each difference as a conversion note. The pipeline runs SillyTavern's rules only. `docs/frontends.md` explains the framework and how to add a frontend. Marinara Engine is out of scope for now.
+- Lumiverse tracks `main` (its `staging` is older), and Tavo has no public source, so its adapter follows its docs. `src/core/frontends.ts` records the branch and commit for each frontend.
+- Lumiverse's license doesn't allow copying its code. Reimplement its behavior from `docs/lumiverse-reference.md`, and don't quote more than a line of its source.
 - Desktop browsers only.
 - License: AGPL-3.0. Code ported from SillyTavern keeps a header comment that names the source file and commit hash.
 
@@ -25,6 +27,9 @@ docs/gpu-watch.md          how to run `npm run gpu-watch` on a SillyTavern tab
 docs/images/               README screenshots, made from examples/public/ by `npm run screenshots`
 docs/releases/             GitHub release notes, one file per version
 docs/st-reference.md       findings from the SillyTavern source, with file and line references
+docs/frontends.md          the frontend adapters, and how to add a frontend or update a reference
+docs/lumiverse-reference.md findings from the Lumiverse source, with file and line references
+docs/tavo-reference.md     findings from the Tavo docs, with what is still unconfirmed
 docs/library-format.md     the library pack format
 library/starter.json       the starter library, original entries, CC0-1.0
 library/LICENSE            CC0-1.0 text for the starter library
@@ -32,8 +37,12 @@ docs/prompts/              the prompts for phases 1 to 8, kept as history; don't
 examples/public/           original fixtures written for this project, committed
 examples/private/          third-party presets and chats for local testing, gitignored
 reference/sillytavern/     clone of SillyTavern staging, gitignored
+reference/lumiverse/       clone of Lumiverse main, gitignored, read only
 src/core/                  pure TypeScript, no DOM or framework imports
 src/core/formats/st/       SillyTavern parsers and serializers
+src/core/formats/lumiverse/ Lumiverse presets and regex exports, converted to SillyTavern fields
+src/core/formats/tavo/     Tavo regex groups, converted to SillyTavern fields
+src/core/frontends.ts      each frontend's reference branch, commit, and support level
 src/core/pipeline/         regex engine, macros, depth, placement
 src/render/                display rendering after the scripts: markdown, sanitizing, <style> handling; needs a DOM
 src/worker/                web worker that runs the pipeline with time limits
@@ -155,6 +164,7 @@ Version 0.1.0 finished the seven-phase roadmap. Work now comes as issues and sma
 
 - Each change gets a branch and a pull request into `main`. Pushing to `main` runs the workflow in `.github/workflows/pages.yml`, which lints, tests, and deploys GitHub Pages.
 - Add every user-facing change to `CHANGELOG.md` under `Unreleased`, written to the style guide. A release moves those lines under the new version, tags it `vX.Y.Z`, and bumps `version` in `package.json`.
+- Run `npm run references` to see whether a tracked branch moved and which commits touch regex code. `docs/frontends.md` lists the update steps for each frontend.
 - When SillyTavern changes behavior on `staging`, update `reference/sillytavern/`, confirm the change in the source, update `docs/st-reference.md` and the regex model above in the same commit, and update the commit hash in the header comments of the ported files and in the README's credits.
 - Keep the four captures in `examples/private/captures/` passing. A change that breaks one needs a reason recorded in `docs/st-reference.md`.
 - Regenerate the README screenshots with `npm run screenshots` when the screen changes. The main screen uses the Bride preset and the Flux chat; the user wrote Bride and allows it in the screenshots. The other screenshots use `examples/public/`.

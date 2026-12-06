@@ -4,7 +4,13 @@ Each release lists what changed for people who use the app. The project follows 
 
 ## Unreleased
 
-Nothing yet.
+### Other frontends
+
+- Open Lumiverse 1.1.6 files: Loom presets, regex exports, and single scripts. The app converts their scripts to SillyTavern's fields and runs them with SillyTavern's rules.
+- Open Tavo regex groups. Tavo support follows Tavo's documentation, and no Tavo export has been checked against it yet.
+- A notice above the script list names the app a file came from. Scripts that run differently there get a warning that lists each difference.
+- Exports of Lumiverse and Tavo scripts are SillyTavern regex files. `Full preset` stays limited to SillyTavern presets, and its tooltip says to use `Suite`.
+- `npm run pipette` reads the same files, and prints the differences to the error output.
 
 ## 0.1.0
 
