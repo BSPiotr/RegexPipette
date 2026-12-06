@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     entryPreviewSettings,
+    FRONTENDS,
     limitLoops,
     lookbehindRewrites,
     scanVariableReads,
@@ -80,6 +81,7 @@ import {
     moveEntries,
     newScript,
     newUid,
+    originKey,
     redo,
     removeEntries,
     resumeIndex,
@@ -100,7 +102,7 @@ import {
 import { timed } from './timing.ts';
 import { cleanStateOf, markExported, unexportedUids, unsavedText } from './unsaved.ts';
 import { useLibrary } from './useLibrary.ts';
-import { scalingWarning, scriptWarnings, type ScalingCheck, type ScriptWarning } from './warnings.ts';
+import { conversionWarning, scalingWarning, scriptWarnings, type ScalingCheck, type ScriptWarning } from './warnings.ts';
 import './app.css';
 
 const RERUN_DELAY_MS = 120;
@@ -393,16 +395,31 @@ export function App() {
         return () => clearTimeout(timer);
     }, [entries]);
     const scanned = useMemo(() => scanEntries(settledEntries), [settledEntries]);
+    // Notes from converting another frontend's scripts, by the script's place in its file.
+    const conversionWarnings = useMemo(() => {
+        const map = new Map<string, ScriptWarning>();
+        for (const file of scripts.value?.files ?? []) {
+            const byScript = new Map<number, string[]>();
+            for (const note of file.notes) {
+                if (note.script !== null) byScript.set(note.script, [...(byScript.get(note.script) ?? []), note.message]);
+            }
+            for (const [index, notes] of byScript) {
+                map.set(originKey({ fileId: file.file.id, index }), conversionWarning(FRONTENDS[file.frontend].name, notes));
+            }
+        }
+        return map;
+    }, [scripts.value]);
     const warnings = useMemo(
         () =>
             new Map(
                 settledEntries.map((e) => {
                     const list = warningsFor(e.script, session.allowExternalMedia);
                     const slow = slowScripts.get(e.script);
-                    return [e.uid, slow ? [...list, slow] : list];
+                    const converted = e.origin ? conversionWarnings.get(originKey(e.origin)) : undefined;
+                    return [e.uid, [...(converted ? [converted] : []), ...list, ...(slow ? [slow] : [])]];
                 }),
             ),
-        [settledEntries, session.allowExternalMedia, slowScripts],
+        [settledEntries, session.allowExternalMedia, slowScripts, conversionWarnings],
     );
 
     // The run inputs keep their identity while their content is the same, so typing in the
@@ -1469,7 +1486,9 @@ export function App() {
     }, [showLibraryPreview, libraryEntry, previewUser, previewChar, session.seed, formatter]);
 
     // ---- Export ----
-    const hasPreset = !!scripts.value?.files.some((f) => f.kind === 'preset');
+    const presetFile = scripts.value?.files.find((f) => f.kind === 'preset');
+    // Full preset splices the scripts into the loaded file, which needs a SillyTavern preset.
+    const hasPreset = presetFile?.frontend === 'sillytavern';
     const openGroup = useMemo(() => {
         if (!selectedEntry) return null;
         const i = entries.indexOf(selectedEntry);
@@ -1500,7 +1519,11 @@ export function App() {
         { kind: 'selection', enabled: selection.size > 0, reason: 'Select scripts first.' },
         { kind: 'group', enabled: !!openGroup, reason: 'The open script is not in a group.' },
         { kind: 'suite', enabled: suiteSources.length > 0, reason: 'There are no scripts.' },
-        { kind: 'preset', enabled: hasPreset, reason: 'Open a preset first.' },
+        {
+            kind: 'preset',
+            enabled: hasPreset,
+            reason: presetFile ? `Full preset writes SillyTavern presets only. Export the ${FRONTENDS[presetFile.frontend].name} scripts with Suite.` : 'Open a preset first.',
+        },
     ];
 
     const exportPlan = useMemo(() => (exportScope ? safe(() => planExport(exportScope, entries, scripts.value)) : null), [exportScope, entries, scripts.value]);

@@ -16,7 +16,8 @@ export type WarningId =
     | 'greedy-lookbehind'
     | 'endless-animations'
     | 'unreachable-selector'
-    | 'display-variable-write';
+    | 'display-variable-write'
+    | 'frontend-difference';
 
 export interface ScriptWarning {
     id: WarningId;
@@ -163,4 +164,12 @@ export function scalingWarning(check: ScalingCheck | undefined): ScriptWarning |
         id: 'slow-growth',
         text: `This script slows down faster than the text grows. On a copy of this message with each line repeated 16 times, it took ${times} times as long (${check.ms1.toFixed(2)} ms, then ${check.ms16.toFixed(1)} ms).`,
     };
+}
+
+/**
+ * The differences a format adapter found when it converted a script from another frontend.
+ * The preview runs the converted script with SillyTavern's rules.
+ */
+export function conversionWarning(frontendName: string, notes: readonly string[]): ScriptWarning {
+    return { id: 'frontend-difference', text: `This script can work differently in ${frontendName}.`, detail: [...notes] };
 }

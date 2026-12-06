@@ -3,6 +3,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import {
+    FRONTENDS,
+    loadFormat,
     Placement,
     st,
     type PipelineContext,
@@ -15,8 +17,9 @@ import { DEFAULT_TIME_LIMIT_MS, runPipelineSupervised } from '../worker/supervis
 
 const HELP = `Usage: npm run pipette -- [options]
 
-  --preset <file>      preset to load
-  --regex <file>       regex file or array, added after the preset's scripts
+  --preset <file>      preset to load: SillyTavern, or a Lumiverse Loom preset
+  --regex <file>       regex file or array, added after the preset's scripts:
+                       SillyTavern, Lumiverse, or Tavo
   --chat <file>        chat file
   --message <n>        message index in the chat, default the last message
   --text <file>        plain text input, used in place of a chat
@@ -86,8 +89,22 @@ async function main(): Promise<void> {
     if (values.chat && values.text) fail('Give --chat or --text, not both.');
 
     const scripts: RegexScript[] = [];
-    if (values.preset) scripts.push(...st.parsePreset(readText(values.preset)).scripts);
-    if (values.regex) scripts.push(...st.parseRegexFile(readText(values.regex)).scripts);
+    for (const file of [values.preset, values.regex]) {
+        if (!file) continue;
+        let loaded;
+        try {
+            loaded = loadFormat(readText(file), file);
+        } catch (error) {
+            fail(`${file}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+        if (loaded.kind === 'chat') fail(`${file} is a chat. Give it with --chat.`);
+        scripts.push(...loaded.scripts);
+        // Notes for converted files go to stderr, so --out and stdout stay clean.
+        for (const note of loaded.notes) {
+            const where = note.script === null ? '' : ` ${loaded.scripts[note.script]?.scriptName ?? ''}:`;
+            process.stderr.write(`${FRONTENDS[loaded.frontend].name}${where} ${note.message}\n`);
+        }
+    }
 
     const globalVariables: Variables = {};
     for (const pair of values.global ?? []) {
