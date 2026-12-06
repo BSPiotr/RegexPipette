@@ -46,10 +46,12 @@ function readText(file: string): string {
     }
 }
 
-function parseNumber(value: string | undefined, flag: string): number | undefined {
+function parseNumber(value: string | undefined, flag: string, min = -Infinity): number | undefined {
     if (value === undefined) return undefined;
     const n = Number(value);
-    if (!Number.isInteger(n)) fail(`${flag} needs a whole number, got "${value}".`);
+    // Number('') is 0, so an empty value needs its own check.
+    if (value.trim() === '' || !Number.isInteger(n)) fail(`${flag} needs a whole number, got "${value}".`);
+    if (n < min) fail(`${flag} needs a number of at least ${min}, got ${n}.`);
     return n;
 }
 
@@ -157,7 +159,7 @@ async function main(): Promise<void> {
         input,
         context,
         { target, placement, depth, inputIsSaved, isFirstMessage, seed: values.seed },
-        { timeLimitMs: parseNumber(values.timeout, '--timeout') ?? DEFAULT_TIME_LIMIT_MS },
+        { timeLimitMs: parseNumber(values.timeout, '--timeout', 1) ?? DEFAULT_TIME_LIMIT_MS },
     );
 
     const lines: string[] = [];
