@@ -41,7 +41,7 @@ The docs don't say how depth is counted, whether `receive` also runs on the user
 
 ## 2. Files
 
-- `tavo.regex.import` accepts SillyTavern regex groups, and `tavo.regex.export` writes an object or a ZIP with one JSON file per rule. The docs don't show the exported JSON, so the adapter reads a group object, a single entry, an array of entries, and an array of groups.
+- `tavo.regex.import` accepts SillyTavern regex groups, and `tavo.regex.export` writes an object or a ZIP with one JSON file per rule. The docs don't show the exported JSON, so the adapter reads a group object, a single entry, an array of entries, and an array of groups. Entries from a group get the group's name as a prefix, such as `Pipette Demo: Italic thoughts`, so the script list groups them.
 - Tavo imports SillyTavern presets. Its preset object is `{ id, name, basicPrompts, entries }`, and the docs don't say where a preset keeps regex. SillyTavern presets and regex files open through the SillyTavern adapter.
 - Chats import and export as JSONL. The docs don't describe the fields, so Tavo chats aren't read yet.
 

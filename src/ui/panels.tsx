@@ -31,6 +31,9 @@ export function FileButton({ label, onFile, accept = '.json,.jsonl' }: { label: 
     );
 }
 
+/** Each kind of notice has its own key, so closing one never hides another for the same file name. */
+const conversionNoticeKey = (fileName: string) => `convert:${fileName}`;
+
 export function TopBar({
     scripts,
     session,
@@ -49,7 +52,7 @@ export function TopBar({
     const preset = scripts?.files.find((f) => f.kind === 'preset' && f.frontend === 'sillytavern');
     const showNotice = !!preset && !session.dismissedNotices.includes(preset.name);
     // Files from other frontends run with SillyTavern's rules after conversion.
-    const converted = scripts?.files.filter((f) => f.frontend !== 'sillytavern' && !session.dismissedNotices.includes(f.name)) ?? [];
+    const converted = scripts?.files.filter((f) => f.frontend !== 'sillytavern' && !session.dismissedNotices.includes(conversionNoticeKey(f.name))) ?? [];
     const count = scripts?.baseline.length ?? 0;
     return (
         <header className="top-bar">
@@ -86,7 +89,7 @@ export function TopBar({
                         {`${file.name} is a ${frontend} file. The preview runs its scripts with SillyTavern's rules.`}
                         {flagged > 0 && ` ${flagged} ${flagged === 1 ? 'script is' : 'scripts are'} marked where ${frontend} differs.`}
                         {general.map((m) => ` ${m}`).join('')}
-                        <button type="button" aria-label="Close" onClick={() => update({ dismissedNotices: [...session.dismissedNotices, file.name] })}>
+                        <button type="button" aria-label="Close" onClick={() => update({ dismissedNotices: [...session.dismissedNotices, conversionNoticeKey(file.name)] })}>
                             ×
                         </button>
                     </span>

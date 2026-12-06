@@ -3,15 +3,26 @@
 import type { RegexScript } from '../model.ts';
 import type { ConversionNote } from './adapter.ts';
 
-/** Flags SillyTavern's regexFromString accepts (public/lib.js, see regex-from-string.ts). */
+/**
+ * Flags SillyTavern's regexFromString accepts. Ported from public/scripts/utils.js:1404-1416
+ * at SillyTavern commit c96a1d0c6a8fccf458591829146f9df4acea4d9f, like regex-from-string.ts.
+ */
 const ST_FLAGS = /^(?!.*?(.).*?\1)[gmixXsuUAJ]*$/;
 
 /**
  * A `/pattern/flags` string for a pattern and flags stored apart. SillyTavern reads the
- * pattern up to the last `/`, so slashes inside the pattern need no escaping.
+ * pattern up to the last `/`, so slashes inside the pattern need no escaping. Its `(.+)`
+ * stops at a line break, so line breaks in the pattern become escapes, which match the same text.
  */
 export function toRegexLiteral(pattern: string, flags: string): string {
-    return `/${pattern}/${flags}`;
+    // Each line terminator becomes a \uXXXX escape, which matches the same character.
+    let escaped = '';
+    for (const c of pattern) {
+        const code = c.charCodeAt(0);
+        const lineBreak = code === 0x0a || code === 0x0d || code === 0x2028 || code === 0x2029;
+        escaped += lineBreak ? String.fromCharCode(0x5c) + 'u' + code.toString(16).padStart(4, '0') : c;
+    }
+    return `/${escaped}/${flags}`;
 }
 
 /** Whether SillyTavern reads `flags` as flags. With other letters it reads the whole string as the pattern. */

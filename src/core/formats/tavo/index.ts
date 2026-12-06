@@ -66,18 +66,18 @@ export function tavoEntryToSillyTavern(entry: Record_, index: number, notes: Not
     const placement = placements.flatMap((p) => (p in PLACEMENT_TO_ST ? [PLACEMENT_TO_ST[p]!] : []));
     const unknownPlacements = placements.filter((p) => !(p in PLACEMENT_TO_ST));
     if (unknownPlacements.length > 0) {
-        notes.add(index, `Has the scope \`${unknownPlacements.join('`, `')}\`, which the preview doesn't know.`);
+        notes.add(index, `Has the scope \`${unknownPlacements.join('`, `')}\`, which has no SillyTavern placement, so the preview leaves it out.`);
     }
 
     const timingName = str(entry.timing, 'display');
     const timing = TIMING_TO_ST[timingName] ?? TIMING_TO_ST.display!;
     if (!(timingName in TIMING_TO_ST)) {
-        notes.add(index, `Has the timing \`${timingName}\`, which the preview doesn't know. It runs as \`display\` here.`);
+        notes.add(index, `Has the timing \`${timingName}\`, which Regex Pipette has no mapping for, so the preview runs it as \`display\`.`);
     }
 
     const substitutionName = str(entry.substitution, 'none');
     if (!(substitutionName in SUBSTITUTION_TO_ST)) {
-        notes.add(index, `Has the replace mode \`${substitutionName}\`, which the preview doesn't know. It runs as \`none\` here.`);
+        notes.add(index, `Has the replace mode \`${substitutionName}\`, which Regex Pipette has no mapping for, so the preview runs it as \`none\`.`);
     }
 
     const name = str(entry.name) || `Regex ${index + 1}`;
@@ -108,7 +108,8 @@ export function loadTavoFile(text: string): LoadedScripts {
             if (isTavoEntryObject(entry)) scripts.push(tavoEntryToSillyTavern(entry, scripts.length, notes, group));
         }
     };
-    if (isTavoGroup(data)) addEntries(data.entries);
+    // Entries from a group get the group's name as a prefix, which the script list groups by.
+    if (isTavoGroup(data)) addEntries(data.entries, str(data.name));
     else if (isTavoEntryObject(data)) addEntries([data]);
     else if (Array.isArray(data)) {
         const groups = data.every(isTavoGroup);

@@ -120,6 +120,55 @@ describe('Lumiverse adapter', () => {
     });
 });
 
+describe('Lumiverse edge cases', () => {
+    const load = (value: unknown) => {
+        const loaded = loadFormat(JSON.stringify(value));
+        if (loaded.kind === 'chat') throw new Error('expected scripts');
+        return loaded;
+    };
+
+    it('escapes a line break in a pattern, so SillyTavern reads the whole pattern', () => {
+        const script = load({ name: 'a', find_regex: 'foo\nbar', flags: 'g' }).scripts[0]!;
+        expect(script.findRegex).toBe('/foo\\u000abar/g');
+        const result = runPipeline([{ ...script, markdownOnly: true }], 'xfoo\nbarx', { user: 'U', char: 'C' }, { target: 'display', placement: 2 });
+        expect(result.output).toBe('xx');
+    });
+
+    it('skips scripts that Lumiverse skips, and says how many', () => {
+        const loaded = load([
+            { name: 'kept', find_regex: 'x' },
+            { name: 'no pattern', find_regex: '' },
+            { name: '', find_regex: 'y' },
+        ]);
+        expect(loaded.scripts.map((s) => s.scriptName)).toEqual(['kept']);
+        expect(loaded.notes.find((n) => n.script === null)?.message).toMatch(/skips 2 scripts/);
+    });
+
+    it('reads an object with scriptName as a SillyTavern script, as Lumiverse does', () => {
+        const loaded = load({
+            type: 'lumiverse_regex_scripts',
+            scripts: [{ scriptName: 'A', find_regex: '/x/g', placement: [2], markdownOnly: true }],
+        });
+        expect(loaded.scripts[0]).toMatchObject({ findRegex: '/x/g', placement: [2], markdownOnly: true });
+    });
+
+    it('notes a placement with no SillyTavern equivalent', () => {
+        const loaded = load({ name: 'a', find_regex: 'x', placement: ['slash_command'], target: ['display'] });
+        expect(loaded.notes.map((n) => n.message).join()).toMatch(/`slash_command`, which has no SillyTavern equivalent/);
+    });
+
+    it('reads block variables from a backend preset', () => {
+        const loaded = load({
+            prompt_order: [{ name: 'b', content: '{{setglobalvar::x::1}}', enabled: true }],
+            parameters: {},
+            prompts: {},
+            metadata: {},
+        });
+        expect(loaded.kind).toBe('preset');
+        expect(loaded.suggestedVariables).toEqual([{ scope: 'global', name: 'x', value: '1', source: 'b', enabled: true }]);
+    });
+});
+
 describe('Tavo adapter', () => {
     const file = loadScripts('tavo-regex.json');
     const [thoughts, notes, tidy] = file.scripts as [RegexScript, RegexScript, RegexScript];
@@ -127,7 +176,7 @@ describe('Tavo adapter', () => {
     it('converts entries to SillyTavern fields', () => {
         expect(file.frontend).toBe('tavo');
         expect(thoughts).toMatchObject({
-            scriptName: 'Italic thoughts',
+            scriptName: 'Pipette Demo: Italic thoughts',
             findRegex: '/\\(\\((.+?)\\)\\)/g',
             placement: [2],
             markdownOnly: true,

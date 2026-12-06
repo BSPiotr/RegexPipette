@@ -15,7 +15,7 @@ const WATCH: Record<string, string[]> = {
         'public/scripts/reasoning.js',
         'public/scripts/chats.js',
         'public/script.js',
-        'public/lib.js',
+        'public/scripts/utils.js',
     ],
     lumiverse: [
         'src/types/regex-script.ts',
@@ -26,6 +26,7 @@ const WATCH: Record<string, string[]> = {
         'src/macros',
         'frontend/src/hooks/useLoomBuilder.ts',
         'frontend/src/lib/loom/service.ts',
+        'src/lumihub/installer.ts',
     ],
 };
 
@@ -43,9 +44,17 @@ for (const info of Object.values(FRONTENDS)) {
         console.log(`${info.name}: ${dir} is missing. Clone it with: git clone --branch ${branch} ${repo} ${dir}`);
         continue;
     }
-    git(dir, 'fetch', '--quiet', 'origin', branch);
-    const tip = git(dir, 'rev-parse', 'FETCH_HEAD');
-    const head = git(dir, 'rev-parse', 'HEAD');
+    let tip: string;
+    let head: string;
+    try {
+        git(dir, 'fetch', '--quiet', 'origin', branch);
+        tip = git(dir, 'rev-parse', 'FETCH_HEAD');
+        head = git(dir, 'rev-parse', 'HEAD');
+    } catch (error) {
+        console.log(`${info.name}: can't fetch ${branch}: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`);
+        behind++;
+        continue;
+    }
     if (tip === commit) {
         console.log(`${info.name}: ${branch} is at ${commit.slice(0, 9)}, as recorded.`);
         if (head !== commit) console.log(`  The clone is checked out at ${head.slice(0, 9)}; check out ${commit.slice(0, 9)}.`);

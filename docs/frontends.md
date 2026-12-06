@@ -43,3 +43,5 @@ Check whether the tracked branch is still the newest. Lumiverse's `staging` stop
 ## Behavior that the pipeline doesn't model
 
 Converted scripts run with SillyTavern's rules. The notes say where a script's output can differ. Modeling another frontend's rules in the pipeline would need a per-frontend option in `PipelineOptions`, with tests against that frontend's source. Nothing does that yet.
+
+Library entries keep the converted scripts but drop their notes, so a script added from the library has no warning about its frontend. Carrying notes into the library would need a field in the library pack format, `docs/library-format.md`.

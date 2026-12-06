@@ -18,9 +18,12 @@ type Record_ = Record<string, unknown>;
 
 const isRecord = (value: unknown): value is Record_ => !!value && typeof value === 'object' && !Array.isArray(value);
 
-/** A script with Lumiverse's own fields: has `find_regex`, and no SillyTavern `findRegex`. */
+/**
+ * A script with Lumiverse's own fields: has `find_regex`, and no SillyTavern `findRegex` or
+ * `scriptName`. Lumiverse's import treats either of those as a SillyTavern script (:2159).
+ */
 export function isLumiverseScriptObject(value: unknown): value is Record_ {
-    return isRecord(value) && typeof value.find_regex === 'string' && !('findRegex' in value);
+    return isRecord(value) && typeof value.find_regex === 'string' && !('findRegex' in value) && !value.scriptName;
 }
 
 /** A SillyTavern script, as Lumiverse recognizes one on import (regex-scripts.service.ts:2159). */
@@ -132,7 +135,8 @@ function fromSillyTavernImport(item: Record_, index: number, note: (message: str
     const depth = (value: unknown) => (typeof value === 'number' && value >= 0 ? value : null);
     return {
         id: str(item.id),
-        name: str(item.scriptName) || str(item.name) || `Imported Script ${index + 1}`,
+        // `??` as in Lumiverse: an empty scriptName stays empty, and the script is skipped.
+        name: str(item.scriptName ?? item.name ?? `Imported Script ${index + 1}`),
         findRegex: literal ? literal[1]! : str(item.findRegex ?? item.find_regex),
         flags: literal?.[2] || 'gi',
         replaceString: str(item.replaceString ?? item.replace_string),
@@ -162,13 +166,17 @@ export function toSillyTavern(lv: LumiverseScript, index: number, notes: NoteLis
     if (lv.placement.includes('memory')) {
         notes.add(index, 'Runs on text that Lumiverse saves to memory. The preview has no memory, so that placement does nothing here.');
     }
+    const unknown = lv.placement.filter((p) => p !== 'memory' && !(p in LUMIVERSE_PLACEMENT_TO_ST));
+    if (unknown.length > 0) {
+        notes.add(index, `Has the placement \`${unknown.join('`, `')}\`, which has no SillyTavern equivalent, so the preview leaves it out.`);
+    }
 
     const display = lv.target.includes('display');
     const prompt = lv.target.includes('prompt');
     const response = lv.target.includes('response');
     let disabled = lv.disabled;
     if (!display && !prompt && !response) {
-        notes.add(index, 'Has no target, so Lumiverse never runs it. It is turned off here.');
+        notes.add(index, 'Has no target, so Lumiverse never runs it. The preview turns it off.');
         disabled = true;
     } else if (response && (display || prompt)) {
         notes.add(index, 'Lumiverse also runs it on each new reply before saving. The preview runs it only in Display or Prompt.');
@@ -215,26 +223,42 @@ export function toSillyTavern(lv: LumiverseScript, index: number, notes: NoteLis
     });
 }
 
+/**
+ * Converts each script Lumiverse would import. Lumiverse skips a script with no name or no
+ * find regex (regex-scripts.service.ts:2200-2204), and so does the preview.
+ */
 function convertList(list: unknown[], notes: NoteList): RegexScript[] {
     const out: RegexScript[] = [];
+    let skipped = 0;
     list.forEach((item, i) => {
-        if (isLumiverseScriptObject(item)) out.push(toSillyTavern(fromLumiverse(item), out.length, notes));
-        else if (isSillyTavernShaped(item)) {
-            const at = out.length;
-            const pending: string[] = [];
-            const lv = fromSillyTavernImport(item, i, (message) => pending.push(message));
-            if (!lv.findRegex) return;
-            for (const message of pending) notes.add(at, message);
-            out.push(toSillyTavern(lv, at, notes));
+        const pending: string[] = [];
+        let lv: LumiverseScript | null = null;
+        if (isLumiverseScriptObject(item)) lv = fromLumiverse(item);
+        else if (isSillyTavernShaped(item)) lv = fromSillyTavernImport(item, i, (message) => pending.push(message));
+        if (!lv || !lv.name || !lv.findRegex) {
+            skipped++;
+            return;
         }
+        const at = out.length;
+        for (const message of pending) notes.add(at, message);
+        out.push(toSillyTavern(lv, at, notes));
     });
+    if (skipped > 0) {
+        notes.add(
+            null,
+            skipped === 1
+                ? 'Lumiverse skips 1 script in this file that has no name or no find regex, and so does the preview.'
+                : `Lumiverse skips ${skipped} scripts in this file that have no name or no find regex, and so does the preview.`,
+        );
+    }
     return out;
 }
 
 /** {{setvar}} and {{setglobalvar}} in a Loom preset's prompt blocks. */
 function scanBlockVariables(preset: Record_): SuggestedVariable[] {
     const inner = isRecord(preset.preset) ? preset.preset : preset;
-    const blocks = Array.isArray(inner.blocks) ? inner.blocks : [];
+    // A backend preset keeps its blocks in prompt_order (frontend/src/lib/loom/service.ts:548).
+    const blocks = Array.isArray(inner.blocks) ? inner.blocks : Array.isArray(inner.prompt_order) ? inner.prompt_order : [];
     const out: SuggestedVariable[] = [];
     for (const block of blocks) {
         if (!isRecord(block) || typeof block.content !== 'string' || !block.content.includes('{{')) continue;
