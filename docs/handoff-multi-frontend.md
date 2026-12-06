@@ -60,11 +60,11 @@ The neutral model is SillyTavern-shaped, which loses Lumiverse fields like `targ
 
 Either way, an import followed by an export in the same frontend must give the same bytes where possible, as the SillyTavern export already does.
 
-### 2.4 Writers and the converter
+### 2.4 Writers and the regex converter
 
 - Write each frontend's own files: a Lumiverse regex export, a Loom preset with its `extensions.regex_scripts` spliced in place, and Tavo's group format from the PR.
-- A converter turns a preset or regex file from any of the three into any other, with a review that lists what each conversion loses, using the same notes.
-- Decide the converter's reach first (see "Decisions to make").
+- A converter turns the regex scripts in a preset or regex file from any of the three into any other, with a review that lists what each conversion loses, using the same notes.
+- The converter handles regex scripts only (see "Decisions").
 
 ### 2.5 All frontends at once
 
@@ -72,7 +72,7 @@ A view shows one message as each frontend would produce it: tabs, a switch, or s
 
 - SillyTavern rendering is ported and checked against captures.
 - Lumiverse renders in its own React frontend with its own markdown. Its rules have to be read from `reference/lumiverse/frontend/` and reimplemented, since copying isn't allowed. Make captures from Lumiverse the way `docs/capturing-st-output.md` does for SillyTavern.
-- Tavo's renderer is closed. Without captures from the app, label its preview as approximate.
+- Tavo's renderer is closed. Build it from captures made in the app and from its documented behavior, and agree the approach with the user first. Until captures confirm it, label the Tavo preview as approximate.
 
 ### 2.6 The library
 
@@ -94,11 +94,13 @@ From the full code review in the 0.1.1 session:
 - The preview frame has no CSP, as in SillyTavern. A theme's custom CSS can load from the network.
 - `e2e/pipeline.spec.ts` test 10 (Sola scroll) drops 1 or 2 frames in about half the runs on this machine, on `main` as well. It needs the private Sola file, so CI skips it. Allow a dropped frame or measure a percentile.
 
-## Decisions to make
+## Decisions
 
-Ask the user about these before building the parts they affect. The open questions from the 0.1.1 session are listed in the final message of that session; record the answers here.
+The user answered these on 2026-12-05:
 
-1. Version number for the expansion.
-2. Whether the converter covers regex scripts only, or prompts and settings too.
-3. The layout for 2.5: tabs, a switch, or side by side.
-4. What "local option" means beyond `npm run dev`: for example a single HTML file that runs offline.
+1. The expansion is version 0.2.0.
+2. The converter covers regex scripts only. Prompts and settings are out of scope for now.
+3. Each frontend's preview aims for the same fidelity as SillyTavern's: its own regex rules and its own rendering. The user can run Lumiverse and Tavo after the PR lands, to make captures and test against them. How to render Tavo without its source is still open; discuss it with the user before building it.
+4. `npm run dev` is the local option for 0.2.0. An offline single-file build can come in a later release.
+
+Still open: the layout for 2.5 (tabs, a switch, or side by side).
