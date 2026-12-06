@@ -5,6 +5,10 @@ export * from './formats/adapter.ts';
 export * from './formats/json-text.ts';
 export * from './formats/json-spans.ts';
 export * as st from './formats/st/index.ts';
+export * as lumiverse from './formats/lumiverse/index.ts';
+export * as tavo from './formats/tavo/index.ts';
+export { ADAPTERS, detectFormat, loadFormat, type DetectedFormat } from './formats/registry.ts';
+export { FRONTENDS, type FrontendId, type FrontendInfo } from './frontends.ts';
 export { runPipeline, getExecutionOrder } from './pipeline/run.ts';
 export type {
     PipelineContext,

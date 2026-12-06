@@ -1,0 +1,72 @@
+{
+  "name": "Pipette Demo Loom",
+  "blocks": [
+    {
+      "id": "b1",
+      "name": "Mood setup",
+      "content": "{{setvar::mood::calm}}You keep a calm tone.",
+      "role": "system",
+      "enabled": true,
+      "position": "pre_history",
+      "depth": 0,
+      "marker": null,
+      "isLocked": false,
+      "color": null,
+      "injectionTrigger": []
+    },
+    {
+      "id": "b2",
+      "name": "Theme color",
+      "content": "{{setglobalvar::accent::#c07040}}",
+      "role": "system",
+      "enabled": false,
+      "position": "pre_history",
+      "depth": 0,
+      "marker": null,
+      "isLocked": false,
+      "color": null,
+      "injectionTrigger": []
+    }
+  ],
+  "extensions": {
+    "regex_scripts": [
+      {
+        "name": "Mood badge",
+        "script_id": "demo-mood",
+        "find_regex": "\\[mood\\]",
+        "replace_string": "<span class=\"mood\">{{getvar::mood}}</span>",
+        "actions": [],
+        "flags": "g",
+        "placement": ["ai_output"],
+        "scope": "global",
+        "scope_id": null,
+        "target": ["display"],
+        "min_depth": null,
+        "max_depth": null,
+        "trim_strings": [],
+        "run_on_edit": false,
+        "substitute_macros": "raw",
+        "disabled": false,
+        "sort_order": 0,
+        "description": "",
+        "folder": "Pipette Demo Loom",
+        "owner_extension_identifier": null,
+        "metadata": {}
+      },
+      {
+        "scriptName": "Old SillyTavern script",
+        "findRegex": "/OOC:.*$/",
+        "replaceString": "",
+        "trimStrings": [],
+        "placement": [2, 3],
+        "disabled": false,
+        "markdownOnly": false,
+        "promptOnly": true,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": -1,
+        "maxDepth": null
+      }
+    ]
+  }
+}

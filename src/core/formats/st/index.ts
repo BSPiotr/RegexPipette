@@ -26,7 +26,7 @@ export function detectSillyTavernFile(text: string): FileKind | null {
 }
 
 export const sillyTavernAdapter: FormatAdapter = {
-    id: 'sillytavern',
+    frontend: 'sillytavern',
     detect: detectSillyTavernFile,
     load(text): LoadedFile {
         const kind = detectSillyTavernFile(text);
@@ -35,6 +35,7 @@ export const sillyTavernAdapter: FormatAdapter = {
                 const chat = parseChat(text);
                 return {
                     kind: 'chat',
+                    frontend: 'sillytavern',
                     messages: chat.messages,
                     userName: chat.userName,
                     charName: chat.charName,
@@ -43,12 +44,18 @@ export const sillyTavernAdapter: FormatAdapter = {
             }
             case 'preset': {
                 const preset = parsePreset(text);
-                return { kind: 'preset', scripts: preset.scripts, suggestedVariables: scanPresetVariables(preset.raw) };
+                return {
+                    kind: 'preset',
+                    frontend: 'sillytavern',
+                    scripts: preset.scripts,
+                    suggestedVariables: scanPresetVariables(preset.raw),
+                    notes: [],
+                };
             }
             case 'regex':
             case 'regex-array': {
                 const file = parseRegexFile(text);
-                return { kind: file.kind, scripts: file.scripts, suggestedVariables: [] };
+                return { kind: file.kind, frontend: 'sillytavern', scripts: file.scripts, suggestedVariables: [], notes: [] };
             }
             default:
                 throw new Error('This is not a SillyTavern preset, regex file, or chat.');
