@@ -419,7 +419,8 @@ export function App() {
                     const list = warningsFor(e.script, session.allowExternalMedia);
                     const slow = slowScripts.get(e.script);
                     const converted = e.origin ? conversionWarnings.get(originKey(e.origin)) : undefined;
-                    return [e.uid, [...(converted ? [converted] : []), ...list, ...(slow ? [slow] : [])]];
+                    // Reuse the cached list when nothing is added, so rows keep their props.
+                    return [e.uid, converted || slow ? [...(converted ? [converted] : []), ...list, ...(slow ? [slow] : [])] : list];
                 }),
             ),
         [settledEntries, session.allowExternalMedia, slowScripts, conversionWarnings],
