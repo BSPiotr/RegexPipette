@@ -30,6 +30,7 @@ docs/st-reference.md       findings from the SillyTavern source, with file and l
 docs/frontends.md          the frontend adapters, and how to add a frontend or update a reference
 docs/lumiverse-reference.md findings from the Lumiverse source, with file and line references
 docs/tavo-reference.md     findings from the Tavo docs, with what is still unconfirmed
+docs/handoff-multi-frontend.md the brief for the next stage: the Lumiverse and Tavo PR, then three-frontend support
 docs/library-format.md     the library pack format
 library/starter.json       the starter library, original entries, CC0-1.0
 library/LICENSE            CC0-1.0 text for the starter library
@@ -160,7 +161,7 @@ All user-facing text follows `docs/readme-style-guide.md`. That covers the READM
 
 ## Maintenance
 
-Version 0.1.0 finished the seven-phase roadmap. Work now comes as issues and small requests.
+Version 0.1.0 finished the seven-phase roadmap. Version 0.1.1 added the frontend adapters. The next stage, full support for SillyTavern, Lumiverse, and Tavo, starts from `docs/handoff-multi-frontend.md`.
 
 - Each change gets a branch and a pull request into `main`. Pushing to `main` runs the workflow in `.github/workflows/pages.yml`, which lints, tests, and deploys GitHub Pages.
 - Add every user-facing change to `CHANGELOG.md` under `Unreleased`, written to the style guide. A release moves those lines under the new version, tags it `vX.Y.Z`, and bumps `version` in `package.json`.
