@@ -61,3 +61,14 @@ test('3. a Tavo regex group opens and says its format is unconfirmed', async ({ 
     await page.getByTestId('conversion-notice').getByRole('button', { name: 'Close' }).click();
     await expect(page.getByTestId('conversion-notice')).toHaveCount(0);
 });
+
+test('4. a SillyTavern script with no trimStrings field opens in the editor', async ({ page }) => {
+    await freshApp(page);
+    const script = { scriptName: 'Bare', findRegex: '/x/g', replaceString: 'y' };
+    await page.getByLabel('Open regex file', { exact: true }).setInputFiles({ name: 'bare.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(script)) });
+    await page.getByRole('dialog', { name: 'Choose a source' }).getByRole('button', { name: 'Global', exact: true }).click();
+    await scriptRow(page, 'Bare').click();
+    await page.getByRole('tab', { name: 'Settings' }).click();
+    await expect(page.getByLabel('Trim Out')).toHaveValue('');
+    await expect(page.getByTestId('loaded-scripts')).toHaveText('bare · 1 script');
+});

@@ -25,6 +25,7 @@ import {
     updateScript,
     type Entry,
 } from '../src/ui/suite.ts';
+import { cleanAfterOpen, cleanStateOf, unexportedUids } from '../src/ui/unsaved.ts';
 import { loadsExternalMedia, scriptWarnings } from '../src/ui/warnings.ts';
 
 const base = (scriptName: string, extra: Partial<RegexScript> = {}): RegexScript => ({ ...newScript(scriptName), findRegex: '/x/', ...extra });
@@ -189,5 +190,25 @@ describe('warnings', () => {
     it('counts only closed macros in a pattern', () => {
         expect(scanMacroCount('/a{2}b{{/')).toBe(0);
         expect(scanMacroCount('/{{user}}/')).toBe(1);
+    });
+});
+
+describe('unexported changes across a file open', () => {
+    it('keeps edits made before the open unexported, and the new rows clean', () => {
+        const preset = entriesFromScripts('p', 'preset', [base('A'), base('B')]);
+        const clean = cleanStateOf(preset);
+        const edited = updateScript(preset, preset[0]!.uid, { replaceString: 'changed' });
+        expect([...unexportedUids(edited, clean)]).toEqual([preset[0]!.uid]);
+
+        const added = entriesFromScripts('r', 'global', [base('G')]);
+        const next = [...added, ...edited];
+        expect([...unexportedUids(next, cleanAfterOpen(clean, new Set(), added))]).toEqual([preset[0]!.uid]);
+    });
+
+    it('drops the rows of a replaced preset', () => {
+        const old = entriesFromScripts('p', 'preset', [base('A')]);
+        const clean = cleanStateOf(old);
+        const fresh = entriesFromScripts('q', 'preset', [base('Z')]);
+        expect(unexportedUids(fresh, cleanAfterOpen(clean, new Set(old.map((e) => e.uid)), fresh)).size).toBe(0);
     });
 });

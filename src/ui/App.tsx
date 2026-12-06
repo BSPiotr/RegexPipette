@@ -100,7 +100,7 @@ import {
     type Source,
 } from './suite.ts';
 import { timed } from './timing.ts';
-import { cleanStateOf, markExported, unexportedUids, unsavedText } from './unsaved.ts';
+import { cleanAfterOpen, cleanStateOf, markExported, unexportedUids, unsavedText, type CleanState } from './unsaved.ts';
 import { useLibrary } from './useLibrary.ts';
 import { conversionWarning, scalingWarning, scriptWarnings, type ScalingCheck, type ScriptWarning } from './warnings.ts';
 import './app.css';
@@ -332,7 +332,10 @@ export function App() {
     }, []);
     useEffect(() => {
         if (!restored) return;
-        const timer = setTimeout(() => void saveSession({ ...session, entries }), 200);
+        const timer = setTimeout(() => {
+            // A full browser storage rejects the save. Say so, since a reload would lose the work.
+            saveSession({ ...session, entries }).catch((e: unknown) => setError(`The session couldn't be saved in the browser: ${errorText(e)}`));
+        }, 200);
         return () => clearTimeout(timer);
     }, [session, entries, restored]);
 
@@ -611,7 +614,9 @@ export function App() {
     }, []);
 
     const selectedEntry = entries.find((e) => e.uid === session.selectedUid) ?? null;
-    const selectionUids = () => (selection.size ? [...selection] : session.selectedUid ? [session.selectedUid] : []);
+    // Undo or Revert all can remove the open row, so a stale uid doesn't count.
+    const selectionUids = () =>
+        (selection.size ? [...selection] : session.selectedUid ? [session.selectedUid] : []).filter((uid) => entries.some((e) => e.uid === uid));
 
     const onMoveByOne = useCallback(
         (direction: -1 | 1) => {
@@ -1292,9 +1297,9 @@ export function App() {
     };
 
     // ---- Opening files ----
-    const resetSuite = (files: ScriptsFile[], next: Entry[]) => {
+    const resetSuite = (files: ScriptsFile[], next: Entry[], nextClean: CleanState) => {
         if (window.__pipette) window.__pipette.listStartAt = performance.now();
-        update({ files, entries: null, selectedUid: null, clean: cleanStateOf(next) });
+        update({ files, entries: null, selectedUid: null, clean: nextClean });
         setHistory(createHistory(next));
         setSelection(new Set());
         setMoveNotice(null);
@@ -1310,7 +1315,13 @@ export function App() {
         const kept = entries.filter((e) => !e.origin || !gone.has(e.origin.fileId));
         const at = sourceEnd(kept, source);
         const added = entriesFromScripts(file.id, source, loaded.scripts);
-        resetSuite([...session.files.filter((f) => !gone.has(f.id)), file], sortBySource([...kept.slice(0, at), ...added, ...kept.slice(at)]));
+        const removed = new Set(entries.filter((e) => e.origin && gone.has(e.origin.fileId)).map((e) => e.uid));
+        for (const [uid, s] of Object.entries(clean.scripts)) if (gone.has(uid.split('#')[0]!) && s) removed.add(uid);
+        resetSuite(
+            [...session.files.filter((f) => !gone.has(f.id)), file],
+            sortBySource([...kept.slice(0, at), ...added, ...kept.slice(at)]),
+            cleanAfterOpen(clean, removed, added),
+        );
         setOffer(loaded.scripts.length ? { fileId: file.id, fileName, isPreset: loaded.kind === 'preset', count: loaded.scripts.length } : null);
         setChoosing(null);
     };
@@ -1532,10 +1543,21 @@ export function App() {
         const plan = exportPlan?.value;
         if (!plan) return;
         downloadText(plan.text, fileName);
-        update({ clean: markExported(clean, plan.scope, entries, plan.uids) });
+        const nextClean = markExported(clean, plan.scope, entries, plan.uids);
+        update({ clean: nextClean });
         setExportScope(null);
         setNotice(`Exported ${fileName}.`);
         const next = afterExport.current;
+        if (next) {
+            // `Export first` exports one source at a time. Go on to the next source with changes
+            // before opening the file, so no edits are dropped.
+            const left = unexportedUids(entries, nextClean);
+            const source = [...left].map((uid) => entries.find((e) => e.uid === uid)?.source ?? nextClean.scripts[uid]?.source).find((s) => !!s);
+            if (source) {
+                setExportScope({ kind: 'suite', source });
+                return;
+            }
+        }
         afterExport.current = null;
         next?.();
     };
@@ -1679,7 +1701,7 @@ export function App() {
                 <PasteDialog
                     onCancel={() => setPasting(false)}
                     onDone={(pasted) => {
-                        update({ ...keepOtherSources(session, 'paste'), pasted, source: 'paste', inputIsSaved: false, messageIndex: null, depthOverride: null });
+                        update({ ...keepOtherSources(session, 'paste'), pasted, source: 'paste', inputIsSaved: false, messageIndex: null, depthOverride: null, swipes: {} });
                         setPasting(false);
                     }}
                 />
