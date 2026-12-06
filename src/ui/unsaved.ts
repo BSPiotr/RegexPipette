@@ -19,6 +19,21 @@ export function cleanStateOf(entries: readonly Entry[]): CleanState {
     return { scripts, order };
 }
 
+/**
+ * The clean state after opening a file: its rows are clean, the rows of a file it replaced
+ * are gone, and every other row keeps its state, so edits made before the open stay unexported.
+ * The new rows go at the end of their source, as `addScriptsFile` puts them.
+ */
+export function cleanAfterOpen(clean: CleanState, removed: ReadonlySet<string>, added: readonly Entry[]): CleanState {
+    const keep = (uid: string) => !removed.has(uid);
+    const scripts = Object.fromEntries(Object.entries(clean.scripts).filter(([uid]) => keep(uid)));
+    for (const e of added) scripts[e.uid] = { source: e.source, script: e.script };
+    const order = Object.fromEntries(
+        SOURCES.map((s) => [s, [...(clean.order[s] ?? []).filter(keep), ...added.filter((e) => e.source === s).map((e) => e.uid)]]),
+    ) as CleanState['order'];
+    return { scripts, order };
+}
+
 /** Rows added, removed, moved, or edited since the clean state, by uid. */
 export function unexportedUids(entries: readonly Entry[], clean: CleanState): Set<string> {
     const changed = new Set<string>();

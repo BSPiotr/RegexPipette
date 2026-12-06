@@ -1,0 +1,42 @@
+{
+  "id": 7,
+  "name": "Pipette Demo",
+  "entries": [
+    {
+      "name": "Italic thoughts",
+      "findRegex": "/\\(\\((.+?)\\)\\)/g",
+      "replaceString": "<i>$1</i>",
+      "trimStrings": [],
+      "placements": ["char"],
+      "timing": "display",
+      "substitution": "none",
+      "minDepth": null,
+      "maxDepth": null,
+      "enabled": true
+    },
+    {
+      "name": "Hide notes from the model",
+      "findRegex": "/\\[note:[^\\]]*\\]/g",
+      "replaceString": "",
+      "trimStrings": [],
+      "placements": ["user", "char"],
+      "timing": "send",
+      "substitution": "none",
+      "minDepth": 1,
+      "maxDepth": null,
+      "enabled": true
+    },
+    {
+      "name": "Tidy saved replies",
+      "findRegex": "/\\n{3,}/g",
+      "replaceString": "\n\n",
+      "trimStrings": [],
+      "placements": ["char"],
+      "timing": "editAndReceive",
+      "substitution": "none",
+      "minDepth": null,
+      "maxDepth": null,
+      "enabled": false
+    }
+  ]
+}

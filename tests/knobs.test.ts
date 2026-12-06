@@ -151,6 +151,10 @@ describe('selector checks', () => {
         expect(specificity('.mes_text .custom-a > p:hover')).toEqual([0, 3, 1]);
         expect(specificity('#x .a:not(.b, #c)')).toEqual([2, 1, 0]);
         expect(specificity('a::before:where(.x)')).toEqual([0, 0, 2]);
+        // Attribute selectors count as classes, also inside :not() and :is().
+        expect(specificity('.a[data-x]')).toEqual([0, 2, 0]);
+        expect(specificity('a[href]')).toEqual([0, 1, 1]);
+        expect(specificity(':is([mesid]:not([class~=last_mes]) .x)')).toEqual([0, 3, 0]);
     });
 });
 
@@ -185,5 +189,17 @@ describe.skipIf(!vexa)('knobs on Vexa', () => {
         expect(knobs.length).toBeGreaterThan(0);
         for (const k of knobs) expect(biggest.replaceString.slice(k.start, k.end)).toBe(k.text);
         expect(ms).toBeLessThan(500);
+    });
+});
+
+describe('review fixes', () => {
+    it('reads custom properties that start with _ or a digit', () => {
+        expect(parseDeclarations('--_accent: red; --1col: 2px').map((d) => d.property)).toEqual(['--_accent', '--1col']);
+    });
+
+    it("doesn't flag a SillyTavern class name that the script puts on its own elements", () => {
+        const own = '<style>.avatar { border-radius: 50%; }</style><div class="avatar">x</div>';
+        expect(unreachableSelectors(own)).toEqual([]);
+        expect(unreachableSelectors('<style>.mes .avatar { border: 0; }</style>').map((w) => w.name)).toEqual(['.mes']);
     });
 });

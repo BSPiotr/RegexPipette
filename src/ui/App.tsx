@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     entryPreviewSettings,
+    FRONTENDS,
     limitLoops,
     lookbehindRewrites,
     scanVariableReads,
@@ -80,6 +81,7 @@ import {
     moveEntries,
     newScript,
     newUid,
+    originKey,
     redo,
     removeEntries,
     resumeIndex,
@@ -98,9 +100,9 @@ import {
     type Source,
 } from './suite.ts';
 import { timed } from './timing.ts';
-import { cleanStateOf, markExported, unexportedUids, unsavedText } from './unsaved.ts';
+import { cleanAfterOpen, cleanStateOf, markExported, unexportedUids, unsavedText, type CleanState } from './unsaved.ts';
 import { useLibrary } from './useLibrary.ts';
-import { scalingWarning, scriptWarnings, type ScalingCheck, type ScriptWarning } from './warnings.ts';
+import { conversionWarning, scalingWarning, scriptWarnings, type ScalingCheck, type ScriptWarning } from './warnings.ts';
 import './app.css';
 
 const RERUN_DELAY_MS = 120;
@@ -330,7 +332,10 @@ export function App() {
     }, []);
     useEffect(() => {
         if (!restored) return;
-        const timer = setTimeout(() => void saveSession({ ...session, entries }), 200);
+        const timer = setTimeout(() => {
+            // A full browser storage rejects the save. Say so, since a reload would lose the work.
+            saveSession({ ...session, entries }).catch((e: unknown) => setError(`The session couldn't be saved in the browser: ${errorText(e)}`));
+        }, 200);
         return () => clearTimeout(timer);
     }, [session, entries, restored]);
 
@@ -393,16 +398,32 @@ export function App() {
         return () => clearTimeout(timer);
     }, [entries]);
     const scanned = useMemo(() => scanEntries(settledEntries), [settledEntries]);
+    // Notes from converting another frontend's scripts, by the script's place in its file.
+    const conversionWarnings = useMemo(() => {
+        const map = new Map<string, ScriptWarning>();
+        for (const file of scripts.value?.files ?? []) {
+            const byScript = new Map<number, string[]>();
+            for (const note of file.notes) {
+                if (note.script !== null) byScript.set(note.script, [...(byScript.get(note.script) ?? []), note.message]);
+            }
+            for (const [index, notes] of byScript) {
+                map.set(originKey({ fileId: file.file.id, index }), conversionWarning(FRONTENDS[file.frontend].name, notes));
+            }
+        }
+        return map;
+    }, [scripts.value]);
     const warnings = useMemo(
         () =>
             new Map(
                 settledEntries.map((e) => {
                     const list = warningsFor(e.script, session.allowExternalMedia);
                     const slow = slowScripts.get(e.script);
-                    return [e.uid, slow ? [...list, slow] : list];
+                    const converted = e.origin ? conversionWarnings.get(originKey(e.origin)) : undefined;
+                    // Reuse the cached list when nothing is added, so rows keep their props.
+                    return [e.uid, converted || slow ? [...(converted ? [converted] : []), ...list, ...(slow ? [slow] : [])] : list];
                 }),
             ),
-        [settledEntries, session.allowExternalMedia, slowScripts],
+        [settledEntries, session.allowExternalMedia, slowScripts, conversionWarnings],
     );
 
     // The run inputs keep their identity while their content is the same, so typing in the
@@ -594,7 +615,9 @@ export function App() {
     }, []);
 
     const selectedEntry = entries.find((e) => e.uid === session.selectedUid) ?? null;
-    const selectionUids = () => (selection.size ? [...selection] : session.selectedUid ? [session.selectedUid] : []);
+    // Undo or Revert all can remove the open row, so a stale uid doesn't count.
+    const selectionUids = () =>
+        (selection.size ? [...selection] : session.selectedUid ? [session.selectedUid] : []).filter((uid) => entries.some((e) => e.uid === uid));
 
     const onMoveByOne = useCallback(
         (direction: -1 | 1) => {
@@ -1275,9 +1298,9 @@ export function App() {
     };
 
     // ---- Opening files ----
-    const resetSuite = (files: ScriptsFile[], next: Entry[]) => {
+    const resetSuite = (files: ScriptsFile[], next: Entry[], nextClean: CleanState) => {
         if (window.__pipette) window.__pipette.listStartAt = performance.now();
-        update({ files, entries: null, selectedUid: null, clean: cleanStateOf(next) });
+        update({ files, entries: null, selectedUid: null, clean: nextClean });
         setHistory(createHistory(next));
         setSelection(new Set());
         setMoveNotice(null);
@@ -1293,7 +1316,13 @@ export function App() {
         const kept = entries.filter((e) => !e.origin || !gone.has(e.origin.fileId));
         const at = sourceEnd(kept, source);
         const added = entriesFromScripts(file.id, source, loaded.scripts);
-        resetSuite([...session.files.filter((f) => !gone.has(f.id)), file], sortBySource([...kept.slice(0, at), ...added, ...kept.slice(at)]));
+        const removed = new Set(entries.filter((e) => e.origin && gone.has(e.origin.fileId)).map((e) => e.uid));
+        for (const [uid, s] of Object.entries(clean.scripts)) if (gone.has(uid.split('#')[0]!) && s) removed.add(uid);
+        resetSuite(
+            [...session.files.filter((f) => !gone.has(f.id)), file],
+            sortBySource([...kept.slice(0, at), ...added, ...kept.slice(at)]),
+            cleanAfterOpen(clean, removed, added),
+        );
         setOffer(loaded.scripts.length ? { fileId: file.id, fileName, isPreset: loaded.kind === 'preset', count: loaded.scripts.length } : null);
         setChoosing(null);
     };
@@ -1469,7 +1498,9 @@ export function App() {
     }, [showLibraryPreview, libraryEntry, previewUser, previewChar, session.seed, formatter]);
 
     // ---- Export ----
-    const hasPreset = !!scripts.value?.files.some((f) => f.kind === 'preset');
+    const presetFile = scripts.value?.files.find((f) => f.kind === 'preset');
+    // Full preset splices the scripts into the loaded file, which needs a SillyTavern preset.
+    const hasPreset = presetFile?.frontend === 'sillytavern';
     const openGroup = useMemo(() => {
         if (!selectedEntry) return null;
         const i = entries.indexOf(selectedEntry);
@@ -1500,7 +1531,11 @@ export function App() {
         { kind: 'selection', enabled: selection.size > 0, reason: 'Select scripts first.' },
         { kind: 'group', enabled: !!openGroup, reason: 'The open script is not in a group.' },
         { kind: 'suite', enabled: suiteSources.length > 0, reason: 'There are no scripts.' },
-        { kind: 'preset', enabled: hasPreset, reason: 'Open a preset first.' },
+        {
+            kind: 'preset',
+            enabled: hasPreset,
+            reason: presetFile ? `Full preset writes SillyTavern presets only. Export the ${FRONTENDS[presetFile.frontend].name} scripts with Suite.` : 'Open a preset first.',
+        },
     ];
 
     const exportPlan = useMemo(() => (exportScope ? safe(() => planExport(exportScope, entries, scripts.value)) : null), [exportScope, entries, scripts.value]);
@@ -1509,10 +1544,21 @@ export function App() {
         const plan = exportPlan?.value;
         if (!plan) return;
         downloadText(plan.text, fileName);
-        update({ clean: markExported(clean, plan.scope, entries, plan.uids) });
+        const nextClean = markExported(clean, plan.scope, entries, plan.uids);
+        update({ clean: nextClean });
         setExportScope(null);
         setNotice(`Exported ${fileName}.`);
         const next = afterExport.current;
+        if (next) {
+            // `Export first` exports one source at a time. Go on to the next source with changes
+            // before opening the file, so no edits are dropped.
+            const left = unexportedUids(entries, nextClean);
+            const source = [...left].map((uid) => entries.find((e) => e.uid === uid)?.source ?? nextClean.scripts[uid]?.source).find((s) => !!s);
+            if (source) {
+                setExportScope({ kind: 'suite', source });
+                return;
+            }
+        }
         afterExport.current = null;
         next?.();
     };
@@ -1656,7 +1702,7 @@ export function App() {
                 <PasteDialog
                     onCancel={() => setPasting(false)}
                     onDone={(pasted) => {
-                        update({ ...keepOtherSources(session, 'paste'), pasted, source: 'paste', inputIsSaved: false, messageIndex: null, depthOverride: null });
+                        update({ ...keepOtherSources(session, 'paste'), pasted, source: 'paste', inputIsSaved: false, messageIndex: null, depthOverride: null, swipes: {} });
                         setPasting(false);
                     }}
                 />

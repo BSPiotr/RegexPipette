@@ -74,13 +74,15 @@ function blankStrings(selector: string): string {
  * The first name in a selector that SillyTavern's rewriting makes unreachable, as written
  * (`:root`, `body`, `#chat`, `.mes`), or null.
  */
-export function unreachableName(selector: string): string | null {
+export function unreachableName(selector: string, ownClasses: ReadonlySet<string> = new Set()): string | null {
     const text = blankStrings(selector);
     const found: { at: number; name: string }[] = [];
     for (const m of text.matchAll(/:root\b/gi)) found.push({ at: m.index, name: ':root' });
     for (const m of text.matchAll(/(^|[\s>+~(,])(html|body|head)(?=$|[\s>+~.#:[),])/gi)) found.push({ at: m.index + m[1]!.length, name: m[2]!.toLowerCase() });
     for (const m of text.matchAll(/#([\w-]+)/g)) if (ST_IDS.has(m[1]!)) found.push({ at: m.index, name: m[0] });
-    for (const m of text.matchAll(/\.([\w-]+)/g)) if (ST_CLASSES.has(m[1]!)) found.push({ at: m.index, name: m[0] });
+    // A class the script puts on its own elements still matches: SillyTavern prefixes `custom-`
+    // onto both the selector and the class attribute (chats.js:679-684, :2021).
+    for (const m of text.matchAll(/\.([\w-]+)/g)) if (ST_CLASSES.has(m[1]!) && !ownClasses.has(m[1]!)) found.push({ at: m.index, name: m[0] });
     found.sort((a, b) => a.at - b.at);
     return found[0]?.name ?? null;
 }
@@ -91,7 +93,10 @@ const LEGACY_PSEUDO_ELEMENTS = new Set(['before', 'after', 'first-line', 'first-
 
 /** Specificity of one complex selector (no top-level commas), as Selectors Level 4 counts it. */
 export function specificity(selector: string): Specificity {
-    const text = blankStrings(selector).replace(/\[\s*\]/g, '[]');
+    // Blank strings and attribute contents, but keep the brackets: each `[...]` counts as a class.
+    const text = selector
+        .replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, (m) => ' '.repeat(m.length))
+        .replace(/\[[^\]]*\]/g, (m) => `[${' '.repeat(m.length - 2)}]`);
     const total: Specificity = [0, 0, 0];
     const add = (s: Specificity) => {
         total[0] += s[0];

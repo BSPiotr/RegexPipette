@@ -18,6 +18,8 @@ export interface StChatFile {
     variables: Variables;
     eol: '\n' | '\r\n';
     trailingNewline: boolean;
+    /** The file starts with a byte order mark, as some editors save it. */
+    bom: boolean;
 }
 
 function isHeader(value: Record<string, unknown>): boolean {
@@ -41,7 +43,9 @@ export function isChatText(text: string): boolean {
     }
 }
 
-export function parseChat(text: string): StChatFile {
+export function parseChat(file: string): StChatFile {
+    const bom = file.charCodeAt(0) === 0xfeff;
+    const text = bom ? file.slice(1) : file;
     const eol = text.includes('\r\n') ? '\r\n' : '\n';
     const trailingNewline = text.endsWith('\n');
     const lines = text.split(/\r?\n/).filter((line) => line.trim() !== '');
@@ -117,6 +121,7 @@ export function parseChat(text: string): StChatFile {
         variables,
         eol,
         trailingNewline,
+        bom,
     };
 }
 
@@ -149,5 +154,5 @@ export function promptPlacement(message: Pick<ChatMessage, 'isUser'>): number {
 
 export function serializeChat(chat: StChatFile): string {
     const lines = [...(chat.header ? [chat.header] : []), ...chat.rawMessages].map((o) => JSON.stringify(o));
-    return lines.join(chat.eol) + (chat.trailingNewline ? chat.eol : '');
+    return (chat.bom ? String.fromCharCode(0xfeff) : '') + lines.join(chat.eol) + (chat.trailingNewline ? chat.eol : '');
 }

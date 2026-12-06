@@ -283,12 +283,16 @@ export interface SelectorWarning {
 /** Selectors in the replace string's `<style>` blocks that name the page around the message. */
 export function unreachableSelectors(text: string, sources: StyleSources = findStyleSources(text)): SelectorWarning[] {
     const out: SelectorWarning[] = [];
+    const ownClasses = new Set<string>();
+    for (const m of text.matchAll(/\sclass\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
+        for (const name of (m[1] ?? m[2] ?? m[3] ?? '').split(/\s+/)) if (name) ownClasses.add(name);
+    }
     for (const block of sources.blocks) {
         for (const rule of parseStyleSheet(sources.masked.slice(block.cssStart, block.cssEnd), block.cssStart)) {
             // Keyframe steps and @font-face aren't selectors.
             if (rule.atRules.some((a) => /keyframes/i.test(a)) || rule.selector.startsWith('@')) continue;
             for (const part of splitSelectorList(text.slice(rule.selectorStart, rule.selectorEnd))) {
-                const name = unreachableName(part);
+                const name = unreachableName(part, ownClasses);
                 if (name) out.push({ selector: part, name });
             }
         }

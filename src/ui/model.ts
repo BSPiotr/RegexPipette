@@ -1,11 +1,15 @@
 // App state: what the session stores, and what the screen derives from it.
 
 import {
+    detectFormat,
+    loadFormat,
     Placement,
     scanSuiteVariables,
     st,
     type ChatMessage,
+    type ConversionNote,
     type FileKind,
+    type FrontendId,
     type PipelineContext,
     type RegexScript,
     type ScannedVariable,
@@ -158,7 +162,7 @@ export function restoreSession(saved: unknown): Session | null {
         const { scriptsFile, showSkipped: _showSkipped, ...rest } = value;
         const files: ScriptsFile[] = [];
         if (scriptsFile) {
-            const kind = st.sillyTavernAdapter.detect(scriptsFile.text, scriptsFile.fileName);
+            const kind = detectFormat(scriptsFile.text, scriptsFile.fileName)?.kind;
             files.push({ id: 'f1', ...scriptsFile, source: kind === 'preset' ? 'preset' : 'global' });
         }
         return { ...EMPTY_SESSION, ...rest, version: 2, files, entries: null } as Session;
@@ -173,13 +177,15 @@ export type DroppedFile =
 
 /** Detects a file's type from its contents. Throws with a message for the user. */
 export function detectFile(fileName: string, text: string): DroppedFile {
-    const kind = st.sillyTavernAdapter.detect(text, fileName);
+    const kind = detectFormat(text, fileName)?.kind;
     if (kind === 'chat') return { kind, fileName, text };
     if (kind) return { kind, fileName, text };
     try {
         return { kind: 'theme', fileName, theme: parseThemeFile(text) };
     } catch {
-        throw new Error(`${fileName} is not a SillyTavern preset, regex file, chat, or theme.`);
+        throw new Error(
+            `${fileName} is not a preset, regex file, chat, or theme that Regex Pipette reads. It reads SillyTavern files, Lumiverse presets and regex files, and Tavo regex files.`,
+        );
     }
 }
 
@@ -187,8 +193,12 @@ export interface LoadedFile {
     file: ScriptsFile;
     name: string;
     kind: 'preset' | 'regex' | 'regex-array';
+    /** The frontend that wrote the file. Exports keep the file's text only for SillyTavern files. */
+    frontend: FrontendId;
     scripts: RegexScript[];
     suggested: SuggestedVariable[];
+    /** Differences from SillyTavern found while converting the file's scripts. */
+    notes: ConversionNote[];
 }
 
 const parsedFiles = new WeakMap<ScriptsFile, LoadedFile>();
@@ -196,14 +206,16 @@ const parsedFiles = new WeakMap<ScriptsFile, LoadedFile>();
 export function loadScriptsFile(file: ScriptsFile): LoadedFile {
     const cached = parsedFiles.get(file);
     if (cached) return cached;
-    const loaded = st.sillyTavernAdapter.load(file.text, file.fileName);
+    const loaded = loadFormat(file.text, file.fileName);
     if (loaded.kind === 'chat') throw new Error(`${file.fileName} is a chat, not a preset or regex file.`);
     const value: LoadedFile = {
         file,
         name: file.fileName.replace(/\.json$/i, ''),
         kind: loaded.kind,
+        frontend: loaded.frontend,
         scripts: loaded.scripts,
         suggested: loaded.suggestedVariables,
+        notes: loaded.notes,
     };
     parsedFiles.set(file, value);
     return value;

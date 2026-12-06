@@ -1,7 +1,7 @@
 // Moves scripts between the suite and the library: entries made from suite rows and groups,
 // files imported straight into the library, and library entries inserted into the suite.
 
-import { isLibraryPack, parseJsonText, parseLibraryPack, st, type LibraryEntry, type LibrarySource, type RegexScript } from '../core/index.ts';
+import { detectFormat, isLibraryPack, loadFormat, parseJsonText, parseLibraryPack, type LibraryEntry, type LibrarySource, type RegexScript } from '../core/index.ts';
 import { findGroups, type Group } from './groups.ts';
 import { entriesFromScripts, newUid, sortBySource, uuid, type Entry, type Source } from './suite.ts';
 
@@ -94,7 +94,7 @@ export function librarySource(fileName: string, isPreset: boolean): LibrarySourc
 }
 
 /**
- * Library entries from a file for `Import to library`: a library pack, a SillyTavern regex
+ * Library entries from a file for `Import to library`: a library pack, a regex
  * file or array, or a preset. Throws with a message for the user.
  */
 export function entriesFromFile(fileName: string, text: string): LibraryEntry[] {
@@ -105,11 +105,11 @@ export function entriesFromFile(fileName: string, text: string): LibraryEntry[] 
         throw new Error(`${fileName} is not a JSON file.`);
     }
     if (isLibraryPack(data)) return parseLibraryPack(data);
-    const kind = st.sillyTavernAdapter.detect(text, fileName);
+    const kind = detectFormat(text, fileName)?.kind;
     if (kind !== 'regex' && kind !== 'regex-array' && kind !== 'preset') {
         throw new Error(`${fileName} is not a library pack, a regex file, or a preset.`);
     }
-    const loaded = st.sillyTavernAdapter.load(text, fileName);
+    const loaded = loadFormat(text, fileName);
     if (loaded.kind === 'chat') throw new Error(`${fileName} is a chat.`);
     const rows = entriesFromScripts('import', 'global', loaded.scripts);
     return entriesForChoice(rows, chooseAll(rows), librarySource(fileName, kind === 'preset'));

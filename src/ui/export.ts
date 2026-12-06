@@ -28,12 +28,14 @@ export interface ExportPlan {
     uids: string[];
 }
 
+const isStPreset = (f: LoadedFile) => f.kind === 'preset' && f.frontend === 'sillytavern';
 const keyOf = (e: Entry) => (e.origin ? originKey(e.origin) : e.uid);
 const reviewList = (list: readonly Entry[]): ReviewScript[] => list.map((e) => ({ key: keyOf(e), script: e.script }));
 
 /** Each element's position in a preset's script array, for each script in order. */
 const presetIndices = new WeakMap<LoadedFile, number[]>();
 function rawIndex(file: LoadedFile, scriptIndex: number): number {
+    if (file.frontend !== 'sillytavern') return -1;
     if (file.kind !== 'preset') return scriptIndex;
     let indices = presetIndices.get(file);
     if (!indices) {
@@ -81,7 +83,7 @@ export function canExport(scope: ExportScope, entries: readonly Entry[], loaded:
         case 'suite':
             return entries.some((e) => e.source === scope.source) || (loaded?.baseline.some((e) => e.source === scope.source) ?? false);
         case 'preset':
-            return !!loaded?.files.some((f) => f.kind === 'preset');
+            return !!loaded?.files.some(isStPreset);
     }
 }
 
@@ -102,7 +104,7 @@ export function planExport(scope: ExportScope, entries: readonly Entry[], loaded
             const list = entry ? [entry] : [];
             const file = singleFile(list, loaded);
             // A script from a one-script regex file goes back into that file's form and name.
-            const fromSingle = file?.kind === 'regex';
+            const fromSingle = file?.kind === 'regex' && file.frontend === 'sillytavern';
             const items = exportItems(list, loaded, fromSingle ? file : null);
             return {
                 scope,
@@ -129,7 +131,8 @@ export function planExport(scope: ExportScope, entries: readonly Entry[], loaded
             const loadedList = baseline.filter((e) => e.source === scope.source);
             // When the source is one regex file, the export keeps that file's text and form.
             const file = singleFile(loadedList, loaded);
-            const base = file && file.kind !== 'preset' ? file : null;
+            // Only a SillyTavern file can take the scripts back; others export as a SillyTavern array.
+            const base = file && file.kind !== 'preset' && file.frontend === 'sillytavern' ? file : null;
             const items = exportItems(list, loaded, base);
             return {
                 scope,
@@ -140,8 +143,8 @@ export function planExport(scope: ExportScope, entries: readonly Entry[], loaded
             };
         }
         case 'preset': {
-            const preset = loaded?.files.find((f) => f.kind === 'preset');
-            if (!preset) throw new Error('No preset is open.');
+            const preset = loaded?.files.find(isStPreset);
+            if (!preset) throw new Error('No SillyTavern preset is open.');
             const list = entries.filter((e) => e.source === 'preset');
             const loadedList = baseline.filter((e) => e.origin?.fileId === preset.file.id);
             return {

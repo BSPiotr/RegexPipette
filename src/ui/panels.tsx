@@ -1,7 +1,7 @@
 // The top bar, the messages column, the variables panel, and the source dialog.
 
 import { useRef, useState } from 'react';
-import { formatColor, parseColor, type ChatMessage, type RunWrite, type ScannedVariable } from '../core/index.ts';
+import { formatColor, FRONTENDS, parseColor, type ChatMessage, type RunWrite, type ScannedVariable } from '../core/index.ts';
 import { ColorPicker } from './Knobs.tsx';
 import { effectiveDepth, isEdited, newSeed, variableText, type LoadedScripts, type PasteRole, type Session } from './model.ts';
 import { SOURCE_LABELS, SOURCES, type Source } from './suite.ts';
@@ -31,6 +31,9 @@ export function FileButton({ label, onFile, accept = '.json,.jsonl' }: { label: 
     );
 }
 
+/** Each kind of notice has its own key, so closing one never hides another for the same file name. */
+const conversionNoticeKey = (fileName: string) => `convert:${fileName}`;
+
 export function TopBar({
     scripts,
     session,
@@ -46,8 +49,10 @@ export function TopBar({
     onPaste: () => void;
     onClear: () => void;
 }) {
-    const preset = scripts?.files.find((f) => f.kind === 'preset');
+    const preset = scripts?.files.find((f) => f.kind === 'preset' && f.frontend === 'sillytavern');
     const showNotice = !!preset && !session.dismissedNotices.includes(preset.name);
+    // Files from other frontends run with SillyTavern's rules after conversion.
+    const converted = scripts?.files.filter((f) => f.frontend !== 'sillytavern' && !session.dismissedNotices.includes(conversionNoticeKey(f.name))) ?? [];
     const count = scripts?.baseline.length ?? 0;
     return (
         <header className="top-bar">
@@ -75,6 +80,21 @@ export function TopBar({
                     </button>
                 </span>
             )}
+            {converted.map((file) => {
+                const frontend = FRONTENDS[file.frontend].name;
+                const flagged = new Set(file.notes.flatMap((n) => (n.script === null ? [] : [n.script]))).size;
+                const general = file.notes.filter((n) => n.script === null).map((n) => n.message);
+                return (
+                    <span key={file.file.id} className="notice" role="status" data-testid="conversion-notice">
+                        {`${file.name} is a ${frontend} file. The preview runs its scripts with SillyTavern's rules.`}
+                        {flagged > 0 && ` ${flagged} ${flagged === 1 ? 'script is' : 'scripts are'} marked where ${frontend} differs.`}
+                        {general.map((m) => ` ${m}`).join('')}
+                        <button type="button" aria-label="Close" onClick={() => update({ dismissedNotices: [...session.dismissedNotices, conversionNoticeKey(file.name)] })}>
+                            ×
+                        </button>
+                    </span>
+                );
+            })}
             <span className="spacer" />
             <button type="button" onClick={onClear}>
                 Clear session

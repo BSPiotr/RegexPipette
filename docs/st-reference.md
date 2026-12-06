@@ -80,6 +80,7 @@ In `runRegexScript` (`engine.js:391-448`):
 Engine details that matter for regex scripts:
 
 - Pre-processors rewrite `{{time_UTC±n}}` and the legacy markers `<USER>`, `<BOT>`, `<CHAR>`, `<GROUP>`, `<CHARIFNOTGROUP>`, case-insensitive (`MacroEngine.js:273-294`).
+- `{{group}}` (alias `{{charIfNotGroup}}`) and `{{groupNotMuted}}` give the character's name in a solo chat, and `{{notChar}}` gives the user's name (`env-macros.js:30-50`, `MacroEnvBuilder.js:135-137`, `getGroupValue` at `:188-195`). Regex Pipette has no group chats, so it always uses the solo values.
 - Post-processors run on every evaluation, even with no macros (`MacroEngine.js:299-323`): `\{` and `\}` become `{` and `}`, `{{trim}}` is removed with the newlines around it, and the `{{else}}` marker is removed. With `substituteRegex` 1 or 2, an escaped brace in the find regex loses its backslash.
 - The post-process function (the escaper for mode 2) applies to registered macros only (`MacroEngine.js:220-237`). Unknown macros return `{{rawInner}}` with nested macros already resolved (`MacroEngine.js:216-218`).
 - `{{getvar}}` and `{{getglobalvar}}` return `''` for a missing variable and turn numeric strings into numbers (`public/scripts/variables.js:22-46`, `:83-103`), so `007` becomes `7`.

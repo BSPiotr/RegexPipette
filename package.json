@@ -1,6 +1,6 @@
 {
     "name": "regex-pipette",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "private": true,
     "description": "Preview and tune SillyTavern regex scripts in the browser.",
     "license": "AGPL-3.0-only",
@@ -23,7 +23,8 @@
         "format:check": "prettier --check .",
         "pipette": "node src/cli/pipette.ts",
         "render-cost": "node scripts/render-cost.ts",
-        "gpu-watch": "node scripts/gpu-watch.ts"
+        "gpu-watch": "node scripts/gpu-watch.ts",
+        "references": "node scripts/check-references.ts"
     },
     "dependencies": {
         "@adobe/css-tools": "4.4.4",

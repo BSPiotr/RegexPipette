@@ -177,3 +177,24 @@ describe('reviewChanges', () => {
         ]);
     });
 });
+
+describe('preset arrays with elements that are not scripts', () => {
+    const a = { scriptName: 'A', findRegex: '/a/g', replaceString: 'b' };
+    const c = { scriptName: 'C', findRegex: '/c/g', replaceString: 'd' };
+    const text = JSON.stringify({ prompts: [], extensions: { regex_scripts: [a, null, c] } }, null, 4);
+    // The app passes only the scripts, with their positions in the file.
+    const scripts = [
+        { script: a as unknown as RegexScript, original: a, index: 0 },
+        { script: c as unknown as RegexScript, original: c, index: 2 },
+    ];
+
+    it('keep them on an unedited export', () => {
+        expect(st.exportPreset(text, scripts)).toBe(text);
+    });
+
+    it('keep them in place when a script changes', () => {
+        const edited = [scripts[0]!, { ...scripts[1]!, script: { ...c, replaceString: 'e' } as unknown as RegexScript }];
+        const list = (parseJsonText(st.exportPreset(text, edited)) as { extensions: { regex_scripts: unknown[] } }).extensions.regex_scripts;
+        expect(list).toEqual([a, null, { ...c, replaceString: 'e' }]);
+    });
+});

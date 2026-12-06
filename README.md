@@ -4,6 +4,8 @@ Regex Pipette is a browser app for SillyTavern users who write or tune regex scr
 
 It matches SillyTavern 1.19.1 on the `staging` branch. Your files stay in your browser, and the app never changes the chat file you open.
 
+It also opens Lumiverse presets and regex files, and Tavo regex groups. The app converts their scripts to SillyTavern's fields, runs them with SillyTavern's rules, and marks each script that Lumiverse or Tavo runs differently.
+
 ![The main screen, with the rendered message beside the script list and the script editor](docs/images/main-screen.png)
 
 ## Features
@@ -32,6 +34,7 @@ It matches SillyTavern 1.19.1 on the `staging` branch. Your files stay in your b
 
 - A desktop browser. The tests run in Chromium, the engine behind Chrome and Edge.
 - Files from SillyTavern 1.19.1: presets, regex files, chats (`.jsonl`), and theme files.
+- Or files from Lumiverse 1.1.6 (Loom presets and regex exports) and Tavo (regex groups). Chats from either app need to be SillyTavern `.jsonl` files.
 - To run the app on your own computer: Node.js 22.18 or later, and Git.
 
 ## Open the app
@@ -122,6 +125,12 @@ To import a regex file:
 2. Click `Import` and choose the file.
 3. Pick where the scripts go: `Global Scripts`, `Preset Scripts`, or `Scoped Scripts`.
 
+### Lumiverse and Tavo files
+
+When you open a Lumiverse or Tavo file, a notice above the list names the app it came from. Scripts that work differently there get a warning that lists each difference, such as Lumiverse removing trim strings from the whole result. Tavo support follows Tavo's documentation, and no Tavo export has been checked against it yet.
+
+Exports of these scripts are SillyTavern regex files, which both apps import. `Full preset` works for SillyTavern presets only, so use `Suite` for a Lumiverse preset's scripts. When Lumiverse imports a SillyTavern script with no regex flags, it adds `gi`.
+
 ## Configuration and settings
 
 Settings are kept in the browser with your session. `Clear session` resets them and removes everything you opened or edited. The library stays.
@@ -190,7 +199,7 @@ The app times each rewrite in your browser, and SillyTavern runs scripts in the 
 
 ### A file won't open
 
-- The app reads presets, regex files, chats, and theme files from SillyTavern. Any other file shows `<name> is not a SillyTavern preset, regex file, chat, or theme.`
+- The app reads presets, regex files, chats, and theme files from SillyTavern, Lumiverse presets and regex files, and Tavo regex groups. Any other file shows `<name> is not a preset, regex file, chat, or theme that Regex Pipette reads.`
 - A chat must be the `.jsonl` file that SillyTavern exports. Each line has to be valid JSON, and the error names the first line that isn't.
 - A preset needs a `prompts` list, a `prompt_order` list, or an `extensions` object. Its scripts are in `extensions.regex_scripts`.
 
@@ -210,6 +219,11 @@ Regex Pipette is licensed under AGPL-3.0; see `LICENSE`. The license applies to 
   - themes from `public/scripts/power-user.js`, in `src/render/theme.ts`
   - the message markup from `public/index.html`, in `src/render/frame.ts`
   - chat CSS from `public/style.css`, `public/css/st-tailwind.css`, `public/css/toggle-dependent.css`, and `public/css/mobile-styles.css`, in `src/render/st-message.css`
+
+### Other frontends
+
+- Lumiverse: Lumiverse 1.1.6, `main` branch, commit `8fc5c4615acf3d22935f96b2f12b33a0b7c9aea8` (file formats and regex behavior, read from the source; no code copied, as its license doesn't allow it). `docs/lumiverse-reference.md` lists each finding.
+- Tavo: the Tavo documentation at docs.tavoai.dev (regex entry fields and macros). `docs/tavo-reference.md` lists each finding.
 
 ### Libraries
 

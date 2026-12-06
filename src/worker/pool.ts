@@ -35,6 +35,8 @@ interface PooledWorker {
     /** Receives messages for the request in flight. */
     listener: ((message: WorkerMessage) => void) | null;
     failed: ((error: unknown) => void) | null;
+    /** An error the worker raised with no request in flight, such as a failed load or a crash while idle. */
+    dead: Error | null;
 }
 
 export interface PoolRunOptions {
@@ -62,17 +64,28 @@ export class PipelineWorkerPool {
         const handle = this.createWorker();
         this.started++;
         let markReady!: () => void;
+        let markFailed!: (error: Error) => void;
         const pooled: PooledWorker = {
             handle,
-            ready: new Promise<void>((resolve) => (markReady = resolve)),
+            ready: new Promise<void>((resolve, reject) => {
+                markReady = resolve;
+                markFailed = reject;
+            }),
             listener: null,
             failed: null,
+            dead: null,
         };
+        // A spare that fails before anyone waits on it must not report an unhandled rejection.
+        pooled.ready.catch(() => {});
         handle.onMessage((message) => {
             if (message.type === 'ready') markReady();
             else pooled.listener?.(message);
         });
-        handle.onError((error) => pooled.failed?.(error));
+        handle.onError((error) => {
+            if (pooled.failed) return pooled.failed(error);
+            pooled.dead = error instanceof Error ? error : new Error(String(error));
+            markFailed(pooled.dead);
+        });
         return pooled;
     }
 
@@ -81,6 +94,15 @@ export class PipelineWorkerPool {
         this.active.handle.terminate();
         this.active = this.spare;
         this.spare = this.spawn();
+    }
+
+    /**
+     * The active worker, replaced once if it died while idle. When the replacement is dead too,
+     * its `ready` rejects, so the caller gets the error and doesn't wait forever.
+     */
+    private liveWorker(): PooledWorker {
+        if (this.active.dead) this.replaceActive();
+        return this.active;
     }
 
     /** Runs the pipeline. A run that is still going when a newer one starts rejects with RunCancelledError. */
@@ -107,7 +129,7 @@ export class PipelineWorkerPool {
         let resume = options.resume;
         try {
             for (;;) {
-                const worker = this.active;
+                const worker = this.liveWorker();
                 await worker.ready;
                 if (cancelled) throw new RunCancelledError();
                 const results = [...(resume?.results ?? [])];
@@ -174,6 +196,8 @@ export class PipelineWorkerPool {
                     worker.handle.post(request);
                 });
 
+                // A newer run can cancel this one after `done` arrived but before this line runs.
+                if (cancelled) throw new RunCancelledError();
                 if (outcome.kind === 'done') {
                     return {
                         ...outcome.summary,
@@ -208,10 +232,10 @@ export class PipelineWorkerPool {
         };
         this.current = token;
         try {
-            const worker = this.active;
+            const worker = this.liveWorker();
             await worker.ready;
             if (cancelled) throw new RunCancelledError();
-            return await new Promise<TaskValues[K]>((resolve, reject) => {
+            const value = await new Promise<TaskValues[K]>((resolve, reject) => {
                 const finish = () => {
                     clearTimeout(timer);
                     worker.listener = null;
@@ -244,6 +268,8 @@ export class PipelineWorkerPool {
                 };
                 worker.handle.post({ type: 'task', task });
             });
+            if (cancelled) throw new RunCancelledError();
+            return value;
         } finally {
             if (this.current === token) this.current = null;
         }
