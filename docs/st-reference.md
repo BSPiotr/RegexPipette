@@ -283,6 +283,8 @@ What a gate saves depends on the animation. Measured in Chrome on Windows with `
 - An animation Chrome runs on the main thread, such as Sola's `solaMonSweep` (a `transform` on an SVG element), makes Chrome repaint and draw at the full refresh rate even when it's scrolled out of view. Three of them in older messages cost as much GPU as every animation in the chat.
 - Costs don't add up. One such animation is enough to keep Chrome drawing every frame, so the load falls to zero only when the last one stops. That is why pausing a single animation can look like the whole cause in one session and change nothing in the next.
 
+Making the animations finite worked where gates fell short. The user reported on 2026-12-05, from testing in SillyTavern outside this repository, that turning Sola's endless animations into finite ones fixed most of the problems they had seen. Pyrxpia's WIP03 test pack carries that change as finite Monitor animations. A finite animation stops by itself, so it stops costing GPU even in older messages that no gate reaches. The details of that testing aren't recorded here; add them, with numbers, the next time it is measured with `npm run gpu-watch`.
+
 ## Other findings
 
 - Regex import (`index.js:1501-1562`) accepts one script or an array, requires `scriptName`, and assigns a new `id`. Export writes `JSON.stringify(script, null, 4)` for one script and the same for an array (`index.js:704`, `:1909`).
