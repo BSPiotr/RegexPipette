@@ -4,6 +4,10 @@ Each release lists what changed for people who use the app. The project follows 
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.1.1
+
 ### Other frontends
 
 - Open Lumiverse 1.1.6 files: Loom presets, regex exports, and single scripts. The app converts their scripts to SillyTavern's fields and runs them with SillyTavern's rules.
@@ -11,6 +15,22 @@ Each release lists what changed for people who use the app. The project follows 
 - A notice above the script list names the app a file came from. Scripts that run differently there get a warning that lists each difference.
 - Exports of Lumiverse and Tavo scripts are SillyTavern regex files. `Full preset` stays limited to SillyTavern presets, and its tooltip says to use `Suite`.
 - `npm run pipette` reads the same files, and prints the differences to the error output.
+
+### Fixes
+
+- A script with no `trimStrings` field no longer freezes the editor when you open it.
+- Opening a file keeps your earlier edits counted as not exported, so the prompt before closing the tab still warns about them.
+- `Export first` exports every source with changes, one review at a time, before it opens the next file.
+- `Paste text` resets the chosen swipe, and `Delete` does nothing after undo removed the open script.
+- A session that the browser can't save, for example when its storage is full, shows an error.
+- The preview no longer waits forever when its background worker fails to start or stops while idle.
+- `Pipette` ranks CSS rules with attribute selectors, such as `[data-x]`, by their full specificity.
+- Chat files that start with a byte order mark open, and keep it on export.
+- `Full preset` keeps entries in `regex_scripts` that aren't scripts, such as a stray `null`.
+- Knobs work on custom properties that start with `_` or a digit, such as `--_accent`.
+- The unreachable selector warning skips SillyTavern class names, such as `.avatar`, that the script puts on its own elements.
+- `{{group}}`, `{{charIfNotGroup}}`, `{{groupNotMuted}}`, and `{{notChar}}` resolve as SillyTavern resolves them in a one-character chat.
+- `npm run pipette` rejects an empty number and a `--timeout` below 1.
 
 ## 0.1.0
 

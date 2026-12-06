@@ -1,6 +1,6 @@
 {
     "name": "regex-pipette",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "private": true,
     "description": "Preview and tune SillyTavern regex scripts in the browser.",
     "license": "AGPL-3.0-only",
