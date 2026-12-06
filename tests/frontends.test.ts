@@ -201,3 +201,11 @@ describe('Tavo adapter', () => {
         expect(loaded.scripts[0]!.markdownOnly).toBe(true);
     });
 });
+
+describe('solo chat name macros', () => {
+    it('resolve as SillyTavern does with no group selected', () => {
+        const script = { scriptName: 'n', findRegex: '/x/', replaceString: '{{group}}|{{charIfNotGroup}}|{{groupNotMuted}}|{{notChar}}|<GROUP>', trimStrings: [], placement: [2], disabled: false, markdownOnly: true, promptOnly: false, runOnEdit: false, substituteRegex: 0, minDepth: null, maxDepth: null };
+        const result = runPipeline([script], 'x', { user: 'Uma', char: 'Cal' }, { target: 'display', placement: 2 });
+        expect(result.output).toBe('Cal|Cal|Cal|Uma|Cal');
+    });
+});

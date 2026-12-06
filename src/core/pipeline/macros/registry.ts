@@ -293,6 +293,12 @@ define('random', {
 // env-macros.js:16 and :23
 define('user', { handler: ({ env }) => env.names.user });
 define('char', { handler: ({ env }) => env.names.char });
+// env-macros.js:30-50, with the values MacroEnvBuilder.js:135-137 and getGroupValue (:188-195)
+// give in a solo chat: the group is the character, and everyone but the character is the user.
+// Regex Pipette has no group chats.
+define('group', { aliases: ['charIfNotGroup'], handler: ({ env }) => env.names.char });
+define('groupNotMuted', { handler: ({ env }) => env.names.char });
+define('notChar', { handler: ({ env }) => env.names.user });
 // variable-macros.js:11-417. The local and global sets are the same apart from the store
 // and the names, so they are defined in one loop. Writes go to the run's own copy.
 for (const [scope, infix] of [

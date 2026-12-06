@@ -165,3 +165,13 @@ describe('adapter', () => {
         expect(() => st.sillyTavernAdapter.load('[]')).toThrow();
     });
 });
+
+describe('chat files with a byte order mark', () => {
+    it('load and come back byte for byte', () => {
+        const bom = String.fromCharCode(0xfeff);
+        const text = bom + readPublic('demo-chat.jsonl');
+        const chat = st.parseChat(text);
+        expect(chat.messages.length).toBeGreaterThan(0);
+        expect(st.serializeChat(chat)).toBe(text);
+    });
+});

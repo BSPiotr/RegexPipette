@@ -13,7 +13,7 @@ import type { RegexScript } from '../../model.ts';
 import { findArraySpan } from '../json-spans.ts';
 import { detectJsonStyle, parseJsonText, SILLYTAVERN_JSON_STYLE, stringifyJson, type JsonStyle } from '../json-text.ts';
 import { parsePreset, serializePreset } from './preset.ts';
-import { applyScriptEdits } from './regex-file.ts';
+import { applyScriptEdits, isRegexScriptObject } from './regex-file.ts';
 
 /** A script to write, with the object it came from in the loaded file, if any. */
 export interface ExportScript {
@@ -55,7 +55,8 @@ export function spliceScriptArray(text: string, path: readonly string[], items: 
     const style = detectJsonStyle(text);
     let unchanged = items.length === originals.length;
     const parts = items.map((item, k) => {
-        const at = item.original && typeof item.index === 'number' && item.index < originals.length ? item.index : -1;
+        // `original` can be null for an array element that isn't a script, such as a stray `null`.
+        const at = item.original !== undefined && typeof item.index === 'number' && item.index < originals.length ? item.index : -1;
         const object = exportObject(item);
         if (at !== -1 && sameJson(object, originals[at])) {
             if (at !== k) unchanged = false;
@@ -77,11 +78,33 @@ export function spliceScriptArray(text: string, path: readonly string[], items: 
 }
 
 /**
+ * `items` with the preset's array elements that aren't scripts, such as a stray `null`, put
+ * back. The app lists only scripts, so these never reach the export otherwise. Each one goes
+ * after the script that came before it in the file, or first when none did.
+ */
+function withNonScripts(presetText: string, items: readonly ExportScript[]): readonly ExportScript[] {
+    const list = (parsePreset(presetText).raw.extensions as Record<string, unknown> | undefined)?.regex_scripts;
+    if (!Array.isArray(list)) return items;
+    const extras = list.flatMap((value, index) => (isRegexScriptObject(value) ? [] : [{ value, index }]));
+    if (extras.length === 0) return items;
+    const out = [...items];
+    // Insert from the last extra back, so earlier positions stay valid.
+    for (const { value, index } of extras.reverse()) {
+        let after = -1;
+        out.forEach((item, k) => {
+            if (typeof item.index === 'number' && item.index < index && (after === -1 || item.index > (out[after]!.index as number))) after = k;
+        });
+        out.splice(after + 1, 0, { script: value as RegexScript, original: value as Record<string, unknown>, index });
+    }
+    return out;
+}
+
+/**
  * The loaded preset with `extensions.regex_scripts` replaced by `items` and every other byte
  * kept. A preset without that array is written whole, with its key order kept.
  */
 export function exportPreset(presetText: string, items: readonly ExportScript[]): string {
-    const spliced = spliceScriptArray(presetText, ['extensions', 'regex_scripts'], items);
+    const spliced = spliceScriptArray(presetText, ['extensions', 'regex_scripts'], withNonScripts(presetText, items));
     if (spliced !== null) return spliced;
     const preset = parsePreset(presetText);
     return serializePreset(

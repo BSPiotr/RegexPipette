@@ -112,7 +112,8 @@ function declarationsIn(text: string, from: number, to: number, base: number): C
                 [vs, ve] = trimRange(text, vs, ve - bang[0].length);
             }
             const property = text.slice(ps, pe);
-            if (/^-?-?[a-zA-Z][\w-]*$/.test(property)) {
+            // Custom properties can start with `_`, a digit, or any non-ASCII letter after `--`.
+            if (/^-?[a-zA-Z][\w-]*$/.test(property) || /^--[^\s:;]+$/.test(property)) {
                 out.push({ property: property.toLowerCase().startsWith('--') ? property : property.toLowerCase(), value: text.slice(vs, ve), start: base + vs, end: base + ve, propertyStart: base + ps, important });
             }
         }
