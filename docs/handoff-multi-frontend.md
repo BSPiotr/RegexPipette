@@ -32,7 +32,7 @@ The goal changes from "a SillyTavern tool that converts other formats" to "a reg
 
 ### 2.1 Primary frontend
 
-A selection screen on first open sets the primary frontend: SillyTavern, Lumiverse, or Tavo. The session remembers it, and a control in the top bar changes it. The primary frontend decides:
+A selection screen sets the primary frontend: SillyTavern, Lumiverse, or Tavo. SillyTavern is the default. The user can pick another there and make it the new default, and a setting changes the default later (see "Decisions"). The primary frontend decides:
 
 - which rules the pipeline runs (2.2)
 - the labels in the editor, such as Lumiverse's `target` in place of SillyTavern's two flags
@@ -103,4 +103,6 @@ The user answered these on 2026-12-05:
 3. Each frontend's preview aims for the same fidelity as SillyTavern's: its own regex rules and its own rendering. The user can run Lumiverse and Tavo after the PR lands, to make captures and test against them. How to render Tavo without its source is still open; discuss it with the user before building it.
 4. `npm run dev` is the local option for 0.2.0. An offline single-file build can come in a later release.
 
-Still open: the layout for 2.5 (tabs, a switch, or side by side).
+5. The PR author will include real Tavo exports. Use them to answer `docs/tavo-reference.md` section 4 and to make the Tavo fixtures.
+6. SillyTavern is the default primary frontend, so current users see no change. The selection screen lets the user pick another and make it the new default, and a setting changes the default later.
+7. The layout for 2.5 waits: get the per-frontend runs working first, with the simplest layout that shows them, then discuss the final layout with the user.
