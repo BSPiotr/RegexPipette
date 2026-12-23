@@ -10,6 +10,12 @@ Each release lists what changed for people who use the app. The project follows 
 - The app opens files named in its own address with `preset`, `regex`, and `chat`, such as `?preset=<link>`. It removes them from the address after the files open, so a reload keeps your edits.
 - When a link fails, an error names the file and the cause, and the other links still open.
 
+### Command line
+
+- `npm run shot` saves a picture of one message as the preview shows it, at either width.
+- `npm run pipette` takes `--user` and `--char` for the names in a `--text` file, so scripts that match `{{char}}` can match.
+- `npm run pipette` prints its results as JSON with `--json`, and exits with code 1 on a script error or timeout with `--strict`.
+
 ## 0.1.1
 
 ### Other frontends

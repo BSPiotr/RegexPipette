@@ -1,79 +1,53 @@
 // Command-line runner: npm run pipette -- --preset <file> --chat <file> [options]
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import {
-    FRONTENDS,
-    loadFormat,
-    Placement,
-    st,
-    type PipelineContext,
-    type RegexScript,
-    type Target,
-    type Variables,
-} from '../core/index.ts';
+import { Placement, st, type PipelineContext, type ScriptResult, type Target } from '../core/index.ts';
 import { createNodeWorker } from '../worker/node.ts';
 import { DEFAULT_TIME_LIMIT_MS, runPipelineSupervised } from '../worker/supervisor.ts';
+import { errorText, fail, INPUT_HELP, INPUT_OPTIONS, loadInput, parseNumber } from './input.ts';
 
 const HELP = `Usage: npm run pipette -- [options]
 
-  --preset <file>      preset to load: SillyTavern, or a Lumiverse Loom preset
-  --regex <file>       regex file or array, added after the preset's scripts:
-                       SillyTavern, Lumiverse, or Tavo
-  --chat <file>        chat file
-  --message <n>        message index in the chat, default the last message
-  --text <file>        plain text input, used in place of a chat
+${INPUT_HELP}
   --target <name>      display, prompt, or saved (default display)
-  --depth <n>          override the message depth
   --out <file>         write the final output here
-  --global <name=value>  set a global variable; repeat for more
   --unsaved            treat the input as unsaved, so permanent scripts run first
   --seed <value>       seed for {{random}} (default 0)
   --timeout <ms>       time limit for each script (default ${DEFAULT_TIME_LIMIT_MS})
+  --json               print one JSON object in place of the table. With npm, use
+                       npm run -s pipette, since npm prints its own lines first
+  --strict             exit with code 1 when a script errors or times out
   --help               show this help
 `;
-
-function fail(message: string): never {
-    process.stderr.write(`Error: ${message}\n`);
-    process.exit(1);
-}
-
-function readText(file: string): string {
-    try {
-        return readFileSync(file, 'utf8');
-    } catch (error) {
-        fail(`Can't read ${file}: ${error instanceof Error ? error.message : String(error)}`);
-    }
-}
-
-function parseNumber(value: string | undefined, flag: string, min = -Infinity): number | undefined {
-    if (value === undefined) return undefined;
-    const n = Number(value);
-    // Number('') is 0, so an empty value needs its own check.
-    if (value.trim() === '' || !Number.isInteger(n)) fail(`${flag} needs a whole number, got "${value}".`);
-    if (n < min) fail(`${flag} needs a number of at least ${min}, got ${n}.`);
-    return n;
-}
 
 function pad(value: string, width: number): string {
     return value.length >= width ? value.slice(0, width - 1) + '…' : value.padEnd(width);
 }
 
+function jsonResult(r: ScriptResult) {
+    return {
+        index: r.index,
+        name: r.scriptName,
+        status: r.status,
+        skipReason: r.skipReason ?? null,
+        matchCount: r.matchCount,
+        durationMs: Number(r.durationMs.toFixed(3)),
+        error: r.error ?? null,
+    };
+}
+
 async function main(): Promise<void> {
     const { values } = parseArgs({
         options: {
-            preset: { type: 'string' },
-            regex: { type: 'string' },
-            chat: { type: 'string' },
-            message: { type: 'string' },
-            text: { type: 'string' },
+            ...INPUT_OPTIONS,
             target: { type: 'string', default: 'display' },
-            depth: { type: 'string' },
             out: { type: 'string' },
-            global: { type: 'string', multiple: true },
             unsaved: { type: 'boolean', default: false },
             seed: { type: 'string', default: '0' },
             timeout: { type: 'string' },
+            json: { type: 'boolean', default: false },
+            strict: { type: 'boolean', default: false },
             help: { type: 'boolean', default: false },
         },
         strict: true,
@@ -86,34 +60,8 @@ async function main(): Promise<void> {
 
     const target = values.target as Target;
     if (!['display', 'prompt', 'saved'].includes(target)) fail('--target must be display, prompt, or saved.');
-    if (!values.preset && !values.regex) fail('Give --preset, --regex, or both.');
-    if (!values.chat && !values.text) fail('Give --chat or --text.');
-    if (values.chat && values.text) fail('Give --chat or --text, not both.');
-
-    const scripts: RegexScript[] = [];
-    for (const file of [values.preset, values.regex]) {
-        if (!file) continue;
-        let loaded;
-        try {
-            loaded = loadFormat(readText(file), file);
-        } catch (error) {
-            fail(`${file}: ${error instanceof Error ? error.message : String(error)}`);
-        }
-        if (loaded.kind === 'chat') fail(`${file} is a chat. Give it with --chat.`);
-        scripts.push(...loaded.scripts);
-        // Notes for converted files go to stderr, so --out and stdout stay clean.
-        for (const note of loaded.notes) {
-            const where = note.script === null ? '' : ` ${loaded.scripts[note.script]?.scriptName ?? ''}:`;
-            process.stderr.write(`${FRONTENDS[loaded.frontend].name}${where} ${note.message}\n`);
-        }
-    }
-
-    const globalVariables: Variables = {};
-    for (const pair of values.global ?? []) {
-        const at = pair.indexOf('=');
-        if (at < 1) fail(`--global needs name=value, got "${pair}".`);
-        globalVariables[pair.slice(0, at)] = pair.slice(at + 1);
-    }
+    const loaded = loadInput(values);
+    const { scripts, source, globalVariables } = loaded;
 
     let input: string;
     let placement: number = Placement.AI_OUTPUT;
@@ -123,12 +71,9 @@ async function main(): Promise<void> {
     let context: PipelineContext;
     let label: string;
 
-    if (values.chat) {
-        const chat = st.parseChat(readText(values.chat));
-        if (chat.messages.length === 0) fail('The chat has no messages.');
-        const index = parseNumber(values.message, '--message') ?? chat.messages.length - 1;
-        const message = chat.messages[index];
-        if (!message) fail(`--message must be between 0 and ${chat.messages.length - 1}.`);
+    if (source.kind === 'chat') {
+        const { chat, index } = source;
+        const message = chat.messages[index]!;
         // Display shows extra.display_text when it is set (script.js:2532).
         input = target === 'display' ? message.displayText || message.text : message.text;
         isFirstMessage = message.index === 0 && !message.isUser && !message.isSystem;
@@ -144,14 +89,12 @@ async function main(): Promise<void> {
         };
         label = `message ${index} (${message.name}, depth ${message.depth ?? 'none'})`;
     } else {
-        input = readText(values.text!);
+        input = source.file.text;
         inputIsSaved = false;
-        context = { user: 'User', char: 'Character', globalVariables };
-        label = values.text!;
+        context = { user: source.user, char: source.char, globalVariables };
+        label = source.file.path;
     }
-
-    const depthOverride = parseNumber(values.depth, '--depth');
-    if (depthOverride !== undefined) depth = depthOverride;
+    if (loaded.depth !== null) depth = loaded.depth;
 
     const result = await runPipelineSupervised(
         createNodeWorker,
@@ -161,6 +104,32 @@ async function main(): Promise<void> {
         { target, placement, depth, inputIsSaved, isFirstMessage, seed: values.seed },
         { timeLimitMs: parseNumber(values.timeout, '--timeout', 1) ?? DEFAULT_TIME_LIMIT_MS },
     );
+
+    if (values.out) writeFileSync(values.out, result.output, 'utf8');
+    if (values.strict && result.results.some((r) => r.status === 'error' || r.status === 'timed out')) process.exitCode = 1;
+
+    if (values.json) {
+        const report = {
+            input: {
+                source: source.kind,
+                file: source.file.path,
+                message: source.kind === 'chat' ? source.index : null,
+                user: context.user,
+                char: context.char,
+                length: input.length,
+                saved: inputIsSaved,
+            },
+            target,
+            placement,
+            depth,
+            scripts: result.results.map(jsonResult),
+            unknownMacros: result.unknownMacros,
+            unsetVariables: { chat: result.unsetLocalVariables, global: result.unsetGlobalVariables },
+            outputLength: result.output.length,
+        };
+        process.stdout.write(JSON.stringify(report, null, 2) + '\n');
+        return;
+    }
 
     const lines: string[] = [];
     lines.push(`Input: ${label}, ${input.length} characters`);
@@ -189,8 +158,6 @@ async function main(): Promise<void> {
         lines.push(`Unset global variables: ${result.unsetGlobalVariables.join(', ')}`);
     lines.push(`Output: ${result.output.length} characters${values.out ? `, written to ${values.out}` : ''}`);
     process.stdout.write(lines.join('\n') + '\n');
-
-    if (values.out) writeFileSync(values.out, result.output, 'utf8');
 }
 
-main().catch((error: unknown) => fail(error instanceof Error ? error.message : String(error)));
+main().catch((error: unknown) => fail(errorText(error)));

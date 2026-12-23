@@ -22,6 +22,7 @@
         "format": "prettier --write .",
         "format:check": "prettier --check .",
         "pipette": "node src/cli/pipette.ts",
+        "shot": "node src/cli/shot.ts",
         "render-cost": "node scripts/render-cost.ts",
         "gpu-watch": "node scripts/gpu-watch.ts",
         "references": "node scripts/check-references.ts"

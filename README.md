@@ -173,7 +173,33 @@ The `Prompt` target counts depth this way with `Next reply`, which is on by defa
 
 Pick `As in chat` when the chat already ends with your message and you generate without typing a new one. When SillyTavern continues a reply, the message it continues is depth -1. Type `-1` in the `Depth` field to see that case.
 
-The command line runs the same pipeline: `npm run pipette -- --preset <file> --chat <file>`. Add `--help` for the options.
+## Use the command line
+
+Two commands work on your own copy of the project, after `npm ci`. Add `--help` to either one for all its options.
+
+### Script results
+
+`npm run pipette` runs the same pipeline as the app and prints each script's result:
+
+`npm run pipette -- --preset <file> --chat <file>`
+
+- `--text <file>` runs a plain text file in place of a chat. `--user <name>` and `--char <name>` set the names for it.
+- `--json` prints the results as one JSON object. Run it as `npm run -s pipette`, since npm prints its own lines first without `-s`.
+- `--strict` exits with code 1 when a script errors or times out.
+
+### A picture of a message
+
+`npm run shot` saves a PNG of one message, as the preview shows it in `Display`:
+
+`npm run shot -- --preset <file> --text <file> --out <file.png>`
+
+It takes the same files, names, depth, and global variables as `npm run pipette`. It needs Playwright's Chromium, which `npx playwright install chromium` installs.
+
+| Option | What it does |
+|---|---|
+| `--width desktop` or `--width narrow` | The preview's width. The default is `desktop`. |
+| `--open all` or `--open none` | Opens or closes every `<details>` before the picture. Without it, they stay as the scripts wrote them. |
+| `--html <file>` | Also writes the message's HTML, before `--open` changes it. |
 
 ## Troubleshooting
 

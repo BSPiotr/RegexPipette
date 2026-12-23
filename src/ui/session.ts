@@ -1,12 +1,12 @@
 // Keeps the session in IndexedDB, so a page reload restores loaded files and settings.
 
-const DB_NAME = 'regex-pipette';
-const STORE = 'session';
-const KEY = 'current';
+/** `npm run shot` writes a session here before the app starts. */
+export const SESSION_DB = { name: 'regex-pipette', version: 1, store: 'session', key: 'current' } as const;
+const { name: DB_NAME, version: DB_VERSION, store: STORE, key: KEY } = SESSION_DB;
 
 function open(): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
-        const request = indexedDB.open(DB_NAME, 1);
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
         request.onupgradeneeded = () => request.result.createObjectStore(STORE);
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
