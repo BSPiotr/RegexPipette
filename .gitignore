@@ -7,3 +7,6 @@ dist/
 test-results/
 playwright-report/
 .claude/
+
+# Writing guide shared from another project
+WRITING_STYLE.md
