@@ -2,7 +2,7 @@
 
 Each release lists what changed for people who use the app. The project follows SillyTavern 1.20.1 on the `staging` branch.
 
-## Unreleased
+## 0.1.2
 
 ### SillyTavern 1.20.1
 
