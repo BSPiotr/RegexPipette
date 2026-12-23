@@ -48,12 +48,13 @@ import {
     type LeftTab,
     type Session,
 } from './model.ts';
+import { addressWithoutLinks, fetchLinkedFile, linkName, linksFromAddress, type LinkedFile } from './links.ts';
 import { ExportMenu, ReviewDialog, UnsavedDialog, type ExportOption } from './ExportDialogs.tsx';
 import { canExport, downloadText, planExport, type ExportScope } from './export.ts';
 import { findGroups } from './groups.ts';
 import { chooseAll, entriesForChoice, groupsOf, insertAfterRow, insertAt, librarySource, makeLibraryEntry, suiteEntriesFor, type Choice } from './library.ts';
 import { ChooseDialog, LIBRARY_COLUMN, LibraryOffer, LibraryPanel, type LibraryPreview } from './LibraryPanel.tsx';
-import { MessagesPanel, PasteDialog, SourceDialog, TopBar, VariablesPanel, type VariableWriteRow } from './panels.tsx';
+import { LinkDialog, MessagesPanel, PasteDialog, SourceDialog, TopBar, VariablesPanel, type VariableWriteRow } from './panels.tsx';
 import { PipelineList, type DropTarget, type MoveNotice } from './PipelineList.tsx';
 import { PreviewPane } from './PreviewPane.tsx';
 import { ScriptEditor, type AsyncValue } from './ScriptEditor.tsx';
@@ -238,6 +239,16 @@ export function App() {
     const [history, setHistory] = useState<History>(() => createHistory([]));
     const [restored, setRestored] = useState(false);
     const [pasting, setPasting] = useState(false);
+    const [linking, setLinking] = useState(false);
+    /** Names of the linked files still downloading. */
+    const [linksLoading, setLinksLoading] = useState<string[]>([]);
+    /** Downloaded files waiting to open, one per render. */
+    const [linkQueue, setLinkQueue] = useState<LinkedFile[]>([]);
+    /** Kept apart from `error`, which the next finished run clears. */
+    const [linkErrors, setLinkErrors] = useState<string[]>([]);
+    /** The app's address still has its link parameters. */
+    const [addressLinks, setAddressLinks] = useState(false);
+    const addressRead = useRef(false);
     const [pendingRegex, setPendingRegex] = useState<{ fileName: string; text: string } | null>(null);
     const [error, setError] = useState('');
     const [run, setRun] = useState<RunState | null>(null);
@@ -320,7 +331,10 @@ export function App() {
 
     // Restore the session, then save every change.
     useEffect(() => {
+        // StrictMode runs this twice. Only the last restore counts, so none lands after a linked file opened.
+        let cancelled = false;
         void loadSession<unknown>().then((saved) => {
+            if (cancelled) return;
             const value = restoreSession(saved);
             if (value) {
                 setSession(value);
@@ -329,6 +343,9 @@ export function App() {
             }
             setRestored(true);
         });
+        return () => {
+            cancelled = true;
+        };
     }, []);
     useEffect(() => {
         if (!restored) return;
@@ -1333,38 +1350,93 @@ export function App() {
         else setConfirm({ action, proceed });
     };
 
+    /** Opens a file's text, from this computer or from a link. Throws when the app can't read it. */
+    const openText = (fileName: string, text: string) => {
+        const dropped = detectFile(fileName, text);
+        switch (dropped.kind) {
+            case 'theme':
+                update({ theme: dropped.theme });
+                break;
+            case 'chat':
+                update({
+                    ...keepOtherSources(session, 'chat'),
+                    chatFile: { fileName: dropped.fileName, text: dropped.text },
+                    source: 'chat',
+                    messageIndex: null,
+                    swipes: {},
+                    inputIsSaved: true,
+                    depthOverride: null,
+                    chatVariables: null,
+                    userName: null,
+                    charName: null,
+                });
+                break;
+            case 'preset':
+                guard('Open', () => addScriptsFile(dropped.fileName, dropped.text, 'preset'));
+                break;
+            default:
+                guard('Open', () => setPendingRegex({ fileName: dropped.fileName, text: dropped.text }));
+        }
+        setError('');
+    };
+
     async function open(file: File) {
         try {
-            const dropped = detectFile(file.name, await file.text());
-            switch (dropped.kind) {
-                case 'theme':
-                    update({ theme: dropped.theme });
-                    break;
-                case 'chat':
-                    update({
-                        ...keepOtherSources(session, 'chat'),
-                        chatFile: { fileName: dropped.fileName, text: dropped.text },
-                        source: 'chat',
-                        messageIndex: null,
-                        swipes: {},
-                        inputIsSaved: true,
-                        depthOverride: null,
-                        chatVariables: null,
-                        userName: null,
-                        charName: null,
-                    });
-                    break;
-                case 'preset':
-                    guard('Open', () => addScriptsFile(dropped.fileName, dropped.text, 'preset'));
-                    break;
-                default:
-                    guard('Open', () => setPendingRegex({ fileName: dropped.fileName, text: dropped.text }));
-            }
-            setError('');
+            openText(file.name, await file.text());
         } catch (e) {
             setError(errorText(e));
         }
     }
+
+    // ---- Opening links ----
+    /** Downloads the links together, and queues the files in the order given. */
+    const openLinks = useCallback(async (links: string[]) => {
+        setLinkErrors([]);
+        setLinksLoading((names) => [...names, ...links.map(linkName)]);
+        const downloads = links.map((link) =>
+            fetchLinkedFile(link, { appHostname: window.location.hostname }).then(
+                (file) => ({ link, file, error: '' }),
+                (e: unknown) => ({ link, file: null, error: errorText(e) }),
+            ),
+        );
+        for (const download of downloads) {
+            const { link, file, error: reason } = await download;
+            if (file) setLinkQueue((queue) => [...queue, file]);
+            else setLinkErrors((errors) => [...errors, `${linkName(link)} didn't open. ${reason}`]);
+            setLinksLoading((names) => names.filter((_, i) => i !== names.indexOf(linkName(link))));
+        }
+    }, []);
+
+    // Links in the app's address open once the saved session is back.
+    useEffect(() => {
+        if (!restored || addressRead.current) return;
+        addressRead.current = true;
+        const links = linksFromAddress(window.location.search);
+        if (links.length === 0) return;
+        setAddressLinks(true);
+        void openLinks(links);
+    }, [restored, openLinks]);
+
+    // One queued file opens per render, since opening reads the suite from its render. The next
+    // file waits while a dialog asks about the last one.
+    useEffect(() => {
+        if (confirm || pendingRegex || exportScope) return;
+        const next = linkQueue[0];
+        if (next) {
+            setLinkQueue((queue) => queue.slice(1));
+            try {
+                openText(next.fileName, next.text);
+            } catch (e) {
+                setLinkErrors((errors) => [...errors, errorText(e)]);
+            }
+        } else if (addressLinks && linksLoading.length === 0) {
+            // A reload would open the original files again over the edits.
+            window.history.replaceState(window.history.state, '', addressWithoutLinks(window.location.href));
+            setAddressLinks(false);
+        }
+        // openText comes from the same render as the values below.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [confirm, pendingRegex, exportScope, linkQueue, addressLinks, linksLoading.length]);
 
     // Dropping a file on the window opens it.
     useEffect(() => {
@@ -1616,6 +1688,8 @@ export function App() {
                 update={update}
                 onOpen={(file) => void open(file)}
                 onPaste={() => setPasting(true)}
+                onLink={() => setLinking(true)}
+                linksLoading={linksLoading}
                 onClear={() => guard('Clear', clearAll)}
             />
             {notice && (
@@ -1684,6 +1758,18 @@ export function App() {
                     {error || loadError}
                 </p>
             )}
+            {linkErrors.length > 0 && (
+                <div className="error-banner link-errors" role="alert" data-testid="link-errors">
+                    <div>
+                        {linkErrors.map((text, i) => (
+                            <p key={i}>{text}</p>
+                        ))}
+                    </div>
+                    <button type="button" aria-label="Close" onClick={() => setLinkErrors([])}>
+                        ×
+                    </button>
+                </div>
+            )}
             {pendingRegex && (
                 <SourceDialog
                     fileName={pendingRegex.fileName}
@@ -1695,6 +1781,15 @@ export function App() {
                             setError(errorText(e));
                         }
                         setPendingRegex(null);
+                    }}
+                />
+            )}
+            {linking && (
+                <LinkDialog
+                    onCancel={() => setLinking(false)}
+                    onOpen={(link) => {
+                        setLinking(false);
+                        void openLinks([link]);
                     }}
                 />
             )}

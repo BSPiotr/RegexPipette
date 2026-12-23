@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { formatColor, FRONTENDS, parseColor, type ChatMessage, type RunWrite, type ScannedVariable } from '../core/index.ts';
 import { ColorPicker } from './Knobs.tsx';
+import { resolveLink } from './links.ts';
 import { effectiveDepth, isEdited, newSeed, variableText, type LoadedScripts, type PasteRole, type Session } from './model.ts';
 import { SOURCE_LABELS, SOURCES, type Source } from './suite.ts';
 
@@ -40,6 +41,8 @@ export function TopBar({
     update,
     onOpen,
     onPaste,
+    onLink,
+    linksLoading,
     onClear,
 }: {
     scripts: LoadedScripts | null;
@@ -47,6 +50,9 @@ export function TopBar({
     update: Update;
     onOpen: (file: File) => void;
     onPaste: () => void;
+    onLink: () => void;
+    /** Names of the linked files still downloading. */
+    linksLoading: string[];
     onClear: () => void;
 }) {
     const preset = scripts?.files.find((f) => f.kind === 'preset' && f.frontend === 'sillytavern');
@@ -63,6 +69,14 @@ export function TopBar({
             <button type="button" onClick={onPaste}>
                 Paste text
             </button>
+            <button type="button" onClick={onLink}>
+                Open link
+            </button>
+            {linksLoading.length > 0 && (
+                <span className="loaded" role="status" data-testid="links-loading">
+                    Downloading {linksLoading.join(', ')}…
+                </span>
+            )}
             {scripts && (
                 <span className="loaded" data-testid="loaded-scripts">
                     {scripts.name} · {count} {count === 1 ? 'script' : 'scripts'}
@@ -129,6 +143,56 @@ export function PasteDialog({ onDone, onCancel }: { onDone: (pasted: NonNullable
                 </button>
             </div>
         </div>
+    );
+}
+
+export function LinkDialog({ onOpen, onCancel }: { onOpen: (link: string) => void; onCancel: () => void }) {
+    const [link, setLink] = useState('');
+    const [error, setError] = useState('');
+    return (
+        <form
+            className="paste-dialog"
+            role="dialog"
+            aria-label="Open link"
+            onSubmit={(e) => {
+                e.preventDefault();
+                try {
+                    resolveLink(link, window.location.hostname);
+                } catch (problem) {
+                    setError(problem instanceof Error ? problem.message : String(problem));
+                    return;
+                }
+                onOpen(link);
+            }}
+        >
+            <div className="row">
+                <input
+                    className="link-field"
+                    aria-label="Link"
+                    inputMode="url"
+                    placeholder="https://github.com/…/preset.json"
+                    value={link}
+                    onChange={(e) => {
+                        setLink(e.target.value);
+                        setError('');
+                    }}
+                    autoFocus
+                />
+                <button type="button" onClick={onCancel}>
+                    Cancel
+                </button>
+                <button type="submit" disabled={!link.trim()}>
+                    Open
+                </button>
+            </div>
+            {error ? (
+                <p className="link-error" role="alert">
+                    {error}
+                </p>
+            ) : (
+                <p className="hint">Opens a public preset, regex file, chat, or theme. Your browser downloads it from the link's server.</p>
+            )}
+        </form>
     );
 }
 

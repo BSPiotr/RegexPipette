@@ -98,6 +98,27 @@ button:disabled {
     color: var(--error);
 }
 
+.link-errors {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    gap: 12px;
+}
+
+.link-errors p,
+.link-error {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.link-error {
+    color: var(--error);
+}
+
+.paste-dialog .link-field {
+    flex: 1;
+}
+
 .columns {
     display: grid;
     grid-template-columns: 280px minmax(0, 1fr) 560px;
