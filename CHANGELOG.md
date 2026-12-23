@@ -4,7 +4,11 @@ Each release lists what changed for people who use the app. The project follows 
 
 ## Unreleased
 
-Nothing yet.
+### Links
+
+- `Open link` opens a public preset, regex file, chat, or theme from its web address. GitHub page links work too.
+- The app opens files named in its own address with `preset`, `regex`, and `chat`, such as `?preset=<link>`. It removes them from the address after the files open, so a reload keeps your edits.
+- When a link fails, an error names the file and the cause, and the other links still open.
 
 ## 0.1.1
 

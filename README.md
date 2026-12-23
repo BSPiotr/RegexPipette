@@ -41,7 +41,7 @@ It also opens Lumiverse presets and regex files, and Tavo regex groups. The app 
 
 ### On GitHub Pages
 
-Open [bspiotr.github.io/RegexPipette](https://bspiotr.github.io/RegexPipette/). The app runs in your browser and sends your files nowhere. It keeps your session and library in the browser's storage for this site.
+Open [bspiotr.github.io/RegexPipette](https://bspiotr.github.io/RegexPipette/). The app runs in your browser and sends your files nowhere. When you open a link, your browser downloads the file from that link's server, so a link works only for a public file. The app keeps your session and library in the browser's storage for this site.
 
 ### On your computer
 
@@ -68,6 +68,22 @@ This walkthrough takes a preset from SillyTavern through Regex Pipette and back.
 3. Click `Open chat` and choose the chat file.
 
 The app asks whether to add the preset's scripts to your library. Click `Not now` to skip it.
+
+### Open a file from a link
+
+Click `Open link`, paste the file's address, and click `Open`. The app reads presets, regex files, chats, and themes this way. A GitHub page link works, such as the address of a preset file in a repository.
+
+You can also put links in the app's own address, to share a preset that opens with one click:
+
+`https://bspiotr.github.io/RegexPipette/?preset=https://github.com/BSPiotr/Frankensteins-Bride/blob/main/Frankensteins-Bride_Beta_3.1.2.json`
+
+| Parameter | Opens |
+|---|---|
+| `preset` | a preset file |
+| `regex` | a regex file, after it asks where the scripts go |
+| `chat` | a chat file |
+
+Join several with `&`. If a file's address contains `&`, `#`, or `%`, encode it first, for example with `encodeURIComponent` in the browser console. The app removes the links from its address after the files open, so a reload keeps your edits.
 
 ### Pick a message
 
@@ -202,6 +218,15 @@ The app times each rewrite in your browser, and SillyTavern runs scripts in the 
 - The app reads presets, regex files, chats, and theme files from SillyTavern, Lumiverse presets and regex files, and Tavo regex groups. Any other file shows `<name> is not a preset, regex file, chat, or theme that Regex Pipette reads.`
 - A chat must be the `.jsonl` file that SillyTavern exports. Each line has to be valid JSON, and the error names the first line that isn't.
 - A preset needs a `prompts` list, a `prompt_order` list, or an `extensions` object. Its scripts are in `extensions.regex_scripts`.
+
+### A link won't open
+
+The error names the file and the cause.
+
+- **The server blocks other sites.** A browser app can read a file from another site only when that site allows it. GitHub repository files allow it, and GitHub release downloads don't. Download the file and open it from your computer.
+- **Error 404.** The address is wrong, or the file is private.
+- **Size and time.** A linked file can be up to 20 MB and has 20 seconds to download.
+- **The address.** A link must start with `https://`. Links to `http://localhost` and `http://127.0.0.1` work only when the app runs on your computer too.
 
 ## Credits and license
 
