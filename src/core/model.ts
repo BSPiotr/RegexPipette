@@ -50,7 +50,7 @@ export interface ChatMessage {
     text: string;
     /**
      * `extra.display_text`, or ''. SillyTavern shows this in place of `mes` when it is set
-     * (script.js:2532), for example after a translation.
+     * (script.js:2626), for example after a translation.
      */
     displayText: string;
     swipes: string[];
@@ -64,10 +64,10 @@ export interface ChatMessage {
     /** `extra.reasoning_duration` in ms for each swipe, or null */
     swipeReasoningDuration: (number | null)[];
     /**
-     * Depth counted the way SillyTavern counts it: system messages are left out,
-     * and the last non-system message is depth 0. null for system messages.
+     * Depth counted the way SillyTavern counts it: the number of non-system messages after
+     * this one, so the last non-system message is depth 0.
      */
-    depth: number | null;
+    depth: number;
 }
 
 export type Variables = Record<string, string | number | boolean | null | object>;

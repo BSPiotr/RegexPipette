@@ -1,7 +1,7 @@
 // Ported in part from SillyTavern public/scripts/macros/engine/MacroRegistry.js,
 // public/scripts/macros/engine/MacroFlags.js, and the macro definitions in
 // public/scripts/macros/definitions/{core,env,variable}-macros.js
-// at commit c96a1d0c6a8fccf458591829146f9df4acea4d9f (1.19.1, staging).
+// at commit b48ed9ad108d8c54d52da7fdb8b84cd16d2d38b7 (1.20.1, staging).
 // SillyTavern is AGPL-3.0. Only the macros Regex Pipette supports are registered.
 // Every other macro name is treated as unknown: it stays in place and is reported.
 

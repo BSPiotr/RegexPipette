@@ -46,8 +46,8 @@ export const FRONTENDS: Record<FrontendId, FrontendInfo> = {
         reference: {
             repo: 'https://github.com/SillyTavern/SillyTavern',
             branch: 'staging',
-            commit: 'c96a1d0c6a8fccf458591829146f9df4acea4d9f',
-            version: '1.19.1',
+            commit: 'b48ed9ad108d8c54d52da7fdb8b84cd16d2d38b7',
+            version: '1.20.1',
         },
         notes: 'docs/st-reference.md',
         sourcePolicy: 'port',

@@ -1,8 +1,8 @@
 // Macro environment for the ported SillyTavern macro engine.
 // The variable store ports getLocalVariable, setLocalVariable, addLocalVariable,
 // incrementLocalVariable, decrementLocalVariable, existsLocalVariable, deleteLocalVariable,
-// and their global versions, from SillyTavern public/scripts/variables.js:22-260, :422-433,
-// and :592-617 at commit c96a1d0c6a8fccf458591829146f9df4acea4d9f (1.19.1, staging). AGPL-3.0.
+// and their global versions, from SillyTavern public/scripts/variables.js:22-256, :416-427,
+// and :586-611 at commit b48ed9ad108d8c54d52da7fdb8b84cd16d2d38b7 (1.20.1, staging). AGPL-3.0.
 // SillyTavern writes to chat_metadata and extension_settings and saves them. Here each run
 // gets its own copy, so writes last for that run only.
 
@@ -13,7 +13,7 @@ export interface VariableArgs {
     index?: string | number;
 }
 
-/** The interface SillyTavern exposes as `getContext().variables.local` (st-context.js:283). */
+/** The interface SillyTavern exposes as `getContext().variables.local` (st-context.js:314). */
 /** One change to a variable: its value before and after. `undefined` is not set. */
 export interface VariableWrite {
     scope: 'local' | 'global';
@@ -108,7 +108,7 @@ export function createVariableStore(
         return coerceVariable(variable);
     }
 
-    // setLocalVariable, variables.js:57
+    // setLocalVariable, variables.js:53
     function set(name: string, value: unknown, args: VariableArgs = {}): unknown {
         if (!name) throw new Error('Variable name cannot be empty or undefined.');
         const old = Object.hasOwn(values, name) ? values[name] : undefined;
@@ -138,7 +138,7 @@ export function createVariableStore(
         return value;
     }
 
-    // addLocalVariable, variables.js:149
+    // addLocalVariable, variables.js:145
     function add(name: string, value: unknown): unknown {
         const currentValue = read(name) || 0;
         try {
@@ -173,7 +173,7 @@ export function createVariableStore(
         add,
         inc: (name) => add(name, 1),
         dec: (name) => add(name, -1),
-        // deleteLocalVariable, variables.js:592
+        // deleteLocalVariable, variables.js:586
         del(name) {
             if (!exists(name)) return '';
             const old = values[name];

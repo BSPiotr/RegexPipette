@@ -2,7 +2,7 @@
 
 Regex Pipette is a browser app for SillyTavern users who write or tune regex scripts. You open a preset or regex file and a chat, and it shows how each script changes a message as you edit and reorder the scripts. When you're done, it exports the scripts or the whole preset for SillyTavern to import.
 
-It matches SillyTavern 1.19.1 on the `staging` branch. Your files stay in your browser, and the app never changes the chat file you open.
+It matches SillyTavern 1.20.1 on the `staging` branch. Your files stay in your browser, and the app never changes the chat file you open.
 
 It also opens Lumiverse presets and regex files, and Tavo regex groups. The app converts their scripts to SillyTavern's fields, runs them with SillyTavern's rules, and marks each script that Lumiverse or Tavo runs differently.
 
@@ -33,7 +33,7 @@ It also opens Lumiverse presets and regex files, and Tavo regex groups. The app 
 ## Requirements
 
 - A desktop browser. The tests run in Chromium, the engine behind Chrome and Edge.
-- Files from SillyTavern 1.19.1: presets, regex files, chats (`.jsonl`), and theme files.
+- Files from SillyTavern 1.20.1: presets, regex files, chats (`.jsonl`), and theme files.
 - Or files from Lumiverse 1.1.6 (Loom presets and regex exports) and Tavo (regex groups). Chats from either app need to be SillyTavern `.jsonl` files.
 - To run the app on your own computer: Node.js 22.18 or later, and Git.
 
@@ -87,7 +87,7 @@ Join several with `&`. If a file's address contains `&`, `#`, or `%`, encode it 
 
 ### Pick a message
 
-The `Messages` list shows each message with its depth. Click one to preview it. The last message starts selected. Use `Swipe` to pick another swipe, and `Depth` to try depth limits.
+The `Messages` list shows each message with its depth. Click one to preview it. Messages hidden from the prompt are marked `hidden`. The last message starts selected. Use `Swipe` to pick another swipe, and `Depth` to try depth limits.
 
 The buttons above the preview pick what you see:
 
@@ -169,7 +169,7 @@ Settings are kept in the browser with your session. `Clear session` resets them 
 
 When you send a message, SillyTavern adds it to the chat before it builds the request. Your new message is depth 0 in that request, and the last reply is depth 1. So in the prompt, each message is 1 deeper than the message list shows. A script with `Max Depth` 1 reaches your new message and the last reply.
 
-The `Prompt` target counts depth this way with `Next reply`, which is on by default. A note under `Depth` gives both numbers. `Display` counts depth as the chat does, with the last message at depth 0.
+The `Prompt` target counts depth this way with `Next reply`, which is on by default. A note under `Depth` gives both numbers. `Display` counts depth as the chat does, with the last message at depth 0. A hidden message has a depth too, but it adds nothing to the depth of the messages above it.
 
 Pick `As in chat` when the chat already ends with your message and you generate without typing a new one. When SillyTavern continues a reply, the message it continues is depth -1. Type `-1` in the `Depth` field to see that case.
 
@@ -260,7 +260,7 @@ Regex Pipette is licensed under AGPL-3.0; see `LICENSE`. The license applies to 
 
 ### SillyTavern
 
-- SillyTavern: SillyTavern 1.19.1, `staging` branch, commit `c96a1d0c6a8fccf458591829146f9df4acea4d9f` (ported code, AGPL-3.0). Each ported file names its source in a header comment:
+- SillyTavern: SillyTavern 1.20.1, `staging` branch, commit `b48ed9ad108d8c54d52da7fdb8b84cd16d2d38b7` (ported code, AGPL-3.0). Each ported file names its source in a header comment:
   - the regex engine, `public/scripts/extensions/regex/engine.js`, in `src/core/pipeline/run.ts` and `run-script.ts`
   - the macro engine, `public/scripts/macros/engine/` and `public/scripts/macros/definitions/`, in `src/core/pipeline/macros/`
   - variables, `public/scripts/variables.js`, in `src/core/pipeline/macros/env.ts`
@@ -281,8 +281,8 @@ Regex Pipette is licensed under AGPL-3.0; see `LICENSE`. The license applies to 
 - @adobe/css-tools 4.4.4: CSS parsing for `<style>` rewriting (MIT)
 - @codemirror/commands, lang-html, language, search, state, and view: the find and replace fields (MIT)
 - @lezer/highlight 1.2.5: syntax highlighting in the editor (MIT)
-- chevrotain 11.2.0: the macro parser (Apache-2.0)
-- DOMPurify 3.4.18: sanitizing, as in SillyTavern (MPL-2.0 or Apache-2.0)
+- chevrotain 13.2.0: the macro parser (Apache-2.0)
+- DOMPurify 3.5.1: sanitizing, as in SillyTavern (MPL-2.0 or Apache-2.0)
 - highlight.js 11.11.1: code blocks in the preview (BSD-3-Clause)
 - React 19.3.1 and React DOM 19.3.1: the interface (MIT)
 - showdown 2.1.0: markdown, as in SillyTavern (MIT)
@@ -300,7 +300,7 @@ These presets were used to test the app during development, with chats made with
 
 ## How it works
 
-The pipeline is a port of SillyTavern 1.19.1's regex engine and its new macro engine, from the commit named above. `docs/st-reference.md` records each behavior the app copies, with the file and line it comes from in SillyTavern. When the app and that source disagree, the source wins.
+The pipeline is a port of SillyTavern 1.20.1's regex engine and its new macro engine, from the commit named above. `docs/st-reference.md` records each behavior the app copies, with the file and line it comes from in SillyTavern. When the app and that source disagree, the source wins.
 
 The capture check compares the `Display` preview with HTML copied from SillyTavern's own message elements. It renders the same message with the same preset and chat, then compares the two after it sorts attributes and collapses whitespace. `docs/capturing-st-output.md` explains how to make a capture.
 

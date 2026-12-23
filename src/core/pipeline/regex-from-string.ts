@@ -1,5 +1,5 @@
-// Ported from SillyTavern public/scripts/utils.js:1404 (regexFromString)
-// at commit c96a1d0c6a8fccf458591829146f9df4acea4d9f (1.19.1, staging). AGPL-3.0.
+// Ported from SillyTavern public/scripts/utils.js:1376 (regexFromString)
+// at commit b48ed9ad108d8c54d52da7fdb8b84cd16d2d38b7 (1.20.1, staging). AGPL-3.0.
 
 /**
  * Parses a `/pattern/flags` string. Returns undefined when the regex is invalid.

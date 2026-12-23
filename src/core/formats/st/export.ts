@@ -2,9 +2,9 @@
 //
 // SillyTavern exports one script as `regex-<name>.json` and a selection as
 // `regex-<ISO date>.json`, both with JSON.stringify(value, null, 4), and a preset as
-// `<preset name>.json` the same way (public/scripts/extensions/regex/index.js:703-705, :1908-1910;
+// `<preset name>.json` the same way (public/scripts/extensions/regex/index.js:724-726, :1929-1931;
 // public/scripts/preset-manager.js:1097-1098). Its import reads one script or an array, from one
-// or more files (index.js:1542-1560, :1752-1765).
+// or more files (index.js:1563-1581, :1773-1786).
 //
 // An export keeps the loaded file's bytes where it can. Unchanged scripts keep their original
 // text, and the rest of a preset is never rewritten.

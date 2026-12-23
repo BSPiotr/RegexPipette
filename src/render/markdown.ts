@@ -1,14 +1,14 @@
-// Ported from SillyTavern at commit c96a1d0c6a8fccf458591829146f9df4acea4d9f (1.19.1, staging):
+// Ported from SillyTavern at commit b48ed9ad108d8c54d52da7fdb8b84cd16d2d38b7 (1.20.1, staging):
 // - fixMarkdown: public/scripts/power-user.js:430
-// - countOccurrences, isOdd: public/scripts/utils.js:1010, :1067
-// - reloadMarkdownProcessor (converter options): public/script.js:522-540
+// - countOccurrences, isOdd: public/scripts/utils.js:1003, :1060
+// - reloadMarkdownProcessor (converter options): public/script.js:545-563
 // - markdownUnderscoreExt: public/scripts/showdown-underscore.js
 // - markdownExclusionExt: public/scripts/showdown-exclusion.js
 // AGPL-3.0. Uses showdown 2.1.0, the version in SillyTavern's package-lock.json.
 
 import showdown from 'showdown';
 
-/** countOccurrences, utils.js:1010 */
+/** countOccurrences, utils.js:1003 */
 function countOccurrences(string: string, character: string): number {
     let count = 0;
     for (let i = 0; i < string.length; i++) {
@@ -17,7 +17,7 @@ function countOccurrences(string: string, character: string): number {
     return count;
 }
 
-/** isOdd, utils.js:1067 */
+/** isOdd, utils.js:1060 */
 function isOdd(number: number): boolean {
     return number % 2 !== 0;
 }
@@ -102,7 +102,7 @@ function markdownExclusionExt(escapeStrings: string): showdown.ShowdownExtension
     ];
 }
 
-/** reloadMarkdownProcessor, script.js:522 */
+/** reloadMarkdownProcessor, script.js:545 */
 export function createMarkdownConverter(markdownEscapeStrings = ''): showdown.Converter {
     const converter = new showdown.Converter({
         emoji: true,
@@ -120,7 +120,7 @@ export function createMarkdownConverter(markdownEscapeStrings = ''): showdown.Co
 }
 
 /**
- * Wraps quoted text in <q>, script.js:1903-1930. `<style>` blocks and code spans are matched
+ * Wraps quoted text in <q>, script.js:1994-2021. `<style>` blocks and code spans are matched
  * first and returned unchanged.
  */
 export function wrapQuotes(mes: string): string {

@@ -1,12 +1,12 @@
-// Ported from SillyTavern public/scripts/chats.js:539-544 (encodeStyleTags) and :641-717
-// (decodeStyleTags) at commit c96a1d0c6a8fccf458591829146f9df4acea4d9f (1.19.1, staging).
+// Ported from SillyTavern public/scripts/chats.js:584-589 (encodeStyleTags) and :686-762
+// (decodeStyleTags) at commit b48ed9ad108d8c54d52da7fdb8b84cd16d2d38b7 (1.20.1, staging).
 // AGPL-3.0. Both functions carry "@copyright https://github.com/kwaroran/risuAI" in the source.
 // Uses @adobe/css-tools 4.4.4, the version in SillyTavern's package-lock.json.
 
 import css from '@adobe/css-tools';
 import { hasExternalCssReference } from './external-media.ts';
 
-/** encodeStyleTags, chats.js:539. DOMPurify keeps <custom-style> and its URI-encoded text. */
+/** encodeStyleTags, chats.js:584. DOMPurify keeps <custom-style> and its URI-encoded text. */
 export function encodeStyleTags(text: string): string {
     const styleRegex = /<style>(.+?)<\/style>/gims;
     return text.replaceAll(styleRegex, (_, match: string) => `<custom-style>${encodeURIComponent(match)}</custom-style>`);
@@ -29,7 +29,7 @@ interface RuleLike {
     rules?: RuleLike[];
 }
 
-/** sanitizeSimpleSelector, chats.js:675. Adds `custom-` to every class unless it already has it. */
+/** sanitizeSimpleSelector, chats.js:720. Adds `custom-` to every class unless it already has it. */
 function sanitizeSimpleSelector(selector: string): string {
     return selector
         .split(/\s+/)
@@ -42,7 +42,7 @@ function sanitizeSimpleSelector(selector: string): string {
 }
 
 /**
- * sanitizeSelector, chats.js:660. Classes inside :has(), :not(), :where(), :is(), :matches(),
+ * sanitizeSelector, chats.js:705. Classes inside :has(), :not(), :where(), :is(), :matches(),
  * and :any() are handled first. The pattern stops at the first `)`, so nested parentheses
  * are handled as in the source.
  */
@@ -56,7 +56,7 @@ export function sanitizeSelector(selector: string): string {
     return sanitizeSimpleSelector(withPseudo);
 }
 
-/** decodeStyleTags, chats.js:641 */
+/** decodeStyleTags, chats.js:686 */
 export function decodeStyleTags(text: string, { prefix, mediaAllowed, baseUrl, styleAttributes }: DecodeStyleOptions): string {
     let styleIndex = 0;
     const styleDecodeRegex = /<custom-style>(.+?)<\/custom-style>/gms;

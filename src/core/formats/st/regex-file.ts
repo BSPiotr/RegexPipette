@@ -1,6 +1,6 @@
 // SillyTavern regex files: one script object, or an array of them.
 // SillyTavern exports a single script with JSON.stringify(script, null, 4)
-// (public/scripts/extensions/regex/index.js) and imports either form (index.js:1542).
+// (public/scripts/extensions/regex/index.js) and imports either form (index.js:1563).
 
 import type { RegexScript } from '../../model.ts';
 import { detectJsonStyle, parseJsonText, stringifyJson, type JsonStyle } from '../json-text.ts';

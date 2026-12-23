@@ -1,9 +1,9 @@
 // The script loop follows SillyTavern public/scripts/extensions/regex/engine.js:334
-// (getRegexedString) at commit c96a1d0c6a8fccf458591829146f9df4acea4d9f (1.19.1, staging).
+// (getRegexedString) at commit b48ed9ad108d8c54d52da7fdb8b84cd16d2d38b7 (1.20.1, staging).
 // AGPL-3.0. Regex Pipette adds a result for every script, the Saved pass for unsaved input,
 // resuming from a script index, and seeded {{random}}.
-// The macro pass on the first message follows messageFormatting, public/script.js:1808-1815.
-// The edit pass follows updateMessage, public/script.js:8167-8210.
+// The macro pass on the first message follows messageFormatting, public/script.js:1899-1906.
+// The edit pass follows updateMessage, public/script.js:8546-8589.
 
 import type { RegexScript, Target, Variables } from '../model.ts';
 import { evaluateMacros } from './macros/engine.ts';

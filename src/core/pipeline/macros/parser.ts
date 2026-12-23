@@ -1,5 +1,5 @@
 // Ported from SillyTavern public/scripts/macros/engine/MacroParser.js
-// at commit c96a1d0c6a8fccf458591829146f9df4acea4d9f (1.19.1, staging).
+// at commit b48ed9ad108d8c54d52da7fdb8b84cd16d2d38b7 (1.20.1, staging).
 // SillyTavern is AGPL-3.0. The grammar is kept as in the source.
 
 import { CstParser, type CstNode, type ILexingError, type IRecognitionException } from 'chevrotain';

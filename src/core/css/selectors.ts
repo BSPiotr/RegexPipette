@@ -1,12 +1,12 @@
 // Selector checks for `<style>` blocks in replace strings.
 //
 // SillyTavern puts `.mes_text ` in front of every selector and `custom-` in front of every
-// class (decodeStyleTags, chats.js:641-717; see docs/st-reference.md, section 9). A selector
+// class (decodeStyleTags, chats.js:686-762; see docs/st-reference.md, section 9). A selector
 // that names the page around the message, such as `:root`, `body`, `#chat`, or `.mes`, can't
 // match after that: those elements are outside `.mes_text`, and their classes have no
 // `custom-` prefix.
 
-/** Classes on SillyTavern's message element and its parts outside `.mes_text` (public/index.html:7454-7533, script.js:1504-1522). */
+/** Classes on SillyTavern's message element and its parts outside `.mes_text` (public/index.html:7501-7581, script.js:1557-1575). */
 export const ST_CLASSES = new Set([
     'mes',
     'last_mes',
@@ -36,7 +36,7 @@ export const ST_CLASSES = new Set([
     'mes_bias',
     'mes_media_wrapper',
     'mes_file_wrapper',
-    // Theme classes on <body> (power-user.js:1105-1165).
+    // Theme classes on <body> (power-user.js:1113-1175).
     'bubblechat',
     'documentstyle',
     'flatchat',
@@ -81,7 +81,7 @@ export function unreachableName(selector: string, ownClasses: ReadonlySet<string
     for (const m of text.matchAll(/(^|[\s>+~(,])(html|body|head)(?=$|[\s>+~.#:[),])/gi)) found.push({ at: m.index + m[1]!.length, name: m[2]!.toLowerCase() });
     for (const m of text.matchAll(/#([\w-]+)/g)) if (ST_IDS.has(m[1]!)) found.push({ at: m.index, name: m[0] });
     // A class the script puts on its own elements still matches: SillyTavern prefixes `custom-`
-    // onto both the selector and the class attribute (chats.js:679-684, :2021).
+    // onto both the selector and the class attribute (chats.js:724-729, :2066).
     for (const m of text.matchAll(/\.([\w-]+)/g)) if (ST_CLASSES.has(m[1]!) && !ownClasses.has(m[1]!)) found.push({ at: m.index, name: m[0] });
     found.sort((a, b) => a.at - b.at);
     return found[0]?.name ?? null;

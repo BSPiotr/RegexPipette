@@ -1,8 +1,8 @@
 // The preview frame's document: SillyTavern's CSS, the theme, and one message in the
 // markup SillyTavern uses, so selectors written by preset and theme authors match.
-// The message markup follows #message_template in SillyTavern public/index.html:7454-7533
-// at commit c96a1d0c6a8fccf458591829146f9df4acea4d9f (1.19.1, staging), with the attributes
-// that updateMessageElement sets (public/script.js:2648-2660). AGPL-3.0.
+// The message markup follows #message_template in SillyTavern public/index.html:7501-7581
+// at commit b48ed9ad108d8c54d52da7fdb8b84cd16d2d38b7 (1.20.1, staging), with the attributes
+// that updateMessageElement sets (public/script.js:2774-2786). AGPL-3.0.
 // The message buttons are left out: they are hidden until hover and do nothing here.
 
 import { escapeHtml } from './format.ts';
@@ -52,7 +52,7 @@ export interface FrameMessage {
 }
 
 /**
- * The reasoning header text, from #updateReasoningTimeUI (public/scripts/reasoning.js:640-660):
+ * The reasoning header text, from #updateReasoningTimeUI (public/scripts/reasoning.js:641-661):
  * moment's English `humanize({ s: 50, ss: 3 })` of the duration, or `Thought for some time`.
  */
 export function reasoningTitle(durationMs: number | null | undefined): { text: string; seconds: string } {
@@ -91,7 +91,7 @@ export function buildFrameDocument({ stylesheets, baseHref }: { stylesheets: str
         '<meta charset="utf-8">',
         `<base href="${escapeHtml(baseHref)}">`,
         ...styles,
-        // applyCustomCSS, power-user.js:1153. Added last, as SillyTavern appends it to <head>.
+        // applyCustomCSS, power-user.js:1162. Added last, as SillyTavern appends it to <head>.
         '<style type="text/css" id="custom-style"></style>',
         '</head>',
         '<body>',
@@ -126,7 +126,7 @@ function messageMarkup(message: FrameMessage): string {
         .join(' ');
     const title = reasoningTitle(message.reasoningDurationMs);
     const duration = title.seconds ? ` data-duration="${attr(title.seconds)}"` : '';
-    // Collapsed: power_user.reasoning.auto_expand is off by default (reasoning.js:102, :387).
+    // Collapsed: power_user.reasoning.auto_expand is off by default (reasoning.js:102, :388).
     const reasoning = message.reasoningHtml
         ? `<details class="mes_reasoning_details" data-state="done" data-type="model" data-has-content="true"${duration}>
 <summary class="mes_reasoning_summary flex-container"><div class="mes_reasoning_header_block flex-container"><div class="mes_reasoning_header flex-container"><span class="mes_reasoning_header_title"${title.seconds ? ` title="${attr(title.seconds)} seconds"` : ''}${duration}>${escapeHtml(title.text)}</span><div class="mes_reasoning_arrow fa-solid fa-chevron-up"></div></div></div></summary>
@@ -142,6 +142,7 @@ function messageMarkup(message: FrameMessage): string {
 <div class="ch_name flex-container justifySpaceBetween"><div class="flex-container flex1 alignitemscenter"><div class="flex-container alignItemsBaseline"><span class="name_text">${escapeHtml(message.name)}</span><i class="mes_ghost fa-solid fa-ghost"></i><small class="timestamp"></small></div></div></div>
 ${reasoning}
 <div class="mes_text"></div>
+<div class="mes_swipe_tool_calls"></div>
 <div class="mes_media_wrapper"></div>
 <div class="mes_file_wrapper"></div>
 <div class="mes_bias"></div>

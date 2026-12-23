@@ -6,7 +6,7 @@ This file holds the project rules for Claude Code. Read it at the start of every
 
 ## Scope
 
-- Target SillyTavern 1.19.1 on the `staging` branch. Behavior must match that version. Don't target the stable branch.
+- Target SillyTavern 1.20.1 on the `staging` branch. Behavior must match that version. Don't target the stable branch.
 - Lumiverse and Tavo files load through adapters in `src/core/formats/` that convert their scripts to SillyTavern's fields and list each difference as a conversion note. The pipeline runs SillyTavern's rules only. `docs/frontends.md` explains the framework and how to add a frontend. Marinara Engine is out of scope for now.
 - Lumiverse tracks `main` (its `staging` is older), and Tavo has no public source, so its adapter follows its docs. `src/core/frontends.ts` records the branch and commit for each frontend.
 - Lumiverse's license doesn't allow copying its code. Reimplement its behavior from `docs/lumiverse-reference.md`, and don't quote more than a line of its source.
@@ -99,7 +99,7 @@ Confirm every point in this section against `reference/sillytavern/` and record 
 | `promptOnly` | UI label `Alter Outgoing Prompt` |
 | `runOnEdit` | runs when a message is edited |
 | `substituteRegex` | macros in `findRegex`: `0` none, `1` raw, `2` escaped. Any other value acts as `0`. |
-| `minDepth`, `maxDepth` | message depth limits; `0` is the last message, `null` means no limit. Depth counts non-system messages only. `minDepth` can be `-1`, the message being continued. Limits apply in `Display` and `Prompt` only; SillyTavern passes no depth when it saves a message. |
+| `minDepth`, `maxDepth` | message depth limits; `0` is the last message, `null` means no limit. Depth is the number of non-system messages after the message, so hidden messages have a depth but don't count. `minDepth` can be `-1`, the message being continued. Limits apply in `Display` and `Prompt` only; SillyTavern passes no depth when it saves a message. |
 | `id`, `description` | kept as they are |
 
 ### Targets
@@ -132,7 +132,7 @@ The examples use these macros:
 - `{{random::a::b}}`, seeded so the same inputs give the same output
 - `{{trim}}` and `{{// comment}}`
 
-SillyTavern 1.19.1 uses its new macro engine by default (`experimental_macro_engine: true`). The pipeline ports that engine: its parser, scoped macros, `\{` unescaping, and `{{trim}}` handling. `{{random}}` in SillyTavern is not seeded; the seed is a Regex Pipette addition. A missing variable reads as an empty string, and a numeric string reads as a number, so `007` becomes `7`.
+SillyTavern 1.20.1 uses its new macro engine by default (`experimental_macro_engine: true`). The pipeline ports that engine: its parser, scoped macros, `\{` unescaping, and `{{trim}}` handling. `{{random}}` in SillyTavern is not seeded; the seed is a Regex Pipette addition. A missing variable reads as an empty string, and a numeric string reads as a number, so `007` becomes `7`.
 
 The engine runs variable writes, `{{setvar}}`, `{{setglobalvar}}`, the other macros in `variable-macros.js`, and shorthand writes such as `{{.x = 1}}`, in text order. Writes last for one run only. Each run starts from the chat's variables and the global values entered in the app. Each run result lists its writes, which the `Variable writes` list shows, and `Keep these values` copies them into the session. The writer macros are listed in `docs/st-reference.md`, section 18. The engine leaves unknown macros in place and lists them in the run result.
 

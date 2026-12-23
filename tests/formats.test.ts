@@ -132,7 +132,14 @@ describe('chat parser', () => {
     });
 
     it('counts depth over non-system messages, last one at 0', () => {
-        expect(chat.messages.map((m) => m.depth)).toEqual([3, 2, 1, null, 0]);
+        // The hidden message at index 3 has one visible message after it.
+        expect(chat.messages.map((m) => m.depth)).toEqual([3, 2, 1, 1, 0]);
+    });
+
+    it('gives hidden messages the depth SillyTavern does', () => {
+        // The chat in SillyTavern's tests/frontend/RegexDepthHidden.e2e.js.
+        const lines = [false, true, false, false, true, false].map((is_system) => JSON.stringify({ name: 'Test', mes: 'word', is_user: false, is_system }));
+        expect(st.parseChat(lines.join('\n')).messages.map((m) => m.depth)).toEqual([3, 3, 2, 1, 1, 0]);
     });
 
     it('reads swipes and reasoning', () => {

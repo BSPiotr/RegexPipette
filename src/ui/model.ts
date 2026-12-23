@@ -323,9 +323,8 @@ export function variableText(value: unknown): string {
 }
 
 /** The depth a target uses: the typed depth, or the message's, plus 1 for `Next reply`. */
-export function effectiveDepth(session: Session, message: ChatMessage): number | null {
+export function effectiveDepth(session: Session, message: ChatMessage): number {
     if (session.depthOverride !== null) return session.depthOverride;
-    if (message.depth === null) return null;
     return session.target === 'prompt' && session.promptDepth === 'next' ? message.depth + 1 : message.depth;
 }
 
@@ -334,7 +333,7 @@ export function originalText(session: Session, message: ChatMessage): string {
     const swipe = session.swipes[message.index] ?? message.swipeId;
     const swipeText = message.swipes[swipe] ?? message.text;
     const isActiveSwipe = swipe === message.swipeId;
-    // Display shows extra.display_text when it is set (script.js:2532).
+    // Display shows extra.display_text when it is set (script.js:2626).
     return session.target === 'display' && isActiveSwipe && message.displayText ? message.displayText : swipeText;
 }
 
@@ -378,7 +377,7 @@ export function buildRunInput(session: Session, chat: LoadedChat | null, message
 
 /**
  * The run for the message's reasoning, or null when it has none. Display shows it above the
- * message (reasoning.js:585), and Saved runs it as SillyTavern does when a reply arrives.
+ * message (reasoning.js:586), and Saved runs it as SillyTavern does when a reply arrives.
  * Reasoning reaches the prompt only with `add_to_prompts` on, which is off by default.
  */
 export function buildReasoningRunInput(

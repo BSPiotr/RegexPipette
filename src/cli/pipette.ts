@@ -74,7 +74,7 @@ async function main(): Promise<void> {
     if (source.kind === 'chat') {
         const { chat, index } = source;
         const message = chat.messages[index]!;
-        // Display shows extra.display_text when it is set (script.js:2532).
+        // Display shows extra.display_text when it is set (script.js:2626).
         input = target === 'display' ? message.displayText || message.text : message.text;
         isFirstMessage = message.index === 0 && !message.isUser && !message.isSystem;
         placement = target === 'prompt' ? st.promptPlacement(message) : st.displayPlacement(message);
@@ -87,7 +87,7 @@ async function main(): Promise<void> {
             // SillyTavern passes the message's name only when it formats a message for display.
             ...(target === 'display' ? { characterOverride: message.name } : {}),
         };
-        label = `message ${index} (${message.name}, depth ${message.depth ?? 'none'})`;
+        label = `message ${index} (${message.name}, depth ${message.depth})`;
     } else {
         input = source.file.text;
         inputIsSaved = false;
