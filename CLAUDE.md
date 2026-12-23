@@ -47,7 +47,9 @@ src/core/frontends.ts      each frontend's reference branch, commit, and support
 src/core/pipeline/         regex engine, macros, depth, placement
 src/render/                display rendering after the scripts: markdown, sanitizing, <style> handling; needs a DOM
 src/worker/                web worker that runs the pipeline with time limits
-src/cli/                   `npm run pipette`, runs the pipeline from the command line
+src/cli/pipette.ts         `npm run pipette`, runs the pipeline from the command line; `npm run -s pipette -- --json` for JSON alone
+src/cli/shot.ts            `npm run shot`, saves a PNG of one message from the app's own preview, built in memory
+src/cli/input.ts           the input options both commands share
 src/ui/                    React app
 tests/                     Vitest tests
 e2e/                       Playwright tests for the UI, `npm run test:e2e`
