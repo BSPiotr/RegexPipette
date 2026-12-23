@@ -1,8 +1,14 @@
 # Changelog
 
-Each release lists what changed for people who use the app. The project follows SillyTavern 1.19.1 on the `staging` branch.
+Each release lists what changed for people who use the app. The project follows SillyTavern 1.20.1 on the `staging` branch.
 
-## Unreleased
+## 0.1.2
+
+### SillyTavern 1.20.1
+
+- The app matches SillyTavern 1.20.1 on the `staging` branch, up to its commit from December 22, 2026.
+- Hidden messages have a depth, as in SillyTavern 1.20.1. `Min Depth` and `Max Depth` now apply to them in `Display`, and the `Messages` list shows the number.
+- The preview uses DOMPurify 3.5.1, the version SillyTavern ships, and SillyTavern's current chat styles.
 
 ### Links
 

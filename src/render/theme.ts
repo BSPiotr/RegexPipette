@@ -1,11 +1,11 @@
 // SillyTavern themes: the theme JSON format and how SillyTavern applies it.
 // Ported from SillyTavern public/scripts/power-user.js at commit
-// c96a1d0c6a8fccf458591829146f9df4acea4d9f (1.19.1, staging). AGPL-3.0.
-// - applyThemeColor, :1105-1146 (colors to CSS variables)
-// - applyCustomCSS, :1148 (custom_css into <style id="custom-style">)
-// - applyBlurStrength, applyShadowWidth, applyFontScale, applyChatWidth, :1085-1195
-// - body classes: switchUiMode :961, applyNoShadows :1024, applyAvatarStyle :1036,
-//   applyChatDisplay :1043, and the switch* functions at :471-551
+// b48ed9ad108d8c54d52da7fdb8b84cd16d2d38b7 (1.20.1, staging). AGPL-3.0.
+// - applyThemeColor, :1113-1155 (colors to CSS variables)
+// - applyCustomCSS, :1157 (custom_css into <style id="custom-style">)
+// - applyBlurStrength, applyShadowWidth, applyFontScale, applyChatWidth, :1093-1212
+// - body classes: switchUiMode :960, applyNoShadows :1023, applyAvatarStyle :1042,
+//   applyChatDisplay :1050, and the switch* functions at :471-551
 
 export interface StTheme {
     name?: string;
@@ -107,7 +107,7 @@ export function applyTheme(theme: StTheme): AppliedTheme {
         const value = theme[key];
         if (typeof value === 'string' && value) rootStyle[variable] = value;
     }
-    // applyThemeColor('main'), power-user.js:1108
+    // applyThemeColor('main'), power-user.js:1116
     if (typeof theme.main_text_color === 'string' && theme.main_text_color.includes('(')) {
         const color = theme.main_text_color.split('(')[1]!.split(')')[0]!.split(',');
         ['R', 'G', 'B', 'A'].forEach((channel, i) => {

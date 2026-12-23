@@ -114,7 +114,7 @@ function DepthField({ label, value, min, onChange }: { label: string; value: num
 const NO_TRIM_STRINGS: string[] = [];
 
 function TrimField({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
-    // index.js:856: split on newlines, drop empty lines.
+    // index.js:877: split on newlines, drop empty lines.
     const parse = (t: string) => t.split('\n').filter((line) => line.length !== 0);
     const [text, setText] = useDraft(Array.isArray(value) ? value : NO_TRIM_STRINGS, (v) => v.join('\n'), parse, (a, b) => a.join('\n') === b.join('\n'));
     return (

@@ -1,5 +1,5 @@
-// Ported from SillyTavern public/script.js:2482-2499 (addCopyToCodeBlocks)
-// at commit c96a1d0c6a8fccf458591829146f9df4acea4d9f (1.19.1, staging). AGPL-3.0.
+// Ported from SillyTavern public/script.js:2576-2593 (addCopyToCodeBlocks)
+// at commit b48ed9ad108d8c54d52da7fdb8b84cd16d2d38b7 (1.20.1, staging). AGPL-3.0.
 // SillyTavern runs this on the message element after it sets the HTML. It highlights each
 // `pre code` block with highlight.js 11.11.1 and adds a copy icon. The icon's click handlers
 // are left out, since the preview frame runs no scripts.

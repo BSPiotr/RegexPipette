@@ -18,9 +18,10 @@ const PRIVATE_PATTERNS = {
     // Beta 2 fixes the ledger lookbehinds. Beta 1 stays in the folder for comparison only.
     bride: /bride.*beta.?2.*\.json$/i,
     shiro: /shiro.*\.json$/i,
-    vexa: /vexa.*\.json$/i,
-    // The released preset. Pyrxpia's WIP03 test packs also have Sola in their names.
-    sola: /^(?!wip).*sola.*\.json$/i,
+    // The SillyTavern presets. The folder also holds Lumiverse and Tavo files of both.
+    vexa: /^st\b.*vexa.*\.json$/i,
+    // Pyrxpia's WIP03 test packs also have Sola in their names.
+    sola: /^(?!wip).*sola.*\bst\b.*\.json$/i,
     solaWipFull: /^wip03.*sola.*full.*\.json$/i,
     solaWipLite: /^wip03.*sola.*lite.*\.json$/i,
     fluxChat: /^flux.*bride\.jsonl$/i,

@@ -4,8 +4,8 @@ import type { RegexScript } from '../model.ts';
 import type { ConversionNote } from './adapter.ts';
 
 /**
- * Flags SillyTavern's regexFromString accepts. Ported from public/scripts/utils.js:1404-1416
- * at SillyTavern commit c96a1d0c6a8fccf458591829146f9df4acea4d9f, like regex-from-string.ts.
+ * Flags SillyTavern's regexFromString accepts. Ported from public/scripts/utils.js:1376-1388
+ * at SillyTavern commit b48ed9ad108d8c54d52da7fdb8b84cd16d2d38b7, like regex-from-string.ts.
  */
 const ST_FLAGS = /^(?!.*?(.).*?\1)[gmixXsuUAJ]*$/;
 

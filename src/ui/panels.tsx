@@ -220,7 +220,7 @@ export function MessagesPanel({
                             onClick={() => update({ messageIndex: m.index, depthOverride: null })}
                         >
                             <span className="index">#{m.index}</span> <span className="name">{m.name}</span>{' '}
-                            <span className="depth">{m.depth === null ? 'hidden' : `depth ${m.depth}`}</span>
+                            <span className="depth">{m.isSystem ? `hidden, depth ${m.depth}` : `depth ${m.depth}`}</span>
                             {isEdited(session, m) && (
                                 <span className="edited-badge" data-testid="message-edited">
                                     Edited
@@ -258,7 +258,7 @@ export function MessagesPanel({
                     />
                 </label>
             )}
-            {selected && session.target === 'prompt' && session.promptDepth === 'next' && session.depthOverride === null && selected.depth !== null && (
+            {selected && session.target === 'prompt' && session.promptDepth === 'next' && session.depthOverride === null && !selected.isSystem && (
                 <p className="hint" data-testid="prompt-depth-note">
                     In the prompt for the next reply, your new message is depth 0, so this message is depth {selected.depth + 1} there and depth{' '}
                     {selected.depth} in the chat. A script with <code>Max Depth</code> 1 reaches your new message and the last reply.

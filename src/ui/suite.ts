@@ -213,10 +213,10 @@ export function newUid(): string {
 
 /**
  * A new script with the values SillyTavern's regex editor starts with
- * (onRegexEditorOpenClick, public/scripts/extensions/regex/index.js:799-810, saved at :850-869):
+ * (onRegexEditorOpenClick, public/scripts/extensions/regex/index.js:820-831, saved at :871-890):
  * `Alter Chat Display`, `Run On Edit`, and `User Input` checked, everything else off or empty.
  * Empty depth fields save as NaN, which JSON writes as null. SillyTavern refuses to save a script
- * with no name (index.js:524), so the app gives it one.
+ * with no name (index.js:545), so the app gives it one.
  */
 export function newScript(name: string): RegexScript {
     return {

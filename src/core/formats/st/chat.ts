@@ -65,9 +65,9 @@ export function parseChat(file: string): StChatFile {
     const header = objects[0] && isHeader(objects[0]) ? objects[0] : null;
     const rawMessages = header ? objects.slice(1) : objects;
 
-    // Depth counts non-system messages only, last one at 0 (script.js:1851-1853, :4524-4531).
-    const usable = rawMessages.filter((m) => !m.is_system).length;
-    let seen = 0;
+    // Depth is the number of non-system messages after this one. Hidden messages have one too,
+    // but don't count towards the others' (script.js:1944-1946).
+    let after = rawMessages.filter((m) => !m.is_system).length;
     const messages: ChatMessage[] = rawMessages.map((m, index) => {
         const extra = (m.extra ?? {}) as Record<string, unknown>;
         const swipes = Array.isArray(m.swipes) ? m.swipes.map(str) : [str(m.mes)];
@@ -76,16 +76,12 @@ export function parseChat(file: string): StChatFile {
         const swipeReasoning = swipes.map((_, i) => str(swipeExtra(i).reasoning));
         const swipeId = typeof m.swipe_id === 'number' ? m.swipe_id : 0;
         const duration = (value: unknown) => (typeof value === 'number' && value > 0 ? value : null);
-        // The active swipe's reasoning lives in extra; the others in swipe_info (reasoning.js:1534-1553).
+        // The active swipe's reasoning lives in extra; the others in swipe_info (reasoning.js:1535-1554).
         const swipeReasoningDuration = swipes.map((_, i) =>
             i === swipeId ? duration(extra.reasoning_duration) : duration(swipeExtra(i).reasoning_duration),
         );
         const isSystem = !!m.is_system;
-        let depth: number | null = null;
-        if (!isSystem) {
-            depth = usable - seen - 1;
-            seen++;
-        }
+        if (!isSystem) after--;
         return {
             index,
             name: str(m.name),
@@ -100,7 +96,7 @@ export function parseChat(file: string): StChatFile {
             swipeReasoning,
             reasoningDisplayText: str(extra.reasoning_display_text),
             swipeReasoningDuration,
-            depth,
+            depth: after,
         };
     });
 
@@ -125,7 +121,7 @@ export function parseChat(file: string): StChatFile {
     };
 }
 
-/** The placement SillyTavern uses to display a message, script.js:1836-1851 (reasoning aside). */
+/** The placement SillyTavern uses to display a message, script.js:1927-1942 (reasoning aside). */
 export function displayPlacement(message: Pick<ChatMessage, 'isUser' | 'isNarrator'>): number {
     if (message.isUser) return Placement.USER_INPUT;
     if (message.isNarrator) return Placement.SLASH_COMMAND;
@@ -135,7 +131,7 @@ export function displayPlacement(message: Pick<ChatMessage, 'isUser' | 'isNarrat
 /**
  * The reasoning SillyTavern shows above a message, before the regex scripts: the active
  * swipe's `reasoning_display_text` or reasoning, trimmed because `trim_spaces` is on by default
- * (ReasoningHandler.updateDom, public/scripts/reasoning.js:577-585; power-user.js:209).
+ * (ReasoningHandler.updateDom, public/scripts/reasoning.js:578-586; power-user.js:209).
  * Empty when the swipe has no reasoning.
  */
 export function reasoningForDisplay(
@@ -147,7 +143,7 @@ export function reasoningForDisplay(
     return { text: raw.trim(), durationMs: message.swipeReasoningDuration[swipe] ?? null };
 }
 
-/** The placement SillyTavern uses when it builds the prompt, script.js:4528-4531. */
+/** The placement SillyTavern uses when it builds the prompt, script.js:4721-4724. */
 export function promptPlacement(message: Pick<ChatMessage, 'isUser'>): number {
     return message.isUser ? Placement.USER_INPUT : Placement.AI_OUTPUT;
 }

@@ -1,7 +1,7 @@
 // DOMPurify with SillyTavern's message hooks.
-// Ported from SillyTavern public/scripts/chats.js:1993-2168 (addDOMPurifyHooks)
-// at commit c96a1d0c6a8fccf458591829146f9df4acea4d9f (1.19.1, staging). AGPL-3.0.
-// Uses DOMPurify 3.4.18, the version in SillyTavern's package-lock.json.
+// Ported from SillyTavern public/scripts/chats.js:2038-2213 (addDOMPurifyHooks)
+// at commit b48ed9ad108d8c54d52da7fdb8b84cd16d2d38b7 (1.20.1, staging). AGPL-3.0.
+// Uses DOMPurify 3.5.1, the version in SillyTavern's package-lock.json.
 // SillyTavern adds the hooks to its global DOMPurify. Here each sanitizer gets its own
 // DOMPurify instance, bound to the window it runs in (the app, or jsdom in tests).
 // The warning toast for blocked media is left out.
@@ -16,7 +16,7 @@ export interface SanitizerSettings {
     baseUrl: string;
 }
 
-/** The config SillyTavern passes in messageFormatting, script.js:1961-1968. */
+/** The config SillyTavern passes in messageFormatting, script.js:2052-2059. */
 export const MESSAGE_SANITIZE_CONFIG = {
     RETURN_DOM: false,
     RETURN_DOM_FRAGMENT: false,
@@ -37,7 +37,7 @@ export function createSanitizer(window: Window & typeof globalThis, settings: Sa
     const allowed = () => settings.mediaAllowed;
     const external = (url: unknown) => isExternalUrl(url, settings.baseUrl);
 
-    // chats.js:1995
+    // chats.js:2040
     purify.addHook('afterSanitizeAttributes', function (node) {
         if ('target' in node) {
             node.setAttribute('target', '_blank');
@@ -45,7 +45,7 @@ export function createSanitizer(window: Window & typeof globalThis, settings: Sa
         }
     });
 
-    // chats.js:2002
+    // chats.js:2047
     purify.addHook('uponSanitizeAttribute', (node: Element, data: UponSanitizeAttributeHookEvent, config: Config) => {
         const cfg = config as MessageConfig;
         if (!cfg.MESSAGE_SANITIZE) return;
@@ -95,7 +95,7 @@ export function createSanitizer(window: Window & typeof globalThis, settings: Sa
         }
     });
 
-    // chats.js:2055
+    // chats.js:2100
     purify.addHook('uponSanitizeElement', (node: Node, _data, config: Config) => {
         const cfg = config as MessageConfig;
         if (!cfg.MESSAGE_SANITIZE) return;

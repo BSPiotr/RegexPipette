@@ -4,7 +4,7 @@ The fidelity check compares Regex Pipette's `Display` preview with the HTML that
 
 ## What you need
 
-- SillyTavern 1.19.1 on the `staging` branch
+- SillyTavern 1.20.1 on the `staging` branch
 - the preset and chat files, copied into `examples/private/`
 
 ## Capture a message

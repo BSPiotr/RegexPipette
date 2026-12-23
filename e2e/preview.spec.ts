@@ -37,6 +37,18 @@ test('Prompt explains that each message is 1 deeper in the request for the next 
     await expect(page.getByTestId('prompt-depth-note')).toHaveCount(0);
 });
 
+test('a hidden message shows its depth, and Prompt has no depth note for it', async ({ page }) => {
+    await freshApp(page);
+    await openFile(page, 'Open chat', publicFile('demo-chat.jsonl'));
+    await waitForRender(page);
+    const hidden = page.locator('.message-list button').nth(3);
+    await expect(hidden).toContainText('hidden, depth 1');
+    await hidden.click();
+    await expect(page.getByLabel('Depth', { exact: true })).toHaveValue('1');
+    await page.getByRole('button', { name: 'Prompt', exact: true }).click();
+    await expect(page.getByTestId('prompt-depth-note')).toHaveCount(0);
+});
+
 async function loadBride(page: Page): Promise<void> {
     await freshApp(page);
     await openFile(page, 'Open preset', bridePreset!);

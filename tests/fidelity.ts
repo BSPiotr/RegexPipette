@@ -357,7 +357,7 @@ export function renderForCapture(settings: ResolvedSettings, seed: number | stri
         },
         inspect ? result.sourceMap : undefined,
     );
-    // Reasoning: messageFormatting(reasoning, '', false, false, mesId, {}, true), reasoning.js:585.
+    // Reasoning: messageFormatting(reasoning, '', false, false, mesId, {}, true), reasoning.js:586.
     const reasoning = st.reasoningForDisplay(message);
     let reasoningHtml = '';
     if (reasoning.text) {

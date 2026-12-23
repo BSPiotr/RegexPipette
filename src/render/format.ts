@@ -1,6 +1,6 @@
 // The display steps after the regex scripts.
-// Ported from SillyTavern public/script.js:1803-1973 (messageFormatting)
-// at commit c96a1d0c6a8fccf458591829146f9df4acea4d9f (1.19.1, staging). AGPL-3.0.
+// Ported from SillyTavern public/script.js:1894-2064 (messageFormatting)
+// at commit b48ed9ad108d8c54d52da7fdb8b84cd16d2d38b7 (1.20.1, staging). AGPL-3.0.
 // The steps before the scripts (the macro pass on message 0) and the scripts themselves run in
 // src/core, in the worker. Extension hooks (MessageFormatter stages) are not run: no
 // extensions are loaded. Settings default to SillyTavern's power_user defaults.
@@ -12,9 +12,9 @@ import type { SourceSpan } from '../core/index.ts';
 import { markSources, SOURCE_ATTRIBUTE } from './inspect.ts';
 import { decodeStyleTags, encodeStyleTags } from './style-tags.ts';
 
-/** script.js:407 */
+/** script.js:416 */
 export const SYSTEM_USER_NAME = 'SillyTavern System';
-/** slash-commands.js:3773 */
+/** slash-commands.js:3836 */
 export const COMMENT_NAME_DEFAULT = 'Note';
 
 /**
@@ -67,13 +67,13 @@ export function escapeHtml(str: string | null | undefined): string {
         .replace(/'/g, '&#39;');
 }
 
-/** escapeRegex, utils.js:1394 */
+/** escapeRegex, utils.js:1366 */
 function escapeRegex(string: string): string {
     return string.replace(/[/\-\\^$*+?.()|[\]{}]/g, '\\$&');
 }
 
 /**
- * Whether SillyTavern formats the message as a system message, script.js:1819-1827.
+ * Whether SillyTavern formats the message as a system message, script.js:1910-1918.
  * Comments and hidden messages count as normal messages. Only the system user's messages
  * skip regex and markdown.
  */
@@ -111,34 +111,34 @@ export function createFormatter(sanitizer: Sanitizer, settings: Partial<DisplayS
             const { name: chName, isUser } = info;
             const power = resolved;
 
-            // script.js:1874
+            // script.js:1965
             if (power.autoFixMarkdown) mes = fixMarkdown(mes, true);
 
-            // script.js:1878
+            // script.js:1969
             if (!isSystem && power.encodeTags) {
                 mes = mes.replaceAll('<', '&lt;').replace(new RegExp('(?<!^|\\n\\s*)>', 'g'), '&gt;');
             }
 
-            // script.js:1885
+            // script.js:1976
             [power.reasoningPrefix, power.reasoningSuffix].forEach((reasoningString) => {
                 if (!reasoningString || !reasoningString.trim().length) return;
                 if (mes.includes(reasoningString)) mes = mes.replace(reasoningString, escapeHtml(reasoningString));
             });
 
             if (!isSystem) {
-                // script.js:1897
+                // script.js:1988
                 if (!power.encodeTags) {
                     mes = mes.replace(/<([^>]+)>/g, (_, contents: string) => '<' + contents.replace(/"/g, '￾') + '>');
                 }
                 mes = wrapQuotes(mes);
                 if (!power.encodeTags) mes = mes.replace(/￾/g, '"');
 
-                // script.js:1936
+                // script.js:2027
                 mes = mes.replaceAll('\\begin{align*}', '$$');
                 mes = mes.replaceAll('\\end{align*}', '$$');
                 mes = converter.makeHtml(mes);
 
-                // script.js:1940
+                // script.js:2031
                 mes = mes.replace(/<code(.*)>[\s\S]*?<\/code>/g, (match) => match.replace(/\n/gm, '\u0000'));
                 // eslint-disable-next-line no-control-regex -- ported as written
                 mes = mes.replace(/\u0000/g, '\n');
@@ -146,12 +146,12 @@ export function createFormatter(sanitizer: Sanitizer, settings: Partial<DisplayS
                 mes = mes.replace(/<code(.*)>[\s\S]*?<\/code>/g, (match) => match.replace(/&amp;/g, '&'));
             }
 
-            // script.js:1956
+            // script.js:2047
             if (!power.allowName2Display && chName && !isUser && !isSystem) {
                 mes = mes.replace(new RegExp(`(^|\n)${escapeRegex(chName)}:`, 'g'), '$1');
             }
 
-            // script.js:1969-1971
+            // script.js:2060-2062
             mes = encodeStyleTags(mes);
             mes = sanitizer.sanitize(mes, inspect ? {} : { FORBID_ATTR: [SOURCE_ATTRIBUTE] });
             // Style sources go on in order, when the blocks line up with the ones marked.

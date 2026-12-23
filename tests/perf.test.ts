@@ -215,7 +215,7 @@ describe('Bride ledger lookbehinds', () => {
         const run = runPipeline(old, chat.messages.at(-1)!.text, context, { ...options, inputIsSaved: true });
         const rows = run.results.find((r) => r.scriptName === 'FF6a5 Ledger: Rows')!;
         expect(rows.matchCount).toBeGreaterThan(0);
-        const messages = chat.messages.filter((m) => !m.isUser && !m.isSystem).map((m) => ({ input: m.text, context, options: { ...options, depth: m.depth ?? 0 } }));
+        const messages = chat.messages.filter((m) => !m.isUser && !m.isSystem).map((m) => ({ input: m.text, context, options: { ...options, depth: m.depth } }));
         const checks = checkRewrites(old, rows.index, { input: rows.input, context, options }, messages, () => performance.now());
         expect(checks.map((c) => c.id)).toEqual(['check-ahead']);
         const ahead = checks[0]!;
@@ -317,7 +317,7 @@ describe('Shiro tracker lookbehinds', () => {
         const chat = st.parseChat(readFileSync(join(PRIVATE_DIR, chatPath!), 'utf8'));
         const messages = chat.messages
             .filter((m) => !m.isUser && !m.isSystem)
-            .map((m) => ({ input: m.text, context, options: { ...options, depth: m.depth ?? 0 } }));
+            .map((m) => ({ input: m.text, context, options: { ...options, depth: m.depth } }));
         for (const name of TRACKER) {
             const r = run.results.find((x) => x.scriptName === name)!;
             const checks = checkRewrites(scripts, r.index, { input: r.input, context, options }, messages, () => performance.now());

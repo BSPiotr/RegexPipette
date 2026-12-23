@@ -1,10 +1,10 @@
-// Ported from SillyTavern public/scripts/chats.js:552-627 (isExternalUrl, unescapeCss,
+// Ported from SillyTavern public/scripts/chats.js:597-672 (isExternalUrl, unescapeCss,
 // getCssStrings, hasExternalCssReference)
-// at commit c96a1d0c6a8fccf458591829146f9df4acea4d9f (1.19.1, staging). AGPL-3.0.
+// at commit b48ed9ad108d8c54d52da7fdb8b84cd16d2d38b7 (1.20.1, staging). AGPL-3.0.
 // SillyTavern resolves URLs against window.location. Here the base URL is passed in, so the
 // check runs the same way in the app, in a jsdom test, and in the preview frame.
 
-/** isExternalUrl, chats.js:552 */
+/** isExternalUrl, chats.js:597 */
 export function isExternalUrl(url: unknown, baseUrl: string): boolean {
     const value = String(url ?? '').trim();
     if (!value) return false;
@@ -18,7 +18,7 @@ export function isExternalUrl(url: unknown, baseUrl: string): boolean {
     }
 }
 
-/** unescapeCss, chats.js:574 */
+/** unescapeCss, chats.js:619 */
 function unescapeCss(text: string, mapEscaped: (char: string) => string = (char) => char): string {
     return text.replace(/\\(?:([0-9a-f]{1,6})[ \t\n]?|([\s\S]))/gi, (_, hex: string | undefined, char: string) => {
         if (!hex) return char === '\n' ? '' : mapEscaped(char);
@@ -27,7 +27,7 @@ function unescapeCss(text: string, mapEscaped: (char: string) => string = (char)
     });
 }
 
-/** getCssStrings, chats.js:588 */
+/** getCssStrings, chats.js:633 */
 function getCssStrings(text: string): string[] {
     const strings: string[] = [];
     for (let i = 0; i < text.length; i++) {
@@ -49,7 +49,7 @@ function getCssStrings(text: string): string[] {
     return strings;
 }
 
-/** hasExternalCssReference, chats.js:615 */
+/** hasExternalCssReference, chats.js:660 */
 export function hasExternalCssReference(value: unknown, baseUrl: string): boolean {
     const text = String(value ?? '').replace(/\r\n?|\f/g, '\n');
     const leadingNoise = /^(?:\s|\/\*[\s\S]*?\*\/)*/;
