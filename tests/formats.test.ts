@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { detectJsonStyle, st, stringifyJson } from '../src/core/index.ts';
+import { detectFormat, detectJsonStyle, st, stringifyJson } from '../src/core/index.ts';
 import { listPrivateFiles, readPublic } from './helpers.ts';
 
 function roundTrip(text: string): string {
@@ -33,7 +33,8 @@ describe('round-trip of public fixtures', () => {
 });
 
 describe('round-trip of private examples', () => {
-    const files = listPrivateFiles();
+    // Lumiverse and Tavo files only load through their adapters, and nothing writes them back.
+    const files = listPrivateFiles().filter((file) => detectFormat(readFileSync(file, 'utf8'), basename(file))?.frontend === 'sillytavern');
     if (files.length === 0) it.skip('examples/private/ is missing', () => {});
     for (const file of files) {
         // All private examples round-trip exactly: JSON.stringify with the detected indent
