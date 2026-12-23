@@ -79,8 +79,8 @@ function GpuMonitorHelp() {
     return (
         <>
             <p>
-                Open your system's GPU monitor and place it beside the window you watch. Keep the pointer off the messages while you watch, since hover effects use
-                the GPU too.
+                Open your system's GPU monitor and place it beside the window you watch. Keep the pointer off the messages while you watch. Hover effects use the GPU
+                too.
             </p>
             <ul>
                 <li>Windows: press Ctrl+Shift+Esc to open Task Manager. Open the Performance tab, click GPU in the list on the left, and watch the 3D graph.</li>
@@ -388,7 +388,7 @@ export function AnimationsPanel(props: AnimationsPanelProps) {
                         </button>
                     </p>
                     <p>
-                        For SillyTavern's Custom CSS, when you can't edit the preset:
+                        Use this in SillyTavern's Custom CSS when you can't edit the preset:
                         <br />
                         <code data-testid="custom-css">{customCssFor(selected.a, selected.rule)}</code>{' '}
                         <button

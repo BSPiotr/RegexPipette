@@ -31,7 +31,7 @@ function compositorText(a: InventoryItem): string {
 export function inventoryLines(inv: Inventory): string[] {
     const endless = inv.items.filter((a) => a.endless);
     const lines = [
-        `${inv.items.length} running animations through CDP, ${inv.domCount} through document.getAnimations(). ${endless.length} are endless.`,
+        `CDP reports ${inv.items.length} running animations and document.getAnimations() reports ${inv.domCount}. ${endless.length} are endless.`,
         `${inv.endlessInOlder} endless animations run in older messages (not the last one).`,
     ];
     const groups = new Map<string, InventoryItem[]>();
@@ -91,9 +91,9 @@ export function searchLines(result: SearchResult, byId: Map<string, InventoryIte
     const gap = result.baseline - result.paused;
     if (gap < 10 || !result.confirmed) {
         lines.push(
-            `Treat this answer with care: the gap between all running and all paused is ${gap.toFixed(1)} points${result.confirmed ? '' : ", and pausing the halving's answer did not lower the load in most confirm rounds"}.`,
-            'When any one of several animations keeps the browser drawing every frame, pausing a single one changes little, and runs can end on different animations.',
-            'Run again with --window 8 and --repeat 3, and test whole groups with --try.',
+            `Treat this answer with care. The gap between all running and all paused is ${gap.toFixed(1)} points.${result.confirmed ? '' : " Pausing the halving's answer did not lower the load in most confirm rounds."}`,
+            'When any one of several animations keeps the browser drawing every frame, pausing a single one changes little. Runs can then end on different animations.',
+            'Run again with --window 8 --repeat 3, and test whole groups with --try.',
         );
     }
     return lines;

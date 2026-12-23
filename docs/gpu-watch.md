@@ -1,12 +1,12 @@
 # GPU watch
 
-`npm run gpu-watch` finds the animation behind SillyTavern's GPU load in your own browser. It attaches to a Chrome or Edge window, measures GPU use, and pauses animations in the SillyTavern tab until it finds the one that costs the most. It then records where that animation sits in the page, so several runs can be compared. It's a developer tool for this repository, and nothing in it ships in the app.
+`npm run gpu-watch` finds the animation behind SillyTavern's GPU load in your own browser. It attaches to a Chrome or Edge window and measures GPU use. Then it pauses animations in the SillyTavern tab until it finds the costliest one. It records that animation's place in the page, so several runs can be compared. It's a developer tool for this repository, and nothing in it ships in the app.
 
-The tool never clicks, types, saves, or changes SillyTavern settings. It only pauses and resumes animations, and adds CSS when you ask it to with `--try`. It undoes both before it exits, also when you press `Ctrl+C` or it stops on an error. If the tool is killed in a way that skips that step, reload the tab.
+The tool never clicks, types, saves, or changes SillyTavern settings. It only pauses and resumes animations, and it adds CSS when you ask for that with `--try`. It undoes both before it exits, even after `Ctrl+C` or an error. If the tool is killed before it can do that, reload the tab.
 
 ## What you need
 
-- Windows, for the GPU numbers. On macOS and Linux the tool reports frames and paint time from Chrome's trace only, since the GPU counters it reads exist on Windows only.
+- Windows, for the GPU numbers. On macOS and Linux the tool reports frames and paint time from Chrome's trace only. The GPU counters it reads exist on Windows only.
 - Chrome or Edge
 - SillyTavern running, with the chat that shows the load
 - `nvidia-smi` is optional. With it, the tool also shows the whole GPU's use.
@@ -39,7 +39,7 @@ Edge, from PowerShell:
 & "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --remote-debugging-port=9222 --user-data-dir="$env:LOCALAPPDATA\gpu-watch-edge"
 ```
 
-The profile folder starts empty: no extensions, no saved logins. SillyTavern on your own computer needs neither.
+The profile folder starts empty, without extensions or saved logins. SillyTavern on your own computer needs neither.
 
 ## Open the chat
 
@@ -79,11 +79,11 @@ Compare the first number with the browser's row in Task Manager. They should mov
 npm run gpu-watch -- --port 9222
 ```
 
-If more than one tab has SillyTavern open, the tool lists them and asks which one to use. Give `--tab <n>` to pick one in advance.
+With more than one SillyTavern tab open, the tool lists them and asks which one to use. Give `--tab <n>` to pick one in advance.
 
 The output has four parts.
 
-**Animations.** Every running animation on the page, from Chrome's `Animation` domain and from `document.getAnimations()`, including SillyTavern's own interface and extensions. Endless animations are grouped by name:
+**Animations.** The tool lists every running animation on the page, including those of SillyTavern's own interface and extensions. The list comes from Chrome's `Animation` domain and `document.getAnimations()`. Endless animations are grouped by name:
 
 | Column | Meaning |
 |---|---|
@@ -94,11 +94,11 @@ The output has four parts.
 | `gate` | how many have a rule in their message that's meant to stop them but doesn't match, see below |
 | `runs on` | `compositor` when Chrome animates it off the main thread, or `main thread` with the properties that kept it there, such as `box-shadow` |
 
-Below the table, each rule in a message that stops animations is listed with the number of elements it matches. A rule such as `.mes:not(.last_mes) .card { animation: none }` reaches the page as `.mes_text .custom-mes:not(.custom-last_mes) .custom-card`, which matches nothing. The tool shows how many elements it would match as written.
+Below the table is a list of the rules in messages that stop animations, with each rule's match count. A rule such as `.mes:not(.last_mes) .card { animation: none }` reaches the page as `.mes_text .custom-mes:not(.custom-last_mes) .custom-card`, which matches nothing. The tool shows how many elements it would match as written.
 
-**Search.** The tool measures GPU use with every animation running, then with every one paused. If pausing all of them doesn't lower the load, it says that animations aren't the cause and stops. Otherwise it pauses half of the animations still in question at a time, as `Find the costly animation` does in the app. A step counts as a drop when GPU use falls by at least half the gap between the two first measurements. Each step waits 2 seconds for the load to settle, then takes the median over 4 seconds.
+**Search.** The tool measures GPU use with every animation running, then with every one paused. If pausing all of them doesn't lower the load, animations aren't the cause. The tool says so and stops. Otherwise it pauses half of the animations still in question at a time, as `Find the costly animation` does in the app. A step counts as a drop when GPU use falls by at least half the gap between the two first measurements. Each step waits 2 seconds for the load to settle, then takes the median over 4 seconds.
 
-**Confirm.** The tool pauses only the animation the search ended on, resumes it, and repeats that 3 times. Each line shows GPU use paused, then resumed. Then it runs that animation alone. When the load needs more than one animation, such as two that cost only while both run, the tool reports the smallest set of animations that brings the load back.
+**Confirm.** The tool pauses only the animation the search ended on and then resumes it. It repeats that 3 times. Each line shows GPU use paused, then resumed. Then it runs that animation alone. Sometimes the load needs more than one animation, such as two that cost only while both run. The tool then reports the smallest set of animations that brings the load back.
 
 **Snapshots.** For the costly animation and 2 cheap endless ones, the tool records:
 
@@ -107,7 +107,7 @@ Below the table, each rule in a message that stops animations is listed with the
 - the computed values of `transform`, `will-change`, `filter`, `backdrop-filter`, `mix-blend-mode`, `opacity`, `position`, `overflow`, `contain`, `isolation`, `clip-path`, `mask`, `box-shadow`, and `z-index` on the element and each ancestor up to `html`
 - SillyTavern's state: window size, device pixel ratio, the chat's scroll position and size, `Chat Width`, theme, `Blur Strength`, reduced motion, the theme's body classes, loaded and disabled extensions, and the number of messages
 
-Each run is saved in `examples/private/gpu-watch/<date and time>/` as `run-1.json` with every number, and `run-1.md` to read. Git ignores the folder.
+Each run is saved in `examples/private/gpu-watch/<date and time>/`. `run-1.json` holds every number, and `run-1.md` is the version to read. Git ignores the folder.
 
 ## Compare several runs
 
@@ -135,7 +135,7 @@ npm run gpu-watch -- --compare "examples/private/gpu-watch/2026-11-30 21-04-10" 
 npm run gpu-watch -- --port 9222 --try ".mes_text .custom-sola-mon-rec { will-change: opacity; }"
 ```
 
-Write selectors the way SillyTavern rewrites a message's `<style>`: `.mes_text ` in front, and `custom-` on each class from the message. Classes on SillyTavern's own elements, such as `mes` and `last_mes`, keep their names here, since this CSS isn't rewritten. Give `--try` more than once to test several snippets in turn. The CSS stays only until the tool removes it or the page reloads. Results are saved as `try.md`.
+Write selectors the way SillyTavern rewrites a message's `<style>`. Put `.mes_text ` in front and `custom-` on each class from the message. Classes on SillyTavern's own elements, such as `mes` and `last_mes`, keep their names here, since this CSS isn't rewritten. Give `--try` more than once to test several snippets in turn. The CSS stays only until the tool removes it or the page reloads. Results are saved as `try.md`.
 
 ## Options
 

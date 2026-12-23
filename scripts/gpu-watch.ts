@@ -401,7 +401,7 @@ async function tryCss(tab: StTab, sampler: GpuSampler, opts: Options, folder: st
 function compareRuns(runs: RunRecord[], folder: string): void {
     const candidates = compareSnapshots(subjectsOf(runs));
     console.log('');
-    console.log('Candidate cause, the items the same for every costly animation and different for every cheap one:');
+    console.log('Candidate cause. These items are the same for every costly animation and different for every cheap one:');
     if (candidates.length === 0) console.log('  none');
     for (const c of candidates) console.log(`  ${c.item} = ${c.costly}   (cheap: ${c.cheap.join(' / ')})`);
     mkdirSync(folder, { recursive: true });
@@ -460,7 +460,7 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
                 await tab.cleanup();
                 live.tab = null;
                 await ask(
-                    `\nRun ${i} of ${opts.repeat}. Reload SillyTavern, open the same chat, wait until Task Manager shows the GPU load, then press Enter.`,
+                    `\nRun ${i} of ${opts.repeat}. Reload SillyTavern and open the same chat. When Task Manager shows the GPU load, press Enter.`,
                 );
                 tab = await attach(browser, opts);
             }

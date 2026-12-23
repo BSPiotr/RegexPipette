@@ -154,7 +154,7 @@ describe('Lumiverse edge cases', () => {
 
     it('notes a placement with no SillyTavern equivalent', () => {
         const loaded = load({ name: 'a', find_regex: 'x', placement: ['slash_command'], target: ['display'] });
-        expect(loaded.notes.map((n) => n.message).join()).toMatch(/`slash_command`, which has no SillyTavern equivalent/);
+        expect(loaded.notes.map((n) => n.message).join()).toMatch(/SillyTavern has no equivalent for this script.s placement `slash_command`/);
     });
 
     it('reads block variables from a backend preset', () => {

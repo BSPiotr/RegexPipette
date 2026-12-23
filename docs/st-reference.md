@@ -256,7 +256,7 @@ The variable shorthand writes too (`MacroCstWalker.js:551-613`, `#executeVariabl
 
 A local write calls `saveMetadataDebounced()` and a global write calls `saveSettingsDebounced()` (`public/scripts/variables.js:75`, `:128`, `:593`, `:609`), so the value stays after the run. A script with `Alter Chat Display` runs each time `messageFormatting` renders the message (section 7, step 3): when the chat loads, when the message is edited or swiped, and when it re-renders for other reasons. Each render repeats the write, so `{{addvar}}` in a display script adds again on every render.
 
-Regex Pipette's runs start from the chat's variables and the session's values each time, and its writes last for that run only. The `Variable writes` list shows each write in the current run, and `Keep these values` copies the last written values into the session. Display scripts that write a variable get the warning `SillyTavern runs this script every time the message renders, so this variable changes on every render.`
+Regex Pipette's runs start from the chat's variables and the session's values each time, and its writes last for that run only. The `Variable writes` list shows each write in the current run, and `Keep these values` copies the last written values into the session. Display scripts that write a variable get the warning `SillyTavern runs this script on every render of the message, so this variable changes each time.`
 
 ## 19. Gates that stop animations in older messages
 

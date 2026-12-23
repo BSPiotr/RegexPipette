@@ -217,12 +217,12 @@ export function PreviewPane({
                             {
                                 id: 'next',
                                 label: 'Next reply',
-                                title: 'Depth as in the request for the next reply. Your new message is depth 0, so each message here is 1 deeper than in the chat.',
+                                title: 'Counts depth as the request for the next reply does. Your new message is depth 0, so each message here is 1 deeper than in the chat.',
                             },
                             {
                                 id: 'chat',
                                 label: 'As in chat',
-                                title: 'Depth as in the chat. Use this when the chat already ends with your message and you generate without typing a new one.',
+                                title: 'Counts depth as the chat does. Use this when the chat already ends with your message and you generate without typing a new one.',
                             },
                         ]}
                         onChange={(promptDepth) => update({ promptDepth })}
@@ -257,7 +257,7 @@ export function PreviewPane({
                             ]}
                             onChange={(width) => update({ width })}
                         />
-                        <label title="Pause every endless animation in the preview, and finish every one-time animation so nothing stays half faded in. The scripts stay as they are.">
+                        <label title="Pause every endless animation in the preview and finish every one-time animation. Nothing stays half faded in, and the scripts stay as they are.">
                             <input type="checkbox" role="switch" checked={pauseAnimations} onChange={(e) => onPauseAnimations(e.target.checked)} /> Pause animations
                         </label>
                         <FileButton label="Import theme" onFile={onImportTheme} accept=".json" />

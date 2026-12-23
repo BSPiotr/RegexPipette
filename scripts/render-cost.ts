@@ -49,7 +49,7 @@ const scale = Number(arg('scale') ?? 1);
 const openAll = process.argv.includes('--open');
 
 if (!preset || !chat) {
-    console.log('Give --preset and --chat, or put Sola and its Flux chat in examples/private/.');
+    console.log('Give --preset and --chat. You can also put Sola with its Flux chat in examples/private/.');
     process.exit(0);
 }
 

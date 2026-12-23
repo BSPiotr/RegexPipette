@@ -268,7 +268,7 @@ export function MessagesPanel({
                 <input type="checkbox" checked={session.inputIsSaved} onChange={(e) => update({ inputIsSaved: e.target.checked })} /> Input is
                 already saved
             </label>
-            <label title="For an edited message, run the scripts marked Run On Edit first, as SillyTavern does when you save an edit. They run in place of the permanent scripts.">
+            <label title="For an edited message, run the scripts marked Run On Edit first, in place of the permanent scripts. SillyTavern does the same when you save an edit.">
                 <input type="checkbox" checked={session.runEditScripts} onChange={(e) => update({ runEditScripts: e.target.checked })} /> Run edit
                 scripts
             </label>

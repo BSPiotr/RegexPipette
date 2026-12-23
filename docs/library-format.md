@@ -29,7 +29,7 @@ Regex Pipette writes packs with 4 spaces of indent, like SillyTavern's own files
 | `scripts` | an array of SillyTavern regex scripts |
 | `starterId` | only on entries from the starter library |
 
-`source` is an object with `file`, the file the scripts came from, and `preset`, the preset's name when they came from a preset.
+`source` is an object. Its `file` key is the file the scripts came from. Its `preset` key is the preset's name when the scripts came from a preset.
 
 Each item in `scripts` is a regex script exactly as SillyTavern stores it in a regex file or a preset's `extensions.regex_scripts`. A bundle keeps its scripts in the order they run. A frame script comes first, and the scripts that fill it follow.
 
@@ -44,7 +44,7 @@ Each item in `scripts` is a regex script exactly as SillyTavern stores it in a r
 
 Two scripts count as the same when their find regex, replace string, trim strings, placement, and both flags (`markdownOnly` and `promptOnly`) match. The name, ID, and depth limits don't count.
 
-When you add or import entries, a script that's already in the library is skipped, and the app says how many were skipped. A bundle is skipped only when every script in it is already there. Otherwise the whole bundle is added, since its scripts work together.
+When you add or import entries, the app skips any script that's already in the library. It says how many it skipped. A bundle is skipped only when every script in it is already there. Otherwise the whole bundle is added, since its scripts work together.
 
 ## Inserting into a suite
 

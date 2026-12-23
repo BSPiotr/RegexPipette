@@ -1,25 +1,25 @@
 # Regex Pipette
 
-Regex Pipette is a browser app for SillyTavern users who write or tune regex scripts. You open a preset or regex file and a chat, and it shows how each script changes a message as you edit and reorder the scripts. When you're done, it exports the scripts or the whole preset for SillyTavern to import.
+Regex Pipette is a browser app for SillyTavern users who write or tune regex scripts. You open a chat with a preset or regex file, and the app shows how each script changes a message. The result updates as you edit or reorder the scripts. When you're done, it exports the scripts or the whole preset for SillyTavern to import.
 
 It matches SillyTavern 1.20.1 on the `staging` branch. Your files stay in your browser, and the app never changes the chat file you open.
 
-It also opens Lumiverse presets and regex files, and Tavo regex groups. The app converts their scripts to SillyTavern's fields, runs them with SillyTavern's rules, and marks each script that Lumiverse or Tavo runs differently.
+It also opens Lumiverse presets, Lumiverse regex files, and Tavo regex groups. The app converts their scripts to SillyTavern's fields and runs them with SillyTavern's rules. It marks each script that Lumiverse or Tavo runs differently.
 
 ![The main screen, with the rendered message beside the script list and the script editor](docs/images/main-screen.png)
 
 ## Features
 
-- **Preview as SillyTavern renders it.** The `Display` target runs the scripts, then SillyTavern's markdown, sanitizer, and `<style>` rewriting, with SillyTavern's chat CSS and your theme. `Prompt` shows the text sent to the model, and `Saved` shows the text stored in the chat.
+- **Preview as SillyTavern renders it.** The `Display` target runs the scripts, then SillyTavern's markdown, sanitizer, and `<style>` rewriting. It uses SillyTavern's chat CSS with your theme. `Prompt` shows the text sent to the model, and `Saved` shows the text stored in the chat.
 - **Every script's result.** Each row in the script list shows its match count, or why it was skipped, such as `outside depth` or `wrong placement`.
-- **Script list.** Turn scripts on and off, drag them into a new order, group them by name prefix, and search names or patterns. A drag shows how many matches the script would get at the drop position.
-- **Script editor.** It has SillyTavern's fields and labels, regex and HTML highlighting, a `Matches` tab with each capture group, and undo.
+- **Script list.** Turn scripts on or off, and drag them into a new order. Group them by name prefix, or search names and patterns. A drag shows how many matches the script would get at the drop position.
+- **Script editor.** It has SillyTavern's fields and labels, with highlighting for regex and HTML. The `Matches` tab shows each capture group. Edits can be undone.
 - **Pipette.** Click an element in the preview to see the script that created it, and every CSS rule that styles it.
 - **Knobs and colors.** Sliders and color pickers edit CSS values in a script's replace string. The `Colors` panel lists every color in the suite and changes one everywhere.
 - **Steps.** The `Steps` view moves through the scripts that changed the text, with a diff for each.
 - **Message editing and variants.** Edit a message's text to test how the scripts handle a reply the model wrote differently. Save versions as variants, and the `Variants` table shows which scripts stop matching in each one.
 - **Variables.** Chat variables, global variables, and `{{random}}` seeds are editable. The `Variable writes` list shows what `{{setvar}}` and similar macros wrote during the run.
-- **Warnings.** Each script gets warnings for problems SillyTavern hides, listed below. For slow lookbehinds the editor offers rewrites that give the same output.
+- **Warnings.** For slow lookbehinds, the editor offers rewrites that give the same output. Each script gets warnings for problems SillyTavern doesn't report:
   - patterns that slow down on long messages
   - endless CSS animations
   - `<style>` tags that SillyTavern deletes
@@ -27,8 +27,8 @@ It also opens Lumiverse presets and regex files, and Tavo regex groups. The app 
   - display scripts that write variables
   - macros the engine doesn't know
 - **Animations.** The `Animations` panel lists every animation in the preview. `Find the costly animation` walks you through finding the one that keeps your GPU busy in SillyTavern.
-- **Library.** Keep scripts and bundles of scripts in a library, with search, tags, and sample text. A starter library of original scripts comes with the app.
-- **Export.** Export one script, a selection, a group, a suite, or the full preset. `Review changes` shows each changed field first, and the file keeps every field and the key order of the file you opened.
+- **Library.** Keep single scripts or bundles in a library with search, tags, and sample text. A starter library of original scripts comes with the app.
+- **Export.** Export one script, a selection, a group, a suite, or the full preset. `Review changes` shows each changed field first. The exported file keeps every field from the file you opened, in the same key order.
 
 ## Requirements
 
@@ -41,7 +41,7 @@ It also opens Lumiverse presets and regex files, and Tavo regex groups. The app 
 
 ### On GitHub Pages
 
-Open [bspiotr.github.io/RegexPipette](https://bspiotr.github.io/RegexPipette/). The app runs in your browser and sends your files nowhere. When you open a link, your browser downloads the file from that link's server, so a link works only for a public file. The app keeps your session and library in the browser's storage for this site.
+Open [bspiotr.github.io/RegexPipette](https://bspiotr.github.io/RegexPipette/). The app runs in your browser and sends your files nowhere. When you open a link, your browser downloads the file from that link's server. A link works only for a public file. The app keeps your session and library in the browser's storage for this site.
 
 ### On your computer
 
@@ -59,7 +59,7 @@ To test the build that GitHub Pages serves:
 
 ## Use
 
-This walkthrough takes a preset from SillyTavern through Regex Pipette and back.
+These steps take a preset from SillyTavern through Regex Pipette and back.
 
 ### Open a preset and a chat
 
@@ -98,9 +98,9 @@ The buttons above the preview pick what you see:
 
 ### Turn scripts on and off
 
-Each row in the script list has a switch. Turn a script off and the preview updates. The row's badge shows its match count, or the reason it was skipped. Drag rows to change the order, or select a row and press `Alt+Up` or `Alt+Down`.
+Each row in the script list has a switch. Turn a script off and the preview updates. The row's badge shows its match count, or the reason it was skipped. Drag rows to change the order. You can also select a row and press `Alt+Up` or `Alt+Down`.
 
-Click a row to open the script in the editor. The `Settings` tab has SillyTavern's fields, and `Matches` lists each match with its groups and replacement.
+Click a row to open the script in the editor. The `Settings` tab has SillyTavern's fields. `Matches` lists each match with its groups and replacement.
 
 ### Edit with the pipette and the knobs
 
@@ -241,7 +241,7 @@ The app times each rewrite in your browser, and SillyTavern runs scripts in the 
 
 ### A file won't open
 
-- The app reads presets, regex files, chats, and theme files from SillyTavern, Lumiverse presets and regex files, and Tavo regex groups. Any other file shows `<name> is not a preset, regex file, chat, or theme that Regex Pipette reads.`
+- From SillyTavern, the app reads presets, regex files, chats, and theme files. From Lumiverse it reads presets and regex files, and from Tavo it reads regex groups. Any other file shows `<name> is not a preset, regex file, chat, or theme that Regex Pipette reads.`
 - A chat must be the `.jsonl` file that SillyTavern exports. Each line has to be valid JSON, and the error names the first line that isn't.
 - A preset needs a `prompts` list, a `prompt_order` list, or an `extensions` object. Its scripts are in `extensions.regex_scripts`.
 
@@ -302,6 +302,6 @@ These presets were used to test the app during development, with chats made with
 
 The pipeline is a port of SillyTavern 1.20.1's regex engine and its new macro engine, from the commit named above. `docs/st-reference.md` records each behavior the app copies, with the file and line it comes from in SillyTavern. When the app and that source disagree, the source wins.
 
-The capture check compares the `Display` preview with HTML copied from SillyTavern's own message elements. It renders the same message with the same preset and chat, then compares the two after it sorts attributes and collapses whitespace. `docs/capturing-st-output.md` explains how to make a capture.
+The capture check compares the `Display` preview with HTML copied from SillyTavern's own message elements. It renders the same message with the same preset and chat. Before it compares the two, it sorts attributes and collapses whitespace. `docs/capturing-st-output.md` explains how to make a capture.
 
 The pipette uses source tracking. Each replacement records which script wrote each part of the output, and later replacements carry those records along. Before the markdown step, an inspect render marks each start tag with the script that wrote it, so a click in the preview leads back to a script. The marks appear in the inspect render only, so `Copy HTML` and exports never contain them.

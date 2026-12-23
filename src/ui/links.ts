@@ -115,7 +115,7 @@ export async function fetchLinkedFile(link: string, options: FetchLinkOptions): 
     const { appHostname, fetcher = fetch, maxBytes = LINK_MAX_BYTES, timeoutMs = LINK_TIMEOUT_MS } = options;
     const url = resolveLink(link, appHostname);
     if (isGitHubRelease(url)) {
-        throw new Error("GitHub blocks other sites from reading release downloads. Use the link of the file's page in the repository, or download the file and open it from your computer.");
+        throw new Error("GitHub blocks other sites from reading release downloads. Use the link of the file's page in the repository. You can also download the file and open it from your computer.");
     }
     const tooLarge = () => new Error(`The file is larger than ${Math.round(maxBytes / 1024 / 1024)} MB, the limit for links. Download it and open it from your computer.`);
     const signal = AbortSignal.timeout(timeoutMs);

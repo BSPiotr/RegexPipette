@@ -126,7 +126,7 @@ export function scriptWarnings(script: RegexScript, settings: WarningSettings): 
             const names = [...new Set(sites.map((w) => `${w.name} (${w.scope === 'local' ? 'chat' : 'global'} variable, ${w.macro})`))];
             out.push({
                 id: 'display-variable-write',
-                text: 'SillyTavern runs this script every time the message renders, so this variable changes on every render.',
+                text: 'SillyTavern runs this script on every render of the message, so this variable changes each time.',
                 detail: names,
             });
         }
@@ -143,7 +143,7 @@ export function scriptWarnings(script: RegexScript, settings: WarningSettings): 
     if (hasGreedyLookbehind(script.findRegex)) {
         out.push({
             id: 'greedy-lookbehind',
-            text: 'This pattern starts with a lookbehind whose greedy * reads back to the start of the message each time the rest fits. Long messages make it slow. A lazy *? stops at the nearest place where the lookbehind can start.',
+            text: 'This pattern starts with a lookbehind that has a greedy *. The * reads back to the start of the message each time the rest fits. Long messages make it slow. A lazy *? stops at the nearest place where the lookbehind can start.',
         });
     }
     return out;

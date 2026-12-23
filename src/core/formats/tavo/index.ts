@@ -66,18 +66,18 @@ export function tavoEntryToSillyTavern(entry: Record_, index: number, notes: Not
     const placement = placements.flatMap((p) => (p in PLACEMENT_TO_ST ? [PLACEMENT_TO_ST[p]!] : []));
     const unknownPlacements = placements.filter((p) => !(p in PLACEMENT_TO_ST));
     if (unknownPlacements.length > 0) {
-        notes.add(index, `Has the scope \`${unknownPlacements.join('`, `')}\`, which has no SillyTavern placement, so the preview leaves it out.`);
+        notes.add(index, `SillyTavern has no placement for this script's scope \`${unknownPlacements.join('`, `')}\`, so the preview leaves it out.`);
     }
 
     const timingName = str(entry.timing, 'display');
     const timing = TIMING_TO_ST[timingName] ?? TIMING_TO_ST.display!;
     if (!(timingName in TIMING_TO_ST)) {
-        notes.add(index, `Has the timing \`${timingName}\`, which Regex Pipette has no mapping for, so the preview runs it as \`display\`.`);
+        notes.add(index, `Regex Pipette has no mapping for this script's timing \`${timingName}\`, so the preview runs it as \`display\`.`);
     }
 
     const substitutionName = str(entry.substitution, 'none');
     if (!(substitutionName in SUBSTITUTION_TO_ST)) {
-        notes.add(index, `Has the replace mode \`${substitutionName}\`, which Regex Pipette has no mapping for, so the preview runs it as \`none\`.`);
+        notes.add(index, `Regex Pipette has no mapping for this script's replace mode \`${substitutionName}\`, so the preview runs it as \`none\`.`);
     }
 
     const name = str(entry.name) || `Regex ${index + 1}`;

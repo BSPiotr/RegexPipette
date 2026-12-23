@@ -194,7 +194,7 @@ export function ElementPanel(props: ElementPanelProps) {
                         </li>
                     );
                 })}
-                {!styled.inline && messageRules.length === 0 && <li className="hint">No style attribute, and no rule from the message's style blocks.</li>}
+                {!styled.inline && messageRules.length === 0 && <li className="hint">This element has no style attribute, and no rule in the message's style blocks matches it.</li>}
                 {stRules.length > 0 && (
                     <li className="styled-st">
                         <details data-testid="sillytavern-styles">

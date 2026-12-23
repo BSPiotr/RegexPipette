@@ -36,7 +36,7 @@ let behind = 0;
 for (const info of Object.values(FRONTENDS)) {
     const { repo, branch, commit } = info.reference;
     if (!repo || !branch || !commit) {
-        console.log(`${info.name}: no public source. Check the docs in ${info.notes} by hand.`);
+        console.log(`${info.name} has no public source. Check the docs in ${info.notes} by hand.`);
         continue;
     }
     const dir = join('reference', info.id);

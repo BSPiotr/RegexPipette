@@ -35,7 +35,7 @@ test('9. a display script with {{setvar}} shows its write and the warning, and K
 
     await (await revealRow(page, 'Weather: Note')).click();
     const warning = page.getByRole('region', { name: 'Script editor' }).locator('[data-warning="display-variable-write"]');
-    await expect(warning).toContainText('SillyTavern runs this script every time the message renders, so this variable changes on every render.');
+    await expect(warning).toContainText('SillyTavern runs this script on every render of the message, so this variable changes each time.');
     await expect(warning).toContainText('weather (chat variable, setvar)');
 
     const before = await runs(page);

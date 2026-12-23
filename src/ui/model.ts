@@ -184,7 +184,7 @@ export function detectFile(fileName: string, text: string): DroppedFile {
         return { kind: 'theme', fileName, theme: parseThemeFile(text) };
     } catch {
         throw new Error(
-            `${fileName} is not a preset, regex file, chat, or theme that Regex Pipette reads. It reads SillyTavern files, Lumiverse presets and regex files, and Tavo regex files.`,
+            `${fileName} is not a preset, regex file, chat, or theme that Regex Pipette reads. It reads SillyTavern files, Lumiverse presets, Lumiverse regex files, and Tavo regex files.`,
         );
     }
 }

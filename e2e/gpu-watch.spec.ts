@@ -129,7 +129,7 @@ test.describe('gpu-watch', () => {
         const { code, output } = await gpuWatch(['--inventory']);
         expect(code, output).toBe(0);
         expect(output).toContain(
-            '4 running animations through CDP, 4 through document.getAnimations(). 4 are endless.',
+            'CDP reports 4 running animations and document.getAnimations() reports 4. 4 are endless.',
         );
         expect(output).toMatch(/glow\s+message\s+3\s+2\s+/);
         expect(output).toMatch(/spin\s+page\s+1\s+0\s+/);

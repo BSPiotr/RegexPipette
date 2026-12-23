@@ -76,7 +76,7 @@
             "id": "starter-dialogue-color",
             "kind": "script",
             "name": "Color quoted dialogue",
-            "description": "Colors text in straight or curly double quotes and turns the quotes curly. It skips quotes that follow an equals sign, so HTML attributes stay as they are.",
+            "description": "Colors text inside double quotes, straight or curly. It also turns the quotes curly. It skips quotes that follow an equals sign, so HTML attributes stay as they are.",
             "tags": [
                 "dialogue",
                 "color",
@@ -182,7 +182,7 @@
             "id": "starter-tracker-card",
             "kind": "bundle",
             "name": "Tracker card",
-            "description": "Turns a <details> block with the summary Tracker into a card, with one row for each key: value line. The first script builds the card, and the second fills in the rows, so keep them in this order.",
+            "description": "Turns a <details> block with the summary Tracker into a card, with one row for each key: value line. The first script builds the card and the second fills in the rows. Keep them in this order.",
             "tags": [
                 "tracker",
                 "bundle",

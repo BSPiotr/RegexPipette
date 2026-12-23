@@ -164,11 +164,11 @@ const LUMIVERSE_SUBSTITUTE_TO_ST: Record<string, number> = { none: 0, raw: 1, es
 export function toSillyTavern(lv: LumiverseScript, index: number, notes: NoteList): RegexScript {
     const placement = lv.placement.flatMap((p) => (p in LUMIVERSE_PLACEMENT_TO_ST ? [LUMIVERSE_PLACEMENT_TO_ST[p]!] : []));
     if (lv.placement.includes('memory')) {
-        notes.add(index, 'Runs on text that Lumiverse saves to memory. The preview has no memory, so that placement does nothing here.');
+        notes.add(index, 'This script runs on text that Lumiverse saves to memory. The preview has no memory, so that placement does nothing here.');
     }
     const unknown = lv.placement.filter((p) => p !== 'memory' && !(p in LUMIVERSE_PLACEMENT_TO_ST));
     if (unknown.length > 0) {
-        notes.add(index, `Has the placement \`${unknown.join('`, `')}\`, which has no SillyTavern equivalent, so the preview leaves it out.`);
+        notes.add(index, `SillyTavern has no equivalent for this script's placement \`${unknown.join('`, `')}\`, so the preview leaves it out.`);
     }
 
     const display = lv.target.includes('display');
@@ -176,22 +176,22 @@ export function toSillyTavern(lv: LumiverseScript, index: number, notes: NoteLis
     const response = lv.target.includes('response');
     let disabled = lv.disabled;
     if (!display && !prompt && !response) {
-        notes.add(index, 'Has no target, so Lumiverse never runs it. The preview turns it off.');
+        notes.add(index, 'This script has no target, so Lumiverse never runs it. The preview turns it off.');
         disabled = true;
     } else if (response && (display || prompt)) {
         notes.add(index, 'Lumiverse also runs it on each new reply before saving. The preview runs it only in Display or Prompt.');
     }
 
     if (!isSillyTavernFlags(lv.flags)) {
-        notes.add(index, `Uses the flags \`${lv.flags}\`, which SillyTavern doesn't accept, so the preview reads the whole regex as a pattern with no flags.`);
+        notes.add(index, `This script's flags \`${lv.flags}\` are invalid in SillyTavern, so the preview reads the whole regex as a pattern with no flags.`);
     }
 
     let substituteRegex = LUMIVERSE_SUBSTITUTE_TO_ST[lv.substituteMacros] ?? 0;
     if (lv.substituteMacros === 'find') {
         substituteRegex = 1;
-        notes.add(index, 'Replaces macros in the find regex only. The preview also replaces them in the replacement.');
+        notes.add(index, 'This script replaces macros in the find regex only. The preview also replaces them in the replacement.');
     } else if (lv.substituteMacros === 'after') {
-        notes.add(index, 'Replaces macros in the whole text after the replacement. The preview replaces them in the inserted text only.');
+        notes.add(index, 'This script replaces macros in the whole text after the replacement. The preview replaces them in the inserted text only.');
     } else if (lv.substituteMacros === 'none' && lv.replaceString.includes('{{')) {
         notes.add(index, 'Lumiverse leaves macros in the replacement as text when macro mode is `none`. The preview replaces them.');
     } else if (lv.substituteMacros === 'escaped') {
@@ -202,7 +202,7 @@ export function toSillyTavern(lv: LumiverseScript, index: number, notes: NoteLis
         notes.add(index, 'Lumiverse removes trim strings from the whole result. The preview removes them from inserted groups only.');
     }
     if (lv.actions.length > 0 || lv.matchActions.length > 0) {
-        notes.add(index, 'Has regex actions, which only Lumiverse runs.');
+        notes.add(index, 'This script has regex actions, which only Lumiverse runs.');
     }
 
     return makeScript({
@@ -247,8 +247,8 @@ function convertList(list: unknown[], notes: NoteList): RegexScript[] {
         notes.add(
             null,
             skipped === 1
-                ? 'Lumiverse skips 1 script in this file that has no name or no find regex, and so does the preview.'
-                : `Lumiverse skips ${skipped} scripts in this file that have no name or no find regex, and so does the preview.`,
+                ? 'Lumiverse skips 1 script in this file that has no name or no find regex. The preview skips it too.'
+                : `Lumiverse skips ${skipped} scripts in this file that have no name or no find regex. The preview skips them too.`,
         );
     }
     return out;

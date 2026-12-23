@@ -1,6 +1,6 @@
 # Capturing SillyTavern output
 
-The fidelity check compares Regex Pipette's `Display` preview with the HTML that SillyTavern renders for the same message. You give it a capture of that HTML and a settings file that says how it was made. Captures stay on your computer in `examples/private/captures/`, which git ignores.
+The fidelity check compares Regex Pipette's `Display` preview with the HTML that SillyTavern renders for the same message. You give it a capture of that HTML and a settings file. The settings file says how the capture was made. Captures stay on your computer in `examples/private/captures/`, which git ignores.
 
 ## What you need
 
@@ -18,7 +18,7 @@ The fidelity check compares Regex Pipette's `Display` preview with the HTML that
 
 ## The settings file
 
-The settings file has the capture's name with `.settings.json` in place of `.html`. For `Bride-Flux-capture 6.html`, that is `Bride-Flux-capture 6.settings.json`. The check reads the preset, chat, and message from this file and ignores the capture's file name.
+The settings file has the capture's name with `.settings.json` in place of `.html`. For `Bride-Flux-capture 6.html`, that is `Bride-Flux-capture 6.settings.json`. The check reads which preset, chat, and message to use from this file. It ignores the capture's file name.
 
 ```json
 {
@@ -43,7 +43,7 @@ The settings file has the capture's name with `.settings.json` in place of `.htm
 | `global` | no | Global variables, for presets that read `{{getglobalvar}}`. Values the preset's own prompts set are used when you leave a name out. |
 | `local` | no | Chat variables to add to the ones saved in the chat file. |
 
-The theme and chat width don't change the message's HTML. They set the look of the preview page that the check writes when a capture differs.
+The theme and chat width don't change the message's HTML. They set the look of the preview page, which the check writes when a capture differs.
 
 ## Run the check
 
@@ -51,11 +51,11 @@ The theme and chat width don't change the message's HTML. They set the look of t
 npm test -- fidelity
 ```
 
-For each capture, the check renders the message and compares both versions after it sorts attributes and collapses whitespace. A capture without a settings file is skipped, and the test name says why.
+For each capture, the check renders the message. It sorts attributes and collapses whitespace in both versions before it compares them. A capture without a settings file is skipped, and the test name says why.
 
 When a capture differs, the check writes two files next to it:
 
 - `<capture>.html.diff.txt`, a line diff of the normalized HTML
 - `<capture>.preview.html`, Regex Pipette's rendering with the capture's theme and chat width. Open it in a browser window as wide as SillyTavern's to compare the look.
 
-SillyTavern rolls `{{random}}` differently each time, so no tool can reproduce it. The check renders the message with two seeds and leaves out the lines that change between them. The diff file marks those lines with `~`, and they don't fail the check.
+SillyTavern rolls `{{random}}` differently each time, so no tool can reproduce it. The check renders the message with two seeds. It leaves out the lines that change between them. The diff file marks those lines with `~`, and they don't fail the check.
