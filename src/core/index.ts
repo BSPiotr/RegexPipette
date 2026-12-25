@@ -31,6 +31,7 @@ export type { RunWrite, VariableSnapshot } from './pipeline/run.ts';
 export type { VariableWrite } from './pipeline/macros/env.ts';
 export { SUPPORTED_MACROS } from './pipeline/macros/registry.ts';
 export { regexErrorText, regexFromString } from './pipeline/regex-from-string.ts';
+export { findRegexProblem, hasWholeMatchToken, missingGroups, type FindRegexProblem, type MissingGroup } from './pipeline/script-checks.ts';
 export { checkRewrites, isSlower, hasGreedyLookbehind, hasSlowLookbehind, lookbehindRewrites, measureScaling, runForced, scaleLines, splitRegexString, timeScaled, SLOW_EXPONENT } from './pipeline/perf.ts';
 export type { FixId, PatternRewrite, RewriteCheck, RewriteInput, ScalingResult } from './pipeline/perf.ts';
 export { diffLines, fieldText, FIELD_LABELS, reviewChanges } from './review.ts';

@@ -1,7 +1,7 @@
 // Warnings for one script, shown in the editor and as an icon on its row.
 // Each check was confirmed against SillyTavern 1.20.1; see docs/st-reference.md, section 12.
 
-import { findAnimations, hasGreedyLookbehind, hasSlowLookbehind, scanMacroCount, scanUnknownMacros, scanVariableWrites, unreachableSelectors, type RegexScript, type ScalingResult } from '../core/index.ts';
+import { findAnimations, findRegexProblem, hasGreedyLookbehind, hasSlowLookbehind, hasWholeMatchToken, missingGroups, scanMacroCount, scanUnknownMacros, scanVariableWrites, unreachableSelectors, type MissingGroup, type RegexScript, type ScalingResult } from '../core/index.ts';
 import { DEFAULT_BASE_URL, hasExternalCssReference, isExternalUrl } from '../render/index.ts';
 
 export type WarningId =
@@ -10,6 +10,9 @@ export type WarningId =
     | 'macro-not-substituted'
     | 'saved-text'
     | 'no-placement'
+    | 'pattern-misread'
+    | 'whole-match-token'
+    | 'missing-group'
     | 'unknown-macro'
     | 'slow-lookbehind'
     | 'slow-growth'
@@ -68,6 +71,12 @@ export function loadsExternalMedia(text: string, baseUrl = DEFAULT_BASE_URL): bo
 /** Placements whose output SillyTavern saves to the chat when the script has neither flag. */
 const SAVED_PLACEMENTS = [1, 2, 3, 6];
 
+const INSERTS: Record<MissingGroup['inserts'], string> = {
+    position: "inserts the match's position",
+    message: 'inserts the whole message',
+    nothing: 'inserts nothing',
+};
+
 export function scriptWarnings(script: RegexScript, settings: WarningSettings): ScriptWarning[] {
     const out: ScriptWarning[] = [];
     const replace = typeof script.replaceString === 'string' ? script.replaceString : '';
@@ -92,6 +101,28 @@ export function scriptWarnings(script: RegexScript, settings: WarningSettings): 
     // `/regex name=…` runs a script whatever its placement (index.js:1445-1468).
     if (placement.length === 0) {
         out.push({ id: 'no-placement', text: 'This script has no placement, so it runs only from slash commands.' });
+    }
+    // regexFromString (utils.js:1376) reads part of these patterns, or reads the slashes as text.
+    const misread = findRegexProblem(script.findRegex);
+    if (misread) {
+        const text = {
+            'line-break': 'This pattern has a line break, and SillyTavern reads one line only. Write \\n in place of the line break.',
+            'ignored-end': `SillyTavern ignores the end of this pattern: ${misread.kind === 'ignored-end' ? misread.text : ''}`,
+            flags: `SillyTavern doesn't accept the flags ${misread.kind === 'flags' ? misread.flags : ''}. It reads the slashes and flags as part of the pattern.`,
+        }[misread.kind];
+        out.push({ id: 'pattern-misread', text });
+    }
+    // engine.js:419-445 fills in only $n, $<name>, and {{match}}.
+    if (hasWholeMatchToken(replace)) {
+        out.push({ id: 'whole-match-token', text: 'SillyTavern prints $& as text. Use {{match}} to insert the whole match.' });
+    }
+    const missing = missingGroups(script);
+    if (missing.length) {
+        out.push({
+            id: 'missing-group',
+            text: "The replacement uses a group that this pattern doesn't have.",
+            detail: missing.map((g) => `${g.token} ${INSERTS[g.inserts]}`),
+        });
     }
     // decodeStyleTags (chats.js:686-762) runs only on display text.
     if (reachesDisplay(script)) {

@@ -26,6 +26,8 @@ It also opens Lumiverse presets, Lumiverse regex files, and Tavo regex groups. T
   - selectors that name the page around the message, which never match
   - display scripts that write variables
   - macros the engine doesn't know
+  - patterns SillyTavern misreads, such as one with a line break
+  - replacements that use `$&` or a group the pattern doesn't have
 - **Animations.** The `Animations` panel lists every animation in the preview. `Find the costly animation` walks you through finding the one that keeps your GPU busy in SillyTavern.
 - **Library.** Keep single scripts or bundles in a library with search, tags, and sample text. A starter library of original scripts comes with the app.
 - **Export.** Export one script, a selection, a group, a suite, or the full preset. `Review changes` shows each changed field first. The exported file keeps every field from the file you opened, in the same key order.

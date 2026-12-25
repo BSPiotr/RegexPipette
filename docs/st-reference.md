@@ -200,6 +200,9 @@ The editor's labels, in order: `Script Name`, `Find Regex`, `Replace With`, `Tri
 - Saved text: a script with neither flag runs when a message is saved, for user input, AI output, slash commands (`/send` text, `slash-commands.js:4934`), and reasoning. World info always runs with `isPrompt: true` (`world-info.js:5448`), so a script with neither flag and only the `World Info` placement never runs. The warning skips that case.
 - No placement: `/regex name=…` runs a script by name without checking its placement (`runRegexCallback`, `index.js:1445-1468`). Nothing else runs it.
 - Unknown macro: the engine keeps any macro it doesn't support in the text (section 5). The app lists the ones in the replace string.
+- Misread pattern: `regexFromString` (`utils.js:1376-1391`) matches the find regex with `/(\/?)(.+)\1([a-z]*)/i`. The `.` stops at a line break, so SillyTavern reads one line only. The flags end at the first character that isn't a letter. The rest is dropped, so `/x/ g` has no flags. When the flags don't pass its check, as in `/x/gd`, the whole string becomes the pattern.
+- `$&`: only `$n`, `$<name>`, and `{{match}}` are filled in (section 6). The warning skips `$&` before an HTML entity's name, as in `$&nbsp;`.
+- Missing group: a number past the last group reads the match's position, then the whole message (section 6). `{{match}}` becomes `$0` first, so `{{match}}2` reads group 2. The check skips a pattern with macros in `Substitute (raw)` mode, since a macro's value can add groups.
 
 ## 15. Prompt depth for the next reply
 
