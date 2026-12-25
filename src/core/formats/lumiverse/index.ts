@@ -97,7 +97,8 @@ function fromLumiverse(item: Record_): LumiverseScript {
         flags: str(item.flags, 'gi'),
         replaceString: str(item.replace_string),
         placement: Array.isArray(item.placement) ? strings(item.placement) : ['ai_output'],
-        target: Array.isArray(item.target) ? strings(item.target) : ['response'],
+        // Lumiverse accepts one target as a plain string (regex-scripts.service.ts:577-580).
+        target: typeof item.target === 'string' ? [item.target] : Array.isArray(item.target) ? strings(item.target) : ['response'],
         minDepth: depthLimit(item.min_depth),
         maxDepth: depthLimit(item.max_depth),
         trimStrings: strings(item.trim_strings),
@@ -225,10 +226,11 @@ export function toSillyTavern(lv: LumiverseScript, index: number, notes: NoteLis
 
 /**
  * Converts each script Lumiverse would import. Lumiverse skips a script with no name or no
- * find regex (regex-scripts.service.ts:2200-2204), and so does the preview.
+ * find regex (regex-scripts.service.ts:2200-2204), and so does the preview. Lumiverse runs
+ * scripts by `sort_order` (:1203-1238), so the list comes out in that order.
  */
 function convertList(list: unknown[], notes: NoteList): RegexScript[] {
-    const out: RegexScript[] = [];
+    const read: { lv: LumiverseScript; pending: string[]; order: number }[] = [];
     let skipped = 0;
     list.forEach((item, i) => {
         const pending: string[] = [];
@@ -239,9 +241,19 @@ function convertList(list: unknown[], notes: NoteList): RegexScript[] {
             skipped++;
             return;
         }
-        const at = out.length;
+        // A script without one gets 0 (:746), or its place in the file when it's in SillyTavern's form (:2194).
+        const given = (item as Record_).sort_order;
+        const order = typeof given === 'number' ? given : isLumiverseScriptObject(item) ? 0 : i;
+        read.push({ lv, pending, order });
+    });
+    // The sort keeps the file's order for equal numbers.
+    const sorted = [...read].sort((a, b) => a.order - b.order);
+    if (sorted.some((entry, i) => entry !== read[i])) {
+        notes.add(null, 'Lumiverse runs these scripts by their `sort_order`, which differs from their order in the file. The list follows `sort_order`.');
+    }
+    const out = sorted.map(({ lv, pending }, at) => {
         for (const message of pending) notes.add(at, message);
-        out.push(toSillyTavern(lv, at, notes));
+        return toSillyTavern(lv, at, notes);
     });
     if (skipped > 0) {
         notes.add(

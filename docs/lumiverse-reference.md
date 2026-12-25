@@ -29,7 +29,7 @@ Don't copy Lumiverse code into this repository, and don't quote more than a line
 | `disabled`, `description` | same | |
 | `actions`, `scope`, `scope_id`, `folder`, `sort_order`, `metadata`, `owner_extension_identifier` | none | Lumiverse only |
 
-`target` replaces the two flags. `response` is SillyTavern's permanent change: Lumiverse runs it on a new reply before saving. A script can list `response` with `display` or `prompt`, which SillyTavern can't express; the adapter keeps the display and prompt flags and notes the difference. A script with an empty `target` never runs, since `getActiveScripts` selects scripts by target (:1241-1247).
+`target` replaces the two flags. `response` is SillyTavern's permanent change: Lumiverse runs it on a new reply before saving. A script can list `response` with `display` or `prompt`, which SillyTavern can't express; the adapter keeps the display and prompt flags and notes the difference. On import, Lumiverse also accepts one target as a plain string (:577-580), and the adapter does the same. A script with an empty `target` never runs, since `getActiveScripts` selects scripts by target (:1241-1247).
 
 ## 2. Files
 
@@ -75,7 +75,7 @@ Lumiverse converts a SillyTavern script when it imports one (regex-scripts.servi
 
 Messages the user sends don't go through `response` scripts. SillyTavern runs its permanent scripts with placement 1 on them.
 
-Scripts are ordered global, then character, then chat, each by `sort_order` (:1203-1238). Preset scripts are global scripts with a `preset_id`, turned on and off when the preset changes (:1957-1995).
+Scripts are ordered global, then character, then chat, each by `sort_order` (:1203-1238). An imported script without one gets 0 (:746), or its place in the file when it's in SillyTavern's form (:2194). The adapter lists scripts in that order. It adds a note when the file has another order. Preset scripts are global scripts with a `preset_id`, turned on and off when the preset changes (:1957-1995).
 
 ## 6. Not covered yet
 

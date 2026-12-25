@@ -152,6 +152,22 @@ describe('Lumiverse edge cases', () => {
         expect(loaded.scripts[0]).toMatchObject({ findRegex: '/x/g', placement: [2], markdownOnly: true });
     });
 
+    it('reads one target written as a plain string', () => {
+        const loaded = load({ name: 'a', find_regex: 'x', target: 'display' });
+        expect(loaded.scripts[0]).toMatchObject({ markdownOnly: true, promptOnly: false });
+        expect(load({ name: 'a', find_regex: 'x' }).scripts[0]).toMatchObject({ markdownOnly: false, promptOnly: false });
+    });
+
+    it('lists scripts by sort_order, with each note on its own script', () => {
+        const s = (name: string, sort_order?: number, trim_strings: string[] = []) => ({ name, find_regex: 'x', target: ['display'], sort_order, trim_strings });
+        const loaded = load([s('third', 3), s('second', 2, ['-']), s('first', 0), s('also first')]);
+        // Equal numbers keep the file's order, and a script without one counts as 0.
+        expect(loaded.scripts.map((x) => x.scriptName)).toEqual(['first', 'also first', 'second', 'third']);
+        expect(loaded.notes.filter((n) => n.script !== null).map((n) => n.script)).toEqual([2]);
+        expect(loaded.notes.find((n) => n.script === null)?.message).toMatch(/follows `sort_order`/);
+        expect(load([s('a', 1), s('b', 2)]).notes).toEqual([]);
+    });
+
     it('notes a placement with no SillyTavern equivalent', () => {
         const loaded = load({ name: 'a', find_regex: 'x', placement: ['slash_command'], target: ['display'] });
         expect(loaded.notes.map((n) => n.message).join()).toMatch(/SillyTavern has no equivalent for this script.s placement `slash_command`/);
