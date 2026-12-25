@@ -65,6 +65,11 @@ Either way, an import followed by an export in the same frontend must give the s
 - Write each frontend's own files: a Lumiverse regex export, a Loom preset with its `extensions.regex_scripts` spliced in place, and Tavo's group format from the PR.
 - A converter turns the regex scripts in a preset or regex file from any of the three into any other, with a review that lists what each conversion loses, using the same notes.
 - The converter handles regex scripts only (see "Decisions").
+- Open and write Tavo's ZIP packs. Tavo's docs say its export can be a ZIP with one JSON file per rule.
+  - Import reads every JSON file in the ZIP as one list, in file name order. It names any file it can't read. `Open regex file`, file drops, links, and the command line all accept a ZIP.
+  - Export writes one JSON file per script. The file names start with a zero-padded number, so sorting by name gives the script order.
+  - The two packs in `examples/private/` hold 441 and 143 scripts. Each file has one script with SillyTavern's field names, and the names sort in script order. Nobody has confirmed that Tavo itself wrote them, so check the field names and file names against the PR's exports first.
+  - Test that a pack keeps its scripts and their order after an import and an export. Make the ZIP fixture from original scripts.
 
 ### 2.5 All frontends at once
 
@@ -106,3 +111,4 @@ The user answered these on 2026-12-05:
 5. The PR author will include real Tavo exports. Use them to answer `docs/tavo-reference.md` section 4 and to make the Tavo fixtures.
 6. SillyTavern is the default primary frontend, so current users see no change. The selection screen lets the user pick another and make it the new default, and a setting changes the default later.
 7. The layout for 2.5 waits: get the per-frontend runs working first, with the simplest layout that shows them, then discuss the final layout with the user.
+8. On 2026-12-24 the user added ZIP import and export to 0.2.0, as part of full Tavo support (see 2.4).
