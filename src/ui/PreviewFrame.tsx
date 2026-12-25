@@ -54,6 +54,17 @@ function setFrameCursor(doc: Document, cursor: string): void {
     doc.body.style.cursor = cursor;
 }
 
+/** Inputs that take no typing. Arrow keys still move between radio buttons. */
+const CLICK_INPUTS = new Set(['radio', 'checkbox', 'button', 'submit', 'reset', 'image', 'file', 'color']);
+
+/** Whether a key belongs to a form field in the message, such as text typed in it. */
+function messageKeepsKey(e: KeyboardEvent): boolean {
+    const el = e.target as HTMLElement | null;
+    if (!el?.tagName) return false;
+    if (el.isContentEditable || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return true;
+    return el.tagName === 'INPUT' && (!CLICK_INPUTS.has((el as HTMLInputElement).type) || e.key.startsWith('Arrow'));
+}
+
 function boxOf(el: Element, scale: number): Box {
     const r = el.getBoundingClientRect();
     return { left: r.left * scale, top: r.top * scale, width: r.width * scale, height: r.height * scale };
@@ -125,6 +136,34 @@ export function PreviewFrame({ message, theme, width, onRendered, scale = 1, tit
             doc.removeEventListener('change', measure, true);
         };
     }, [loaded, width]);
+
+    // A click in the message moves the keyboard to the frame, and a file dropped there goes to
+    // the frame too. The app listens on its own window, so the frame passes both on.
+    useEffect(() => {
+        const frame = frameRef.current;
+        const doc = frame?.contentDocument;
+        if (!loaded || !frame || !doc) return;
+        const onKey = (e: KeyboardEvent) => {
+            if (messageKeepsKey(e)) return;
+            const { key, code, ctrlKey, metaKey, altKey, shiftKey, repeat } = e;
+            const copy = new KeyboardEvent('keydown', { key, code, ctrlKey, metaKey, altKey, shiftKey, repeat, bubbles: true, cancelable: true });
+            if (!frame.dispatchEvent(copy)) e.preventDefault();
+        };
+        const onFile = (e: DragEvent) => {
+            if (!e.dataTransfer?.types.includes('Files')) return;
+            // Without this, the browser opens the file in a new tab.
+            e.preventDefault();
+            if (e.type === 'drop') frame.dispatchEvent(new DragEvent('drop', { dataTransfer: e.dataTransfer, bubbles: true, cancelable: true }));
+        };
+        doc.addEventListener('keydown', onKey);
+        doc.addEventListener('dragover', onFile);
+        doc.addEventListener('drop', onFile);
+        return () => {
+            doc.removeEventListener('keydown', onKey);
+            doc.removeEventListener('dragover', onFile);
+            doc.removeEventListener('drop', onFile);
+        };
+    }, [loaded]);
 
     // Pipette: outline the element under the pointer, and pick it on click. Plain clicks don't
     // reach the message, so links, <details>, and tabs stay as they are while picking.
