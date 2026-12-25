@@ -31,6 +31,7 @@ docs/frontends.md          the frontend adapters, and how to add a frontend or u
 docs/lumiverse-reference.md findings from the Lumiverse source, with file and line references
 docs/tavo-reference.md     findings from the Tavo docs, with what is still unconfirmed
 docs/handoff-multi-frontend.md the brief for the next stage: the Lumiverse and Tavo PR, then three-frontend support
+docs/proposal-tavernhelper-cards.md proposal for after 0.2.0: preview TavernHelper's HTML cards; not started
 docs/library-format.md     the library pack format
 library/starter.json       the starter library, original entries, CC0-1.0
 library/LICENSE            CC0-1.0 text for the starter library
