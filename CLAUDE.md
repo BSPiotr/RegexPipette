@@ -163,7 +163,7 @@ All user-facing text follows `docs/readme-style-guide.md`. That covers the READM
 
 ## Maintenance
 
-Version 0.1.0 finished the seven-phase roadmap. Version 0.1.1 added the frontend adapters. Version 0.1.2 moved to SillyTavern 1.20.1 and added links and `npm run shot`. The next stage, full support for SillyTavern, Lumiverse, and Tavo, starts from `docs/handoff-multi-frontend.md`.
+Version 0.1.0 finished the seven-phase roadmap. Version 0.1.1 added the frontend adapters. Version 0.1.2 moved to SillyTavern 1.20.1 and added links and `npm run shot`. Version 0.1.3 fixed keyboard shortcuts and file drops in the preview. It also added warnings for misread patterns. The next stage, full support for SillyTavern, Lumiverse, and Tavo, starts from `docs/handoff-multi-frontend.md`.
 
 - Each change gets a branch and a pull request into `main`. Pushing to `main` runs the workflow in `.github/workflows/pages.yml`, which lints, tests, and deploys GitHub Pages.
 - Add every user-facing change to `CHANGELOG.md` under `Unreleased`, written to the style guide. A release moves those lines under the new version, tags it `vX.Y.Z`, and bumps `version` in `package.json`.

@@ -2,6 +2,22 @@
 
 Each release lists what changed for people who use the app. The project follows SillyTavern 1.20.1 on the `staging` branch.
 
+## 0.1.3
+
+### Warnings
+
+- The editor warns when SillyTavern misreads a find regex. The usual cause is a line break or a flag it doesn't accept.
+- `$&` in a replacement has a warning, because SillyTavern prints it as text. Use `{{match}}` to insert the whole match.
+- Another warning covers a replacement that uses a group the pattern doesn't have. It lists what SillyTavern inserts there, which can be the whole message.
+
+### Fixes
+
+- Keyboard shortcuts work after you click in the preview. `Esc` ends pipette mode right after you pick an element.
+- A file dropped on the preview opens in the app. It used to open in a new browser tab.
+- A tab that was open during an app update keeps running scripts. Before, the preview stopped updating and the error said `undefined`.
+- A Lumiverse script whose `target` is one word, such as `"display"`, runs in that target. The app used to treat it as a script that changes saved text.
+- Lumiverse scripts are listed by their `sort_order`, the order Lumiverse runs them in. A notice appears when the file has another order.
+
 ## 0.1.2
 
 ### SillyTavern 1.20.1
