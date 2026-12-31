@@ -77,7 +77,7 @@ Click `Open link`, paste the file's address, and click `Open`. The app reads pre
 
 You can also put links in the app's own address, to share a preset that opens with one click:
 
-`https://bspiotr.github.io/RegexPipette/?preset=https://github.com/BSPiotr/Frankensteins-Bride/blob/main/Frankensteins-Bride_Beta_3.1.2.json`
+`https://bspiotr.github.io/RegexPipette/?preset=https://github.com/BSPiotr/Lavenza-Frankensteins-Bride/blob/main/Lavenza-Frankensteins-Bride_1.0.json`
 
 | Parameter | Opens |
 |---|---|
@@ -295,7 +295,7 @@ Regex Pipette is licensed under AGPL-3.0; see `LICENSE`. The license applies to 
 
 These presets were used to test the app during development, with chats made with each one. Their files stay out of this repository, and the starter library holds none of their scripts.
 
-- u/BSPiotr: [Frankenstein's Bride](https://github.com/BSPiotr/Frankensteins-Bride) Beta 2 (regex scripts and a chat, for the tests and the capture check) and Beta 1 (its older ledger scripts, for the slow-pattern tests)
+- u/BSPiotr: [Lavenza, formerly Frankenstein's Bride](https://github.com/BSPiotr/Lavenza-Frankensteins-Bride) Beta 2 (regex scripts and a chat, for the tests and the capture check) and Beta 1 (its older ledger scripts, for the slow-pattern tests)
 - u/Rayansaki: [Shiro Mixtape](https://huggingface.co/spaces/Rayansaki/Shiro-Mixtape?not-for-all-audiences=true) (regex scripts and a chat, for the tracker tests and the capture check)
 - u/Ok_Strategy_2420: [Vexa](https://ryah.github.io/vexa/) v1.0 for SillyTavern and Tavo (regex scripts and a chat, for the tabs, global variables, and the capture check)
 - u/Pyrxpia: [Sola V5 Flame](https://pyrxpia.github.io/sola-hub/) (regex scripts and a chat, for scale, animations, and the capture check)
